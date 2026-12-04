@@ -137,7 +137,7 @@ let currentLanguage: CliLanguage = "pt-BR";
 
 const ptPatterns: Array<[RegExp, string]> = [
   [/^Error: /, "Erro: "],
-  [/^The public API SDK is not installed\\. Install @centralmacatuba\\/api alongside the CLI after its npm release is available\\.$/, "O SDK público da API não está instalado. Instale @centralmacatuba/api junto à CLI quando a versão npm estiver disponível."],
+  [/^The public API SDK is not installed/, "O SDK público da API não está instalado. Instale @centralmacatuba/api junto à CLI quando a versão npm estiver disponível."],
   [/^The installed public API SDK does not export a valid CentralMacatubaSDK constructor\\.$/, "O SDK público da API instalado não exporta um construtor CentralMacatubaSDK válido."],
   [/^An unexpected error occurred\.$/, "Ocorreu um erro inesperado."],
   [/^The configuration file has an invalid structure\.$/, "O arquivo de configuração possui uma estrutura inválida."],
