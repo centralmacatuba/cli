@@ -52,6 +52,11 @@ describe("CLI configuration", () => {
       const config = await readConfig(path);
       expect(config.activeProfile).toBe("staging");
       expect(config.profiles.staging?.["api.baseUrl"]).toBe("https://staging.example.invalid");
+      const updated = setConfigValue(config, "api.baseUrl", "https://updated-staging.example.invalid");
+      await writeConfig(updated, path);
+      const persisted = JSON.parse(await readFile(path, "utf8")) as { activeProfile: string; profiles: Record<string, Record<string, string>> };
+      expect(persisted.activeProfile).toBe("default");
+      expect(persisted.profiles.staging?.["api.baseUrl"]).toBe("https://updated-staging.example.invalid");
     } finally {
       if (previous === undefined) delete process.env.CM_PROFILE;
       else process.env.CM_PROFILE = previous;
