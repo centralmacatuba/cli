@@ -167,13 +167,13 @@ const ptPatterns: Array<[RegExp, string]> = [
   [/^Credentials are encrypted in the local CM ID vault\.$/, "As credenciais estão criptografadas no cofre local do CM ID."],
   [/^CM ID session closed and refresh token revocation requested\.$/, "Sessão do CM ID encerrada e solicitação de revogação do token de atualização enviada."],
   [/^Local CM ID session removed\. Remote token revocation could not be confirmed\.$/, "Sessão local do CM ID removida. Não foi possível confirmar a revogação remota do token."],
-  [/^CM_ID_PASSPHRASE must contain at least 12 characters\\.$/, "CM_ID_PASSPHRASE deve conter pelo menos 12 caracteres."],
-  [/^A terminal passphrase prompt is required\\. Set CM_ID_PASSPHRASE for non-interactive use\\.$/, "É necessário solicitar a senha no terminal. Defina CM_ID_PASSPHRASE para uso não interativo."],
-  [/^Create a passphrase for the encrypted CM ID vault \\(12\\+ characters\\)$/, "Crie uma senha para o cofre criptografado do CM ID (12 ou mais caracteres)"],
+  [/^CM_ID_PASSPHRASE must contain at least 12 characters\.$/, "CM_ID_PASSPHRASE deve conter pelo menos 12 caracteres."],
+  [/^A terminal passphrase prompt is required\. Set CM_ID_PASSPHRASE for non-interactive use\.$/, "É necessário solicitar a senha no terminal. Defina CM_ID_PASSPHRASE para uso não interativo."],
+  [/^Create a passphrase for the encrypted CM ID vault \(12\+ characters\)$/, "Crie uma senha para o cofre criptografado do CM ID (12 ou mais caracteres)"],
   [/^CM ID vault passphrase$/, "Senha do cofre do CM ID"],
-  [/^The vault passphrase must contain at least 12 characters\\.$/, "A senha do cofre deve conter pelo menos 12 caracteres."],
+  [/^The vault passphrase must contain at least 12 characters\.$/, "A senha do cofre deve conter pelo menos 12 caracteres."],
   [/^Confirm the vault passphrase$/, "Confirme a senha do cofre"],
-  [/^Passphrases do not match\\.$/, "As senhas não coincidem."],
+  [/^Passphrases do not match\.$/, "As senhas não coincidem."],
 ];
 
 export function translateText(message: string): string {
