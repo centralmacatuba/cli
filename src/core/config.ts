@@ -1,6 +1,6 @@
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile, rmdir, stat } from "node:fs/promises";
 
 export interface CliConfig {
   activeProfile: string;
@@ -56,6 +56,44 @@ export async function writeConfig(
   const temporaryPath = `${path}.${process.pid}.tmp`;
   await writeFile(temporaryPath, `${JSON.stringify(configToWrite, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
   await rename(temporaryPath, path);
+}
+
+export async function updateConfig(
+  mutate: (config: CliConfig) => CliConfig | Promise<CliConfig>,
+  preserveStoredActiveProfile = true,
+  path = getConfigPath(),
+): Promise<CliConfig> {
+  const lockPath = `${path}.lock`;
+  const deadline = Date.now() + 10_000;
+  let acquired = false;
+  while (!acquired) {
+    try {
+      await mkdir(lockPath, { mode: 0o700 });
+      acquired = true;
+    } catch (error) {
+      if (!isNodeError(error) || error.code !== "EEXIST") throw error;
+      try {
+        const lock = await stat(lockPath);
+        if (Date.now() - lock.mtimeMs > 30_000) {
+          await rmdir(lockPath).catch(() => undefined);
+          continue;
+        }
+      } catch (statError) {
+        if (isNodeError(statError) && statError.code === "ENOENT") continue;
+        throw statError;
+      }
+      if (Date.now() >= deadline) throw new Error("Timed out waiting for the configuration lock.");
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
+  try {
+    const latest = await readConfig(path);
+    const updated = await mutate(latest);
+    await writeConfig(updated, path, preserveStoredActiveProfile);
+    return updated;
+  } finally {
+    await rmdir(lockPath).catch(() => undefined);
+  }
 }
 
 export function getConfigValue(config: CliConfig, key: string): string | undefined {
