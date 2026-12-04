@@ -13,6 +13,7 @@ import {
 } from "./commands/api.js";
 import { getConfig, setConfig, showConfigPath } from "./commands/config.js";
 import { reportError } from "./core/errors.js";
+import { loginToCmId, logoutFromCmId, whoAmICmId } from "./auth/oidc.js";
 
 const program = new Command();
 
@@ -22,6 +23,20 @@ program
   .version(version, "-v, --version", "display the CLI version")
   .option("--json", "output machine-readable JSON")
   .option("--no-color", "disable colored output");
+
+const identity = program.command("id").description("authenticate with Central Macatuba ID");
+identity
+  .command("login")
+  .description("sign in using OAuth Device Authorization")
+  .action(async () => loginToCmId(program.opts().json));
+identity
+  .command("whoami")
+  .description("show the authenticated CM ID account")
+  .action(async () => whoAmICmId(program.opts().json));
+identity
+  .command("logout")
+  .description("remove the local CM ID session and request token revocation")
+  .action(async () => logoutFromCmId(program.opts().json));
 
 const api = program.command("api").description("use the public Central Macatuba API through the official SDK");
 
@@ -90,6 +105,8 @@ program.addHelpText("after", `
 Examples:
   $ centralmacatuba doctor
   $ centralmacatuba api health
+  $ centralmacatuba id login
+  $ centralmacatuba id whoami
   $ centralmacatuba api services
   $ centralmacatuba api jornal search Macatuba
   $ centralmacatuba config path
