@@ -123,7 +123,7 @@ for (const item of API_COMMANDS) {
 
 // Backwards-compatible English alias for the services catalogue.
 const services = api.command("services").description("English alias for the public services catalogue");
-services.action(async () => apiRequest("servicos", "verificar", { funcao: "tudo" }, program.opts().json));
+services.action(async () => { await apiRequest("servicos", "verificar", { funcao: "tudo" }, program.opts().json); });
 services
   .command("list")
   .description("list public services")
