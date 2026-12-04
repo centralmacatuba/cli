@@ -185,6 +185,22 @@ ${helpAlias}
   $ cm config path
 `);
 
+function localizeHelp(command: Command): void {
+  command.helpOption("-h, --help", t("help.option"));
+  const originalHelpInformation = command.helpInformation.bind(command);
+  command.helpInformation = () => {
+    let help = originalHelpInformation();
+    help = help.replace(/^Usage:/m, `${t("help.usage")}:`);
+    help = help.replace(/^Options:/m, `${t("help.options")}:`);
+    help = help.replace(/^Commands:/m, `${t("help.commands")}:`);
+    help = help.replace(/^Arguments:/m, `${t("help.arguments")}:`);
+    return help;
+  };
+  for (const child of command.commands) localizeHelp(child);
+}
+
+localizeHelp(program);
+
 program.configureOutput({
   writeErr: (str) => process.stderr.write(program.opts().color === false ? str : pc.red(str)),
 });
