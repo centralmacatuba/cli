@@ -42,7 +42,7 @@ export async function apiRequest(
     ? await callable.call(owner, Object.keys(query).length > 0 ? query : undefined, requestOptions)
     : await callable.call(owner);
   if (outputPath) {
-    await writeFile(outputPath, JSON.stringify(result, null, 2) + "\\n", { flag: "wx" });
+    await writeFile(outputPath, JSON.stringify(result, null, 2) + "\n", { flag: "wx" });
     writeOutput({ saved: outputPath }, { json: true });
   } else {
     writeOutput(result, { json });
