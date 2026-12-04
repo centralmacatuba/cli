@@ -3,6 +3,7 @@ import { readConfig } from "../core/config.js";
 import { CliError } from "../core/errors.js";
 import { writeOutput } from "../core/output.js";
 import { debug, info } from "../core/logger.js";
+import { translateText } from "../core/i18n.js";
 import { deleteVault, loadTokens, saveTokens, type StoredTokens } from "./vault.js";
 import { resolveVaultPassphrase } from "./passphrase.js";
 
@@ -267,9 +268,9 @@ export async function loginToCmId(json = false): Promise<void> {
   debug("Requesting OAuth Device Authorization code");
   const device = await requestDeviceCode(metadata, clientId, scopes);
   const verificationUrl = device.verification_uri_complete || device.verification_uri;
-  process.stderr.write("Authorize Central Macatuba CLI in your browser:\n");
+  process.stderr.write(`${translateText("Authorize Central Macatuba CLI in your browser:")}\n`);
   process.stderr.write(`  ${verificationUrl}\n`);
-  if (!device.verification_uri_complete) process.stderr.write(`Enter code: ${device.user_code}\n`);
+  if (!device.verification_uri_complete) process.stderr.write(`${translateText(`Enter code: ${device.user_code}`)}\n`);
   info("Waiting for approval...");
 
   const tokenResponse = await pollForTokens(metadata, clientId, device);
@@ -280,7 +281,7 @@ export async function loginToCmId(json = false): Promise<void> {
   if (json) {
     writeOutput({ authenticated: true, issuer, identity }, { json: true });
   } else {
-    process.stdout.write(`Authenticated as ${identity.preferred_username || identity.name || identity.email || identity.sub}.\nCredentials are encrypted in the local CM ID vault.\n`);
+    process.stdout.write(`${translateText(`Authenticated as ${identity.preferred_username || identity.name || identity.email || identity.sub}.`)}\n${translateText("Credentials are encrypted in the local CM ID vault.")}\n`);
   }
 }
 
