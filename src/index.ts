@@ -74,7 +74,6 @@ function parseParams(entries: string[] = []): Record<string, string | number | b
     const raw = entry.slice(separator + 1);
     if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(key)) throw new Error(t("api.invalidParamName", { key }));
     if (raw === "true" || raw === "false") result[key] = raw === "true";
-    else if (raw.trim() !== "" && Number.isFinite(Number(raw))) result[key] = Number(raw);
     else result[key] = raw;
   }
   return result;
@@ -108,10 +107,11 @@ for (const item of API_COMMANDS) {
     command.argument("[term]", t("api.term"));
     command
       .option("--param <key=value>", t("api.param"), collectParam, [])
-      .action(async (term: string | undefined, options: { param?: string[] }) => {
+      .option("--output <file>", t("api.output"))
+      .action(async (term: string | undefined, options: { param?: string[]; output?: string }) => {
         const query = parseParams(options.param);
         if (term) query.q = term;
-        await apiRequest(item.namespace, item.method, query, program.opts().json);
+        await apiRequest(item.namespace, item.method, query, program.opts().json, {}, options.output);
       });
   } else {
     command
