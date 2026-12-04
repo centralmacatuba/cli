@@ -5,7 +5,7 @@
   "license": "MIT",
   "type": "module",
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=22.22.2"
   },
   "packageManager": "pnpm@12.12.1",
   "bin": {
@@ -28,7 +28,9 @@
   },
   "dependencies": {
     "commander": "^14.0.0",
-    "picocolors": "^1.1.1"
+    "picocolors": "^1.1.1",
+    "@inquirer/prompts": "^8.8.1",
+    "jose": "^6.2.19"
   },
   "devDependencies": {
     "@types/node": "^22.15.30",
