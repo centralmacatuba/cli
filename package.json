@@ -1,0 +1,64 @@
+{
+  "name": "@centralmacatuba/cli",
+  "version": "0.1.0",
+  "description": "Official centralmacatuba command-line interface for the Central Macatuba ecosystem",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.22.2"
+  },
+  "packageManager": "pnpm@12.12.1",
+  "bin": {
+    "centralmacatuba": "./dist/index.js",
+    "cm": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsx src/index.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "clean": "node -e \"import('node:fs').then(fs => fs.rmSync('dist', { recursive: true, force: true }))\"",
+    "prepublishOnly": "pnpm clean && pnpm typecheck && pnpm test && pnpm build",
+    "test:smoke": "node dist/index.js --help | grep -q 'Uso:' && CM_LANGUAGE=en node dist/index.js --help | grep -q 'Usage:' && node dist/index.js --version && node dist/index.js --json doctor && node dist/index.js --json language && node dist/index.js api --help && node dist/index.js id --help",
+    "release": "changeset publish"
+  },
+  "dependencies": {
+    "commander": "^14.0.0",
+    "picocolors": "^1.1.1",
+    "@inquirer/prompts": "^8.8.1",
+    "jose": "^6.2.19"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.30",
+    "tsup": "^8.5.0",
+    "tsx": "^4.19.4",
+    "typescript": "^5.9.2",
+    "vitest": "^4.1.12",
+    "@changesets/cli": "^2.31.1",
+    "pkg-pr-new": "0.0.95"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/centralmacatuba/cli.git"
+  },
+  "homepage": "https://github.com/centralmacatuba/cli#readme",
+  "bugs": {
+    "url": "https://github.com/centralmacatuba/cli/issues"
+  },
+  "keywords": [
+    "centralmacatuba",
+    "cli",
+    "command-line",
+    "developer-tools"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
+}

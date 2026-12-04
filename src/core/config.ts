@@ -1,0 +1,152 @@
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+import { mkdir, readFile, rename, writeFile, rmdir, stat } from "node:fs/promises";
+
+export interface CliConfig {
+  activeProfile: string;
+  language?: "pt-BR" | "en";
+  profiles: Record<string, Record<string, string>>;
+}
+
+const DEFAULT_CONFIG: CliConfig = {
+  activeProfile: "default",
+  language: "pt-BR",
+  profiles: {
+    default: {},
+  },
+};
+
+const SECRET_KEY_PATTERN = /(token|secret|password|api[-_]?key|credential|private[-_]?key|signing[-_]?key|privatekey|signingkey)/i;
+
+export function getConfigPath(env: NodeJS.ProcessEnv = process.env): string {
+  const root = env.XDG_CONFIG_HOME?.trim() || join(homedir(), ".config");
+  return join(root, "centralmacatuba", "config.json");
+}
+
+export async function readConfig(path = getConfigPath()): Promise<CliConfig> {
+  try {
+    const raw = await readFile(path, "utf8");
+    const parsed: unknown = JSON.parse(raw);
+    if (!isCliConfig(parsed)) {
+      throw new Error("The configuration file has an invalid structure.");
+    }
+    return applyProfileOverride(parsed);
+  } catch (error) {
+    if (isNodeError(error) && error.code === "ENOENT") return applyProfileOverride(structuredClone(DEFAULT_CONFIG));
+    throw error;
+  }
+}
+
+export async function writeConfig(
+  config: CliConfig,
+  path = getConfigPath(),
+  preserveStoredActiveProfile = true,
+): Promise<void> {
+  if (!isCliConfig(config)) throw new Error("Refusing to write an invalid configuration.");
+  let configToWrite = config;
+  if (preserveStoredActiveProfile && process.env.CM_PROFILE) {
+    try {
+      const stored: unknown = JSON.parse(await readFile(path, "utf8"));
+      if (isCliConfig(stored)) configToWrite = { ...config, activeProfile: stored.activeProfile };
+    } catch (error) {
+      if (!(isNodeError(error) && error.code === "ENOENT")) throw error;
+    }
+  }
+  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+  const temporaryPath = `${path}.${process.pid}.tmp`;
+  await writeFile(temporaryPath, `${JSON.stringify(configToWrite, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
+  await rename(temporaryPath, path);
+}
+
+export async function updateConfig(
+  mutate: (config: CliConfig) => CliConfig | Promise<CliConfig>,
+  preserveStoredActiveProfile = true,
+  path = getConfigPath(),
+): Promise<CliConfig> {
+  const lockPath = `${path}.lock`;
+  const deadline = Date.now() + 10_000;
+  let acquired = false;
+  while (!acquired) {
+    try {
+      await mkdir(lockPath, { mode: 0o700 });
+      acquired = true;
+    } catch (error) {
+      if (!isNodeError(error) || error.code !== "EEXIST") throw error;
+      try {
+        const lock = await stat(lockPath);
+        if (Date.now() - lock.mtimeMs > 30_000) {
+          await rmdir(lockPath).catch(() => undefined);
+          continue;
+        }
+      } catch (statError) {
+        if (isNodeError(statError) && statError.code === "ENOENT") continue;
+        throw statError;
+      }
+      if (Date.now() >= deadline) throw new Error("Timed out waiting for the configuration lock.");
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
+  try {
+    const latest = await readConfig(path);
+    const updated = await mutate(latest);
+    await writeConfig(updated, path, preserveStoredActiveProfile);
+    return updated;
+  } finally {
+    await rmdir(lockPath).catch(() => undefined);
+  }
+}
+
+export function getConfigValue(config: CliConfig, key: string): string | undefined {
+  if (key === "profile") return config.activeProfile;
+  if (key === "language") return config.language ?? "pt-BR";
+  return config.profiles[config.activeProfile]?.[key];
+}
+
+export function setConfigValue(config: CliConfig, key: string, value: string): CliConfig {
+  if (!key.trim()) throw new Error("Configuration key cannot be empty.");
+  if (SECRET_KEY_PATTERN.test(key)) {
+    throw new Error("Secrets cannot be stored in the CLI configuration. Use a secure credential store.");
+  }
+  if (key === "language") {
+    if (value !== "pt-BR" && value !== "en") throw new Error("Language must be pt-BR or en.");
+    config.language = value;
+    return config;
+  }
+  if (key === "profile") {
+    if (!/^[a-zA-Z0-9_-]+$/.test(value)) throw new Error("Profile names may contain only letters, numbers, underscores and hyphens.");
+    if (!Object.hasOwn(config.profiles, value)) config.profiles[value] = {};
+    config.activeProfile = value;
+    return config;
+  }
+  if (!Object.hasOwn(config.profiles, config.activeProfile)) config.profiles[config.activeProfile] = {};
+  config.profiles[config.activeProfile]![key] = value;
+  return config;
+}
+
+function isCliConfig(value: unknown): value is CliConfig {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Partial<CliConfig>;
+  if (typeof candidate.activeProfile !== "string" || !candidate.profiles || typeof candidate.profiles !== "object") return false;
+  if (candidate.language !== undefined && candidate.language !== "pt-BR" && candidate.language !== "en") return false;
+  const profiles = candidate.profiles as Record<string, unknown>;
+  return Object.values(profiles).every((profile) =>
+    Boolean(profile) &&
+    typeof profile === "object" &&
+    Object.entries(profile as Record<string, unknown>).every(([key, entry]) =>
+      typeof entry === "string" && !SECRET_KEY_PATTERN.test(key),
+    ),
+  ) && Object.hasOwn(profiles, candidate.activeProfile);
+}
+
+function isNodeError(error: unknown): error is NodeJS.ErrnoException {
+  return error instanceof Error && "code" in error;
+}
+
+function applyProfileOverride(config: CliConfig): CliConfig {
+  const profile = process.env.CM_PROFILE?.trim();
+  if (!profile) return config;
+  if (!Object.hasOwn(config.profiles, profile)) {
+    throw new Error(`Configuration profile does not exist: ${profile}. Create it with "centralmacatuba config set profile ${profile}".`);
+  }
+  return { ...config, activeProfile: profile };
+}

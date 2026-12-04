@@ -1,0 +1,31 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { getCurrentLanguage, normalizeLanguage, setCurrentLanguage, t, translateText } from "../src/core/i18n.js";
+
+afterEach(() => setCurrentLanguage("pt-BR"));
+
+describe("CLI localization", () => {
+  it("defaults to Brazilian Portuguese", () => {
+    expect(getCurrentLanguage()).toBe("pt-BR");
+    expect(t("language.current")).toBe("Idioma atual");
+  });
+
+  it("supports English and Brazilian Portuguese identifiers", () => {
+    expect(normalizeLanguage("pt-BR")).toBe("pt-BR");
+    expect(normalizeLanguage("pt")).toBe("pt-BR");
+    expect(normalizeLanguage("en")).toBe("en");
+    expect(normalizeLanguage("en-US")).toBe("en");
+    expect(normalizeLanguage("es")).toBeUndefined();
+  });
+
+  it("switches localized messages to English", () => {
+    setCurrentLanguage("en");
+    expect(t("language.current")).toBe("Current language");
+    expect(translateText("Waiting for approval...")).toBe("Waiting for approval...");
+  });
+
+  it("translates interactive CM ID messages into Brazilian Portuguese", () => {
+    setCurrentLanguage("pt-BR");
+    expect(translateText("Waiting for approval...")).toBe("Aguardando aprovação...");
+    expect(translateText("Enter code: ABCD-EFGH")).toBe("Digite o código: ABCD-EFGH");
+  });
+});

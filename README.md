@@ -1,164 +1,189 @@
-# Central Macatuba CLI
+# Central Macatuba - CLI
 
-> A interface oficial de linha de comando para desenvolvedores e operadores interagirem com o ecossistema Central Macatuba.
+Interface oficial de linha de comando para desenvolvedores e operadores interagirem com o ecossistema Central Macatuba.
 
-A Central Macatuba é um projeto independente, sem vínculo com a Prefeitura Municipal de Macatuba. Este repositório contém o planejamento da CLI oficial do ecossistema.
+A Central Macatuba é um projeto independente, sem vínculo com a Prefeitura Municipal de Macatuba.
 
-- **Repositório:** [centralmacatuba/cli](https://github.com/centralmacatuba/cli)
+## Pacote e executáveis
+
 - **Pacote npm:** `@centralmacatuba/cli`
-- **Executável principal:** `centralmacatuba`  
-- **Alias:** `cm`
-- **Linguagem:** TypeScript
-- **Runtime-alvo:** Node.js 22.22.2 ou superior
-- **Distribuição:** npm
+- **Executável principal:** `centralmacatuba`
+- **Alias curto:** `cm`
+- **Runtime:** Node.js 22.22.2 ou superior
+- **Gerenciador de pacotes do projeto:** pnpm 12.12.1
 
-## Visão
+Os dois executáveis apontam para a mesma implementação e aceitam os mesmos comandos e opções.
 
-A CLI é uma interface unificada, modular e extensível para consultar e operar os serviços da Central Macatuba a partir do terminal. Ela reutiliza SDKs e contratos existentes, evitando duplicar regras de negócio ou implementar clientes concorrentes.
+## Idioma
 
-## Princípios
-
-1. **SDK-first:** usar `@centralmacatuba/api` como integração principal com a API sempre que a funcionalidade estiver coberta pelo SDK.
-2. **API como autoridade:** regras de negócio, autorização e validação de operações permanecem nos serviços de backend.
-3. **Segurança por padrão:** OAuth Device Authorization com CM ID, validação de ID Tokens e cofre local cifrado; nenhuma credencial em texto puro.
-4. **Público e privado separados:** comandos públicos devem funcionar sem login; operações privadas exigem identidade e autorização.
-5. **Automação-friendly:** oferecer saída JSON estável, códigos de saída previsíveis e opções como `--quiet`, `--verbose` e `--no-color`.
-6. **Modularidade:** cada domínio de comandos deve ser isolado e poder evoluir sem acoplar toda a CLI.
-7. **Compatibilidade:** documentar versões mínimas do Node.js e testar compatibilidade com as versões suportadas do SDK.
-8. **Independência institucional:** não sugerir nem declarar vínculo com a Prefeitura Municipal de Macatuba.
-
-## Escopo funcional planejado
-
-| Domínio | Exemplos de comandos | Escopo |
-| --- | --- | --- |
-| Core | `centralmacatuba --help`, `centralmacatuba --version`, `centralmacatuba doctor` (alias: `cm`) | Ajuda, versão e diagnóstico local |
-| Configuração | `cm config path`, `cm config get`, `cm config set` | Preferências locais não secretas e perfis |
-| API | `cm api health`, `cm api services`, `cm api services search` | Consultas públicas pelo SDK oficial |
-| Identidade | `cm id login`, `cm id whoami`, `cm id logout` | OAuth Device Authorization e sessão OIDC via CM ID |
-| Serviços | `cm api services`, `cm api services search` | Consulta de serviços pelo SDK |
-| Jornal | `cm api jornal search <term>` | Pesquisa pública no Jornal |
-| Tempo | `cm api tempo verify` | Consulta pública de dados meteorológicos |
-| Mapa | `cm api mapa search <term>` | Pesquisa pública no catálogo do Mapa |
-| Mcraft | `cm mcraft status`, `cm mcraft network` | Serviços e infraestrutura Mcraft |
-| SOS | `cm sos status` | Estado e integração do SOS |
-| Documentação | `cm docs`, `cm docs openapi` | Acesso à documentação e contratos |
-
-Os comandos específicos de domínio só serão implementados quando houver API, contrato ou integração estável para sustentá-los. A CLI não deve inventar endpoints.
-
-## Experiência de uso
-
-Exemplos ilustrativos do destino da interface:
+A CLI oferece português brasileiro (`pt-BR`) e inglês (`en`). O idioma padrão é `pt-BR`, inclusive em instalações novas ou configurações antigas que ainda não tenham uma preferência salva.
 
 ```sh
-centralmacatuba doctor
-centralmacatuba config set profile production
-centralmacatuba api health
-centralmacatuba api services search mapa
-centralmacatuba id login
-centralmacatuba api mapa search praça --json
+# Ver o idioma atual
+centralmacatuba language
 
-# Alias curto
-cm doctor
-cm api services
+# Alterar para inglês
+centralmacatuba language set en
+
+# Voltar para português brasileiro
+centralmacatuba language set pt-BR
 ```
 
-Opções globais planejadas:
+A preferência é armazenada globalmente no arquivo de configuração, não varia entre perfis. A variável de ambiente `CM_LANGUAGE` pode sobrescrever o idioma para uma execução (`pt-BR` ou `en`). Os nomes dos comandos e das opções permanecem estáveis para não quebrar scripts; descrições, ajuda e mensagens da interface são localizadas.
 
-- `--json`: saída estruturada para scripts e pipelines.
-- `--profile <name>`: seleciona um perfil de configuração.
-- `--verbose`: diagnóstico detalhado.
-- `--quiet`: reduz mensagens não essenciais.
+## Instalação
+
+O pacote ainda não foi publicado no npm. Após a publicação:
+
+```sh
+npm install --global @centralmacatuba/cli
+centralmacatuba --help
+cm --help
+```
+
+### SDK da API
+
+Os comandos `centralmacatuba api` cobrem os 14 namespaces e os 31 métodos públicos expostos pelo SDK `@centralmacatuba/api`. Como a CLI depende diretamente do SDK para executar esses comandos, a forma final correta é declará-lo como dependência normal (não `peerDependency`). Essa dependência será adicionada assim que o SDK estiver publicado no npm; até lá, o adaptador dinâmico mantém a CLI instalável sem apontar para uma versão inexistente.
+
+Após a publicação do SDK e a atualização da dependência da CLI, bastará instalar a CLI:
+
+```sh
+npm install --global @centralmacatuba/cli
+```
+
+Enquanto a integração estiver em transição, instale ambos no mesmo prefixo global:
+
+```sh
+npm install --global @centralmacatuba/cli @centralmacatuba/api
+```
+
+Cada método aceita parâmetros de consulta repetíveis com `--param chave=valor` e pode salvar respostas JSON com `--output <arquivo>`. O atalho `api status` verifica a disponibilidade pública e `api services export --output servicos.json` exporta o catálogo completo. O calendário também oferece `--year`, `--format json|pdf|png` e `--output`; PDFs e PNGs são salvos como arquivos locais. Para o SOS, `--notifications-granted` envia o cabeçalho de consentimento somente quando informado explicitamente. Consulte `centralmacatuba api endpoints` para ver a lista completa. Sem o SDK instalado, os comandos `api` informam como habilitar a integração. A CLI não reimplementa os endpoints nem envia tokens CM ID à API pública.
+
+## Comandos disponíveis
+
+```sh
+# Idioma
+centralmacatuba language
+centralmacatuba language set pt-BR
+centralmacatuba language set en
+
+# Ajuda, versão e diagnóstico local
+centralmacatuba --help
+centralmacatuba --version
+centralmacatuba doctor
+
+# Configuração local
+centralmacatuba config path
+centralmacatuba config get api.baseUrl
+centralmacatuba config set api.baseUrl https://publica.api.centralmacatuba.qzz.io
+
+# API pública (requer @centralmacatuba/api)
+centralmacatuba api endpoints
+centralmacatuba api health
+centralmacatuba api status
+centralmacatuba api health verify
+centralmacatuba api avisos verify
+centralmacatuba api calendario verify --param data=2026-12-04
+centralmacatuba api calendario generate --year 2026 --format pdf
+centralmacatuba api dominios verify
+centralmacatuba api informacoes search --param p=Centro
+centralmacatuba api jornal search Macatuba
+centralmacatuba api links search --param termo=mapa
+centralmacatuba api mapa search praça
+centralmacatuba api novidades search --param q=atualização
+centralmacatuba api paginas search --param q=serviços
+centralmacatuba api redicionador verify --param url=https://example.com --param host=example.com
+centralmacatuba api servicos
+centralmacatuba api servicos cursos search --param q=tecnologia
+centralmacatuba api servicos docs search --param q=API
+centralmacatuba api servicos jogos search --param q=game
+centralmacatuba api servicos streaming search --param tipo=radio
+centralmacatuba api servicos streaming live verify
+centralmacatuba api sos list-alerts
+centralmacatuba api tempo verify
+centralmacatuba api services
+centralmacatuba api services search mapas
+centralmacatuba api services export --output servicos.json
+
+# CM ID (requer cliente nativo previamente cadastrado pela API Admin)
+centralmacatuba config set id.clientId <client-id>
+centralmacatuba id login
+centralmacatuba id whoami
+centralmacatuba id logout
+
+# Alias
+cm doctor
+cm id whoami
+```
+
+Opções globais:
+
+- `--profile <name>`: seleciona um perfil existente para a execução atual.
+- `--verbose`: habilita mensagens de diagnóstico sem expor parâmetros sensíveis.
+- `--quiet`: suprime mensagens informativas não essenciais.
 - `--no-color`: desativa cores.
 
-## Arquitetura proposta
+Use `--json` para saída estruturada:
 
-```text
-src/
-├── commands/       # Comandos agrupados por domínio
-├── core/           # Configuração, erros, logger e output
-├── auth/           # OAuth/OIDC e cofre de sessão CM ID
-├── integrations/   # Adaptadores para SDK e serviços
-├── utils/          # Utilitários compartilhados
-└── index.ts        # Bootstrap do programa
+```sh
+centralmacatuba --json doctor
+centralmacatuba --json api endpoints
+centralmacatuba --json api health
+cm --json api services
 ```
 
-A CLI será um consumidor dos contratos públicos. O pacote `@centralmacatuba/api` será a integração preferencial para operações da API. Enquanto o SDK não estiver publicado, o adaptador permanece opcional e os comandos API exigem sua instalação separada. Integrações que ainda não estejam disponíveis no SDK deverão ser isoladas em adaptadores e documentadas, sem copiar modelos ou regras de negócio privadas.
+## Configuração
 
-## Tecnologias planejadas
+A configuração é armazenada em:
 
-| Área | Escolha |
-| --- | --- |
-| Linguagem | TypeScript |
-| Runtime | Node.js 22.22.2+ |
-| Framework CLI | Commander.js |
-| Validação | Zod, quando houver entrada/configuração que justifique schema |
-| Prompts | `@inquirer/prompts`, apenas para fluxos interativos |
-| Testes | Vitest |
-| Build | tsup |
-| Gerenciador de pacotes | pnpm |
-| Distribuição | npm |
-| Documentação | Markdown inicialmente; VitePress quando necessário |
+- `$XDG_CONFIG_HOME/centralmacatuba/config.json`, quando `XDG_CONFIG_HOME` estiver definido;
+- `~/.config/centralmacatuba/config.json`, caso contrário.
 
-Dependências serão adicionadas conforme o uso real, evitando bibliotecas desnecessárias na base.
+A preferência de idioma é global. Os demais valores são separados por perfil. O comando `centralmacatuba config set profile staging` seleciona ou cria um perfil. Chaves que parecem conter tokens, segredos, senhas, API keys ou credenciais são rejeitadas; não armazene segredos nesse arquivo.
 
-## Plano de implementação
+## CM ID e segurança de sessão
 
-### Fase 1 — Foundation
-- [x] Estrutura TypeScript e build.
-- [x] Executável principal `centralmacatuba` e alias `cm`, com ajuda e versão.
-- [x] Comando `doctor` para verificar runtime e ambiente.
-- [x] Configuração local com perfis e validação.
-- [x] Tratamento centralizado de erros e códigos de saída.
-- [x] Saída legível e JSON.
-- [x] Testes automatizados e CI.
+O login usa OAuth 2.0 Device Authorization com descoberta OIDC do issuer `https://id.centralmacatuba.qzz.io`. A CLI não permite registro dinâmico de clientes: o cliente OAuth deve ser criado e configurado pela API Admin como aplicação nativa com o grant Device Authorization habilitado.
 
-### Fase 2 — API e SDK
-- [x] Implementar adaptador para o SDK oficial `@centralmacatuba/api`, sem duplicar clientes HTTP.
-- [x] Adicionar comandos para health, serviços, Jornal, Tempo e Mapa conforme os métodos documentados pelo SDK.
-- [ ] Aguardar merge/publicação do SDK e homologar os comandos com a versão npm publicada.
-- [ ] Expandir as integrações somente quando houver operações documentadas no SDK/OpenAPI.
+Configure o Client ID fornecido pela API Admin:
 
-### Fase 3 — CM ID
-- [x] Implementar login/logout por OAuth 2.0 Device Authorization com discovery OIDC.
-- [x] Validar assinatura EdDSA, issuer, audience, authorized party e expiração do ID Token.
-- [x] Implementar UserInfo, renovação de sessão e cofre local cifrado com AES-256-GCM/scrypt.
-- [ ] Criar o cliente nativo da CLI pela API Admin e homologar o fluxo contra o CM ID implantado.
+```sh
+centralmacatuba config set id.clientId <client-id>
+# Opcional, para homologação:
+centralmacatuba config set id.issuer https://id.centralmacatuba.qzz.io
+```
 
-### Fase 4 — Ecossistema
-- [ ] Descoberta e status de serviços.
-- [ ] Integrações com Jornal, Tempo, Mapa, SOS e Informações.
-- [ ] Integrações com Mcraft Signal, Network e serviços relacionados.
-- [ ] Documentar requisitos e disponibilidade de cada integração.
+Após autorizar o dispositivo no navegador, a CLI valida a assinatura EdDSA do ID Token, o issuer, a audience e a expiração. Access/refresh tokens são armazenados em um cofre local cifrado com AES-256-GCM e chave derivada por scrypt. A chave é protegida por uma senha local de pelo menos 12 caracteres, solicitada sem eco no terminal. Para execução não interativa, use `CM_ID_PASSPHRASE` por meio de um secret manager; evite mantê-la em arquivos ou histórico do shell.
 
-### Fase 5 — Distribuição e extensibilidade
-- [ ] Publicação automatizada e provenance no npm.
-- [ ] Política de versionamento e changelog.
-- [ ] Atualização segura e verificação de versão.
-- [ ] Avaliar sistema de plugins/extensões somente quando houver casos concretos.
+O comando `id logout` remove o cofre local e solicita revogação remota quando o issuer anuncia um endpoint de revogação. A CLI não exibe tokens em comandos, saídas ou logs.
 
-## Qualidade, segurança e manutenção
+**Limite importante:** a API pública da Central Macatuba permanece anônima e não valida tokens CM ID atualmente. A CLI usa o SDK para consultas públicas sem autenticação; a sessão CM ID não é anexada às chamadas da API. A API privada não é exposta por esta CLI.
 
-- Testes unitários e de integração para cada domínio.
-- Lint, typecheck e build na CI.
-- Auditoria de dependências e revisão de scripts de instalação.
-- Dependências e Actions com versões fixadas; workflows sem execução desnecessária.
-- Tokens CM ID apenas no cofre local cifrado; a senha do cofre nunca é persistida.
-- Redação de logs sem tokens, chaves ou dados sensíveis.
-- Sem operações administrativas implícitas ou destrutivas.
-- Documentação de compatibilidade, suporte e limitações.
+## Desenvolvimento
 
-## Fora do escopo inicial
+Requisitos: Node.js 22.22.2+ e pnpm 12.12.1.
 
-- Substituir o SDK ou a API.
-- Reimplementar regras de negócio no terminal.
-- Administrar infraestrutura diretamente por credenciais de servidor.
-- Incluir comandos para serviços sem contrato estável.
-- Criar autenticação própria independente do CM ID.
+```sh
+pnpm install --frozen-lockfile
+pnpm dev -- --help
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm test:smoke
+```
 
-## Critérios para considerar a Foundation concluída
+O CI valida Node.js 22 e 24, executa auditoria de dependências, typecheck, testes, build, smoke tests e verificação do pacote. O workflow manual `Sync pnpm lockfile` regenera e valida o lockfile em branches de trabalho. Dependências e GitHub Actions são acompanhadas pelo Dependabot.
 
-A Foundation está validada quando é possível compilar o pacote, executar `centralmacatuba` e o alias `cm`, usar `doctor`/configuração, obter saída JSON, passar typecheck/testes/build e executar os smoke tests do binário. A publicação npm e a homologação de integrações externas são etapas separadas.
+As versões são gerenciadas com Changesets. Em pull requests para `principal`, o workflow de release publica previews pelo `pkg.pr.new`; a publicação estável é protegida pela variável de repositório `NPM_RELEASE_ENABLED=true` e requer Trusted Publishing do npm configurado para este workflow. Após a publicação no npm, o workflow reconcilia o GitHub Packages usando o mesmo tarball, sem recompilar o pacote.
 
----
+## Integrações e segurança
 
-Este documento é o planejamento inicial. O escopo poderá evoluir conforme os contratos e serviços do ecossistema forem disponibilizados.
+Consulte [docs/integration-status.md](docs/integration-status.md) para os pré-requisitos externos do SDK e do CM ID. Consulte também [SECURITY.md](SECURITY.md) para reportar vulnerabilidades de forma privada.
+
+## Estado
+
+Em desenvolvimento ativo. O pacote npm ainda não está publicado. Integrações que dependem de releases externos (SDK e CM ID) devem ser ativadas apenas após a publicação/homologação dos respectivos projetos.
+
+## Licença
+
+MIT.
