@@ -147,7 +147,7 @@ async function requestDeviceCode(metadata: OidcMetadata, clientId: string, scope
   if (typeof data.device_code !== "string" || typeof data.user_code !== "string" ||
       !/^[A-Za-z0-9-]{4,32}$/.test(data.user_code) ||
       typeof data.verification_uri !== "string" || typeof data.expires_in !== "number" ||
-      data.expires_in <= 0) {
+      !Number.isFinite(data.expires_in) || data.expires_in <= 0 || data.expires_in > 86_400) {
     throw new CliError("CM ID returned an incomplete device authorization response.", 1);
   }
   const verificationUrls = [data.verification_uri, data.verification_uri_complete]
@@ -166,8 +166,9 @@ async function pollForTokens(
   clientId: string,
   device: DeviceAuthorizationResponse,
 ): Promise<TokenResponse> {
-  const expiresAt = Date.now() + device.expires_in * 1000;
-  let interval = Math.max(1, Math.min(device.interval ?? 5, 60));
+  const expiresAt = Date.now() + Math.min(device.expires_in, 86_400) * 1000;
+  const suppliedInterval = typeof device.interval === "number" && Number.isFinite(device.interval) ? device.interval : 5;
+  let interval = Math.max(1, Math.min(suppliedInterval, 60));
   while (Date.now() < expiresAt) {
     await new Promise((resolve) => setTimeout(resolve, interval * 1000));
     const response = await fetch(metadata.token_endpoint, {
@@ -217,11 +218,12 @@ async function refreshIfNeeded(
   stored: StoredTokens,
   metadata: OidcMetadata,
   clientId: string,
+  passphrase: string,
 ): Promise<{ tokens: StoredTokens; identity: Identity }> {
   let current = stored;
-  let identity: Identity | undefined;
+  let identity: Identity | undefined = stored.identity;
   try {
-    identity = await verifyIdToken(current.id_token, metadata, clientId);
+    if (!identity) identity = await verifyIdToken(current.id_token, metadata, clientId);
   } catch {
     // An expired ID Token can be replaced by a refresh response; it is never trusted as-is.
   }
@@ -245,9 +247,11 @@ async function refreshIfNeeded(
       throw new CliError("The CM ID refresh token was rejected. Run centralmacatuba id login again.", 2);
     }
     const refreshedIdToken = typeof data.id_token === "string" ? data.id_token : current.id_token;
-    if (typeof data.id_token === "string" || identity === undefined) {
-      identity = await verifyIdToken(refreshedIdToken, metadata, clientId);
+    if (typeof data.refresh_token === "string") {
+      await saveTokens({ ...current, refresh_token: data.refresh_token }, passphrase);
     }
+    if (typeof data.id_token === "string") identity = await verifyIdToken(refreshedIdToken, metadata, clientId);
+    if (!identity) throw new CliError("CM ID refresh response omitted an ID Token and no previously verified identity is available.", 2);
     current = {
       ...current,
       access_token: data.access_token,
@@ -255,6 +259,7 @@ async function refreshIfNeeded(
       id_token: refreshedIdToken,
       ...(typeof data.refresh_token === "string" ? { refresh_token: data.refresh_token } : {}),
       ...(typeof data.scope === "string" ? { scope: data.scope } : {}),
+      identity,
     };
   }
 
@@ -275,7 +280,7 @@ export async function loginToCmId(json = false): Promise<void> {
 
   const tokenResponse = await pollForTokens(metadata, clientId, device);
   const identity = await verifyIdToken(tokenResponse.id_token, metadata, clientId);
-  const tokens = toStoredTokens(tokenResponse);
+  const tokens: StoredTokens = { ...toStoredTokens(tokenResponse), issuer, client_id: clientId, identity };
   const passphrase = await resolveVaultPassphrase(true);
   await saveTokens(tokens, passphrase);
   if (json) {
@@ -301,8 +306,11 @@ export async function whoAmICmId(json = false): Promise<void> {
   const metadata = await discover(issuer);
   const passphrase = await resolveVaultPassphrase(false);
   const stored = await readLocalSession(passphrase);
+  if (stored.issuer !== issuer || stored.client_id !== clientId) {
+    throw new CliError("The saved CM ID session belongs to a different issuer or client ID. Switch to the original profile or log in again.", 2);
+  }
 
-  const refreshed = await refreshIfNeeded(stored, metadata, clientId);
+  const refreshed = await refreshIfNeeded(stored, metadata, clientId, passphrase);
   if (refreshed.tokens !== stored) await saveTokens(refreshed.tokens, passphrase);
   const response = await fetch(metadata.userinfo_endpoint, {
     headers: { authorization: `Bearer ${refreshed.tokens.access_token}`, accept: "application/json" },
@@ -330,7 +338,7 @@ export async function whoAmICmId(json = false): Promise<void> {
       ...(identity.email ? [translateText(`Email: ${identity.email}`)] : []),
       translateText(`Issuer: ${issuer}`),
       translateText(`Subject: ${identity.sub}`),
-    ].join("\\n") + "\\n");
+    ].join("\n") + "\n");
   }
 }
 
