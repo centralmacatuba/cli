@@ -9,7 +9,7 @@ import { reportError } from "./core/errors.js";
 const program = new Command();
 
 program
-  .name("cm")
+  .name("centralmacatuba")
   .description("Official command-line interface for the Central Macatuba ecosystem")
   .version(version, "-v, --version", "display the CLI version")
   .option("--json", "output machine-readable JSON")
@@ -42,10 +42,14 @@ config
 
 program.addHelpText("after", `
 Examples:
+  $ centralmacatuba doctor
+  $ centralmacatuba config path
+  $ centralmacatuba config set api.baseUrl https://api.example.invalid
+  $ centralmacatuba config get api.baseUrl
+
+Alias:
   $ cm doctor
   $ cm config path
-  $ cm config set api.baseUrl https://api.example.invalid
-  $ cm config get api.baseUrl
 `);
 
 program.configureOutput({
