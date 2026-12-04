@@ -1,0 +1,81 @@
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+
+export interface CliConfig {
+  activeProfile: string;
+  profiles: Record<string, Record<string, string>>;
+}
+
+const DEFAULT_CONFIG: CliConfig = {
+  activeProfile: "default",
+  profiles: {
+    default: {},
+  },
+};
+
+const SECRET_KEY_PATTERN = /(token|secret|password|api[-_]?key|credential)/i;
+
+export function getConfigPath(env: NodeJS.ProcessEnv = process.env): string {
+  const root = env.XDG_CONFIG_HOME?.trim() || join(homedir(), ".config");
+  return join(root, "centralmacatuba", "config.json");
+}
+
+export async function readConfig(path = getConfigPath()): Promise<CliConfig> {
+  try {
+    const raw = await readFile(path, "utf8");
+    const parsed: unknown = JSON.parse(raw);
+    if (!isCliConfig(parsed)) {
+      throw new Error("The configuration file has an invalid structure.");
+    }
+    return parsed;
+  } catch (error) {
+    if (isNodeError(error) && error.code === "ENOENT") return structuredClone(DEFAULT_CONFIG);
+    throw error;
+  }
+}
+
+export async function writeConfig(config: CliConfig, path = getConfigPath()): Promise<void> {
+  if (!isCliConfig(config)) throw new Error("Refusing to write an invalid configuration.");
+  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+  const temporaryPath = `${path}.${process.pid}.tmp`;
+  await writeFile(temporaryPath, `${JSON.stringify(config, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
+  await rename(temporaryPath, path);
+}
+
+export function getConfigValue(config: CliConfig, key: string): string | undefined {
+  if (key === "profile") return config.activeProfile;
+  return config.profiles[config.activeProfile]?.[key];
+}
+
+export function setConfigValue(config: CliConfig, key: string, value: string): CliConfig {
+  if (!key.trim()) throw new Error("Configuration key cannot be empty.");
+  if (SECRET_KEY_PATTERN.test(key)) {
+    throw new Error("Secrets cannot be stored in the CLI configuration. Use a secure credential store.");
+  }
+  if (key === "profile") {
+    if (!/^[a-zA-Z0-9_-]+$/.test(value)) throw new Error("Profile names may contain only letters, numbers, underscores and hyphens.");
+    config.profiles[value] ??= {};
+    config.activeProfile = value;
+    return config;
+  }
+  config.profiles[config.activeProfile] ??= {};
+  config.profiles[config.activeProfile]![key] = value;
+  return config;
+}
+
+function isCliConfig(value: unknown): value is CliConfig {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Partial<CliConfig>;
+  if (typeof candidate.activeProfile !== "string" || !candidate.profiles || typeof candidate.profiles !== "object") return false;
+  const profiles = candidate.profiles as Record<string, unknown>;
+  return Object.values(profiles).every((profile) =>
+    Boolean(profile) &&
+    typeof profile === "object" &&
+    Object.values(profile as Record<string, unknown>).every((entry) => typeof entry === "string"),
+  ) && Object.hasOwn(profiles, candidate.activeProfile);
+}
+
+function isNodeError(error: unknown): error is NodeJS.ErrnoException {
+  return error instanceof Error && "code" in error;
+}
