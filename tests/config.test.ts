@@ -37,6 +37,20 @@ describe("CLI configuration", () => {
     expect(() => setConfigValue({ activeProfile: "default", profiles: { default: {} } }, "apiKey", "not-a-secret")).toThrow(/Secrets cannot be stored/);
   });
 
+  it("rejects malformed configuration files", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "cm-cli-"));
+    temporaryDirectories.push(directory);
+    const path = join(directory, "invalid.json");
+    await import("node:fs/promises").then(({ writeFile }) => writeFile(path, "{ invalid", "utf8"));
+    await expect(readConfig(path)).rejects.toThrow();
+  });
+
+  it("rejects secret-like configuration keys regardless of casing", () => {
+    const config = { activeProfile: "default", profiles: { default: {} } };
+    expect(() => setConfigValue(config, "oauth.refreshToken", "secret")).toThrow(/Secrets cannot be stored/);
+    expect(() => setConfigValue(config, "SERVICE_CREDENTIAL", "secret")).toThrow(/Secrets cannot be stored/);
+  });
+
   it("switches to a named profile", () => {
     const config = setConfigValue({ activeProfile: "default", profiles: { default: {} } }, "profile", "staging");
     expect(config.activeProfile).toBe("staging");
