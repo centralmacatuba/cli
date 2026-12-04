@@ -30,19 +30,18 @@ api
   .description("check the public API health endpoint")
   .action(async () => apiHealth(program.opts().json));
 
-api
-  .command("services")
-  .description("list public services")
-  .action(async () => apiServices(program.opts().json));
-
-api
-  .command("services-search")
+const services = api.command("services").description("list and search public services");
+services.action(async () => apiServices(program.opts().json));
+services
+  .command("search")
   .description("search public services")
   .argument("<term>", "search term")
   .action(async (term: string) => apiSearchServices(term, program.opts().json));
 
 api
-  .command("jornal-search")
+  .command("jornal")
+  .description("query public Jornal content")
+  .command("search")
   .description("search public Jornal content")
   .argument("<term>", "search term")
   .action(async (term: string) => apiSearchJornal(term, program.opts().json));
@@ -50,10 +49,14 @@ api
 api
   .command("tempo")
   .description("query public weather data")
+  .command("verify")
+  .description("verify public weather data")
   .action(async () => apiVerifyTempo(program.opts().json));
 
 api
-  .command("mapa-search")
+  .command("mapa")
+  .description("query public map entries")
+  .command("search")
   .description("search public map entries")
   .argument("<term>", "search term")
   .action(async (term: string) => apiSearchMapa(term, program.opts().json));
@@ -88,7 +91,7 @@ Examples:
   $ centralmacatuba doctor
   $ centralmacatuba api health
   $ centralmacatuba api services
-  $ centralmacatuba api jornal-search Macatuba
+  $ centralmacatuba api jornal search Macatuba
   $ centralmacatuba config path
   $ centralmacatuba config set api.baseUrl https://api.example.invalid
   $ centralmacatuba config get api.baseUrl
