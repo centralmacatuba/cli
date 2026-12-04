@@ -1,4 +1,4 @@
-# Central Macatuba CLI
+# Central Macatuba - CLI
 
 Interface oficial de linha de comando para desenvolvedores e operadores interagirem com o ecossistema Central Macatuba.
 
