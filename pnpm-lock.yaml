@@ -193,6 +193,9 @@ importers:
       '@types/node':
         specifier: ^22.15.30
         version: 22.20.7
+      pkg-pr-new:
+        specifier: 0.0.95
+        version: 0.0.95
       tsup:
         specifier: ^8.5.0
         version: 8.5.1(postcss@8.5.34)(tsx@4.23.15)(typescript@5.9.3)
@@ -1326,6 +1329,10 @@ packages:
 
   picocolors@1.1.1:
     resolution: {integrity: sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==}
+
+  pkg-pr-new@0.0.95:
+    resolution: {integrity: sha512-rpuo5k4FIEHW7A84KBGE4iNTbBxX1+ehtKSKOeRXWuxdIEQCOhSg1X8Wop0Hpn+/YYH1AoKTkHg7RZqsdsZ2zQ==}
+    hasBin: true
 
   picomatch@2.3.2:
     resolution: {integrity: sha512-V7+vQEJ06Z+c5tSye8S+nHUfI51xoXIXjHQ99cQtKUkQqqO1kO/KCJUfZXuB47h/YBlDhah2H3hdUGXn8ie0oA==}
@@ -2585,6 +2592,8 @@ snapshots:
   pathe@2.0.3: {}
 
   picocolors@1.1.1: {}
+
+  pkg-pr-new@0.0.95: {}
 
   picomatch@2.3.2: {}
 
