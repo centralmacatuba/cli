@@ -84,7 +84,7 @@ async function discover(issuer: string): Promise<OidcMetadata> {
     value.device_authorization_endpoint, value.revocation_endpoint].filter((item): item is string => Boolean(item));
   for (const endpoint of endpoints) {
     const url = new URL(endpoint);
-    if (url.protocol !== "https:" || url.origin !== issuer) {
+    if (url.protocol !== "https:" || url.origin !== issuer || url.username || url.password) {
       throw new CliError("CM ID discovery returned an endpoint outside the trusted HTTPS issuer origin.", 1);
     }
   }
@@ -231,6 +231,7 @@ async function refreshIfNeeded(
     const response = await fetch(metadata.token_endpoint, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
+      redirect: "error",
       body: new URLSearchParams({
         grant_type: "refresh_token",
         refresh_token: current.refresh_token,
@@ -304,6 +305,7 @@ export async function whoAmICmId(json = false): Promise<void> {
   if (refreshed.tokens !== stored) await saveTokens(refreshed.tokens, passphrase);
   const response = await fetch(metadata.userinfo_endpoint, {
     headers: { authorization: `Bearer ${refreshed.tokens.access_token}`, accept: "application/json" },
+    redirect: "error",
     signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) throw new CliError(`CM ID UserInfo failed with HTTP ${response.status}. Run login again if the session was revoked.`, 1);
@@ -348,6 +350,7 @@ export async function logoutFromCmId(json = false): Promise<void> {
           token_type_hint: "refresh_token",
           client_id: clientId,
         }),
+        redirect: "error",
         signal: AbortSignal.timeout(15_000),
       });
       remoteRevoked = response.ok;
