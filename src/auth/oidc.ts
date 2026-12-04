@@ -350,7 +350,6 @@ export async function logoutFromCmId(json = false): Promise<void> {
           token_type_hint: "refresh_token",
           client_id: clientId,
         }),
-        redirect: "error",
         signal: AbortSignal.timeout(15_000),
       });
       remoteRevoked = response.ok;
