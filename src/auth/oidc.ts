@@ -195,8 +195,14 @@ async function refreshIfNeeded(
   clientId: string,
 ): Promise<{ tokens: StoredTokens; identity: Identity }> {
   let current = stored;
-  let identity = await verifyIdToken(current.id_token, metadata, clientId);
-  if (current.expires_at <= Date.now() + 60_000) {
+  let identity: Identity | undefined;
+  try {
+    identity = await verifyIdToken(current.id_token, metadata, clientId);
+  } catch {
+    // An expired ID Token can be replaced by a refresh response; it is never trusted as-is.
+  }
+
+  if (current.expires_at <= Date.now() + 60_000 || !identity) {
     if (!current.refresh_token) throw new CliError("The CM ID session expired. Run centralmacatuba id login again.", 2);
     const response = await fetch(metadata.token_endpoint, {
       method: "POST",
@@ -213,7 +219,9 @@ async function refreshIfNeeded(
       throw new CliError("The CM ID refresh token was rejected. Run centralmacatuba id login again.", 2);
     }
     const refreshedIdToken = typeof data.id_token === "string" ? data.id_token : current.id_token;
-    identity = await verifyIdToken(refreshedIdToken, metadata, clientId);
+    if (typeof data.id_token === "string" || identity === undefined) {
+      identity = await verifyIdToken(refreshedIdToken, metadata, clientId);
+    }
     current = {
       ...current,
       access_token: data.access_token,
@@ -223,6 +231,8 @@ async function refreshIfNeeded(
       ...(typeof data.scope === "string" ? { scope: data.scope } : {}),
     };
   }
+
+  if (!identity) throw new CliError("CM ID identity could not be verified. Run login again.", 2);
   return { tokens: current, identity };
 }
 
