@@ -5,6 +5,11 @@ export type CliLanguage = "pt-BR" | "en";
 const messages: Record<CliLanguage, Record<string, string>> = {
   "pt-BR": {
     "cli.description": "Interface de linha de comando do projeto independente Central Macatuba",
+    "help.usage": "Uso",
+    "help.options": "Opções",
+    "help.commands": "Comandos",
+    "help.arguments": "Argumentos",
+    "help.option": "exibir ajuda do comando",
     "cli.version": "exibir a versão da CLI",
     "option.json": "exibir saída em formato JSON",
     "option.profile": "usar um perfil de configuração nomeado",
@@ -64,6 +69,11 @@ const messages: Record<CliLanguage, Record<string, string>> = {
   },
   en: {
     "cli.description": "Command-line interface for the independent Central Macatuba project",
+    "help.usage": "Usage",
+    "help.options": "Options",
+    "help.commands": "Commands",
+    "help.arguments": "Arguments",
+    "help.option": "display help for command",
     "cli.version": "display the CLI version",
     "option.json": "output machine-readable JSON",
     "option.profile": "use a named configuration profile",
