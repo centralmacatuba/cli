@@ -20,11 +20,11 @@ export async function resolveVaultPassphrase(confirmNew = false): Promise<string
   const first = await password({
     message: confirmNew ? "Create a passphrase for the encrypted CM ID vault (12+ characters)" : "CM ID vault passphrase",
     mask: "*",
-  });
+  }, { output: process.stderr });
   if (first.length < 12) throw new CliError("The vault passphrase must contain at least 12 characters.", 2);
 
   if (confirmNew) {
-    const confirmation = await password({ message: "Confirm the vault passphrase", mask: "*" });
+    const confirmation = await password({ message: "Confirm the vault passphrase", mask: "*" }, { output: process.stderr });
     if (first !== confirmation) throw new CliError("Passphrases do not match.", 2);
   }
   return first;
