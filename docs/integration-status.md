@@ -7,7 +7,7 @@ Este documento registra dependências de outros repositórios que condicionam a 
 - Repositório: `centralmacatuba/api-sdk`.
 - Pacote definido pelo SDK: `@centralmacatuba/api` (não `@centralmacatuba/api-sdk`).
 - A implementação do SDK está no PR #1 e a publicação no npm ainda não está disponível.
-- A CLI declara o SDK como peer dependency opcional e usa um adaptador dinâmico. Os comandos `centralmacatuba api` só ficam operacionais quando o pacote está instalado no mesmo ambiente global/local da CLI.
+- A CLI usa um adaptador dinâmico e não declara o SDK como dependência de instalação, pois ele ainda não está publicado. Isso mantém a instalação da CLI independente do ciclo de release do SDK. Os comandos `centralmacatuba api` só ficam operacionais quando o pacote está instalado no mesmo ambiente global/local da CLI.
 - O adaptador chama os recursos exportados pelo SDK: `health.verificar`, `servicos.verificar/pesquisar`, `jornal.pesquisar`, `tempo.verificar` e `mapa.pesquisar`.
 - Não existe uma segunda implementação HTTP dos endpoints na CLI.
 
