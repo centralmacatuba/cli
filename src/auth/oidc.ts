@@ -294,7 +294,11 @@ async function loginToCmIdLocked(json = false): Promise<void> {
   }
 }
 
-export async function loginToCmId(json = false): Promise<void> {\n  return withVaultLock(() => loginToCmIdLocked(json));\n}\n\nasync function readLocalSession(passphrase: string): Promise<StoredTokens> {
+export async function loginToCmId(json = false): Promise<void> {
+  return withVaultLock(() => loginToCmIdLocked(json));
+}
+
+async function readLocalSession(passphrase: string): Promise<StoredTokens> {
   try {
     return await loadTokens(passphrase);
   } catch (error) {
@@ -346,7 +350,11 @@ async function whoAmICmIdLocked(json = false): Promise<void> {
   }
 }
 
-export async function whoAmICmId(json = false): Promise<void> {\n  return withVaultLock(() => whoAmICmIdLocked(json));\n}\n\nasync function logoutFromCmIdLocked(json = false): Promise<void> {
+export async function whoAmICmId(json = false): Promise<void> {
+  return withVaultLock(() => whoAmICmIdLocked(json));
+}
+
+async function logoutFromCmIdLocked(json = false): Promise<void> {
   let remoteRevoked = false;
   try {
     const { issuer, clientId } = await getSettings();
@@ -380,4 +388,7 @@ export async function whoAmICmId(json = false): Promise<void> {\n  return withVa
     : "Local CM ID session removed. Remote token revocation could not be confirmed.",
   { json });
 }
-\nexport async function logoutFromCmId(json = false): Promise<void> {\n  return withVaultLock(() => logoutFromCmIdLocked(json));\n}\n
+
+export async function logoutFromCmId(json = false): Promise<void> {
+  return withVaultLock(() => logoutFromCmIdLocked(json));
+}
