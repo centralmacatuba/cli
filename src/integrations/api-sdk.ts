@@ -3,7 +3,7 @@ import { CliError } from "../core/errors.js";
 const SDK_PACKAGE = "@centralmacatuba/api";
 
 export type ApiQuery = Record<string, string | number | boolean>;
-export type ApiMethod = (query?: ApiQuery, options?: { headers?: HeadersInit }) => Promise<unknown>;
+export type ApiMethod = (query?: ApiQuery, options?: { headers?: Record<string, string> }) => Promise<unknown>;
 
 export interface ApiSdkClient {
   [namespace: string]: any;
