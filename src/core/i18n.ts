@@ -174,6 +174,28 @@ const ptPatterns: Array<[RegExp, string]> = [
   [/^The vault passphrase must contain at least 12 characters\.$/, "A senha do cofre deve conter pelo menos 12 caracteres."],
   [/^Confirm the vault passphrase$/, "Confirme a senha do cofre"],
   [/^Passphrases do not match\.$/, "As senhas não coincidem."],
+  [/^CM ID client ID is not configured\\. Register the CLI as a native OAuth client through the Central Macatuba API Admin, then run: (.+)$/, "O client ID do CM ID não está configurado. Cadastre a CLI como cliente OAuth nativo pela API Admin da Central Macatuba e execute: $1"],
+  [/^CM ID returned invalid discovery metadata\\.$/, "O CM ID retornou metadados de descoberta inválidos."],
+  [/^CM ID discovery metadata is incomplete or has an unexpected issuer\\.$/, "Os metadados de descoberta do CM ID estão incompletos ou apresentam um emissor inesperado."],
+  [/^CM ID discovery returned an endpoint outside the trusted HTTPS issuer origin\\.$/, "A descoberta do CM ID retornou um endpoint fora da origem HTTPS confiável do emissor."],
+  [/^CM ID returned an invalid JSON response\\.$/, "O CM ID retornou uma resposta JSON inválida."],
+  [/^CM ID returned an incomplete device authorization response\\.$/, "O CM ID retornou uma resposta incompleta de autorização do dispositivo."],
+  [/^CM ID returned an incomplete token response\\.$/, "O CM ID retornou uma resposta incompleta de token."],
+  [/^The ID Token authorized party does not match the CLI client\\.$/, "A parte autorizada do ID Token não corresponde ao cliente da CLI."],
+  [/^ID Token is missing required time claims\\.$/, "O ID Token não contém as declarações de tempo obrigatórias."],
+  [/^ID Token has no subject\\.$/, "O ID Token não contém o identificador do usuário."],
+  [/^This CLI currently supports Bearer tokens for interactive CM ID sessions\\.$/, "Esta CLI oferece suporte a tokens Bearer nas sessões interativas do CM ID."],
+  [/^CM ID identity could not be verified\\. Run login again\\.$/, "Não foi possível verificar a identidade do CM ID. Faça login novamente."],
+  [/^CM ID UserInfo subject does not match the verified ID Token\\.$/, "O identificador retornado pelo UserInfo do CM ID não corresponde ao ID Token verificado."],
+  [/^Unsupported credential vault format\\.$/, "Formato do cofre de credenciais não suportado."],
+  [/^Invalid token payload\\.$/, "Conteúdo do token inválido."],
+  [/^Unable to decrypt the CM ID credential vault\\. Check your passphrase\\.$/, "Não foi possível descriptografar o cofre de credenciais do CM ID. Verifique sua senha."],
+  [/^Invalid credential vault\\.$/, "Cofre de credenciais inválido."],
+  [/^CM_LANGUAGE must be pt-BR or en\\.$/, "CM_LANGUAGE deve ser pt-BR ou en."],
+  [/^CM ID returned an endpoint outside the trusted HTTPS issuer origin\\.$/, "O CM ID retornou um endpoint fora da origem HTTPS confiável do emissor."],
+  [/^The CM ID issuer must be an HTTPS origin without a path, query or fragment\\.$/, "O emissor do CM ID deve ser uma origem HTTPS sem caminho, consulta ou fragmento."],
+  [/^CM ID returned an invalid ID Token; the session was not saved\\.$/, "O CM ID retornou um ID Token inválido; a sessão não foi salva."],
+
 ];
 
 export function translateText(message: string): string {
