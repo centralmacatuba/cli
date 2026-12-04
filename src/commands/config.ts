@@ -1,4 +1,4 @@
-import { getConfigPath, getConfigValue, readConfig, setConfigValue, writeConfig } from "../core/config.js";
+import { getConfigPath, getConfigValue, readConfig, setConfigValue, updateConfig } from "../core/config.js";
 import { writeOutput } from "../core/output.js";
 import { info } from "../core/logger.js";
 import { translateText } from "../core/i18n.js";
@@ -20,8 +20,7 @@ export async function getConfig(key: string, json = false): Promise<void> {
 }
 
 export async function setConfig(key: string, value: string, json = false): Promise<void> {
-  const config = setConfigValue(await readConfig(), key, value);
-  await writeConfig(config, undefined, key !== "profile");
+  const config = await updateConfig((latest) => setConfigValue(latest, key, value), key !== "profile");
   if (json) writeOutput({ key, value, profile: config.activeProfile }, { json: true });
   else info(`Updated ${key} in profile ${config.activeProfile}.`);
 }
