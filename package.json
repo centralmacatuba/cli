@@ -58,11 +58,5 @@
   ],
   "publishConfig": {
     "access": "public"
-  },
-  "pnpm": {
-    "overrides": {
-      "tinypool": ">=2.1.2",
-      "esbuild": ">=0.28.1"
-    }
   }
 }
