@@ -17,7 +17,7 @@ export async function runDoctor(json = false): Promise<void> {
     cli: "Central Macatuba CLI",
     node: {
       version: process.version,
-      supported: (() => { const [major, minor, patch] = process.versions.node.split(".").map(Number); return major > 22 || (major === 22 && (minor > 22 || (minor === 22 && patch >= 2))); })(),
+      supported: (() => { const [major = 0, minor = 0, patch = 0] = process.versions.node.split(".").map(Number); return major > 22 || (major === 22 && (minor > 22 || (minor === 22 && patch >= 2))); })(),
     },
     platform: process.platform,
     architecture: process.arch,
