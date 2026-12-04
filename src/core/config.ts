@@ -16,7 +16,7 @@ const DEFAULT_CONFIG: CliConfig = {
   },
 };
 
-const SECRET_KEY_PATTERN = /(token|secret|password|api[-_]?key|credential)/i;
+const SECRET_KEY_PATTERN = /(token|secret|password|api[-_]?key|credential|private[-_]?key|signing[-_]?key|privatekey|signingkey)/i;
 
 export function getConfigPath(env: NodeJS.ProcessEnv = process.env): string {
   const root = env.XDG_CONFIG_HOME?.trim() || join(homedir(), ".config");
@@ -76,11 +76,11 @@ export function setConfigValue(config: CliConfig, key: string, value: string): C
   }
   if (key === "profile") {
     if (!/^[a-zA-Z0-9_-]+$/.test(value)) throw new Error("Profile names may contain only letters, numbers, underscores and hyphens.");
-    config.profiles[value] ??= {};
+    if (!Object.hasOwn(config.profiles, value)) config.profiles[value] = {};
     config.activeProfile = value;
     return config;
   }
-  config.profiles[config.activeProfile] ??= {};
+  if (!Object.hasOwn(config.profiles, config.activeProfile)) config.profiles[config.activeProfile] = {};
   config.profiles[config.activeProfile]![key] = value;
   return config;
 }
