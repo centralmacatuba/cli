@@ -1,7 +1,7 @@
 {
   "name": "@centralmacatuba/cli",
   "version": "0.1.0",
-  "description": "Official command-line interface for the Central Macatuba ecosystem",
+  "description": "Official centralmacatuba command-line interface for the Central Macatuba ecosystem",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -9,6 +9,7 @@
   },
   "packageManager": "pnpm@12.12.1",
   "bin": {
+    "centralmacatuba": "./dist/index.js",
     "cm": "./dist/index.js"
   },
   "files": [
