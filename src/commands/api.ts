@@ -83,7 +83,7 @@ export async function apiCalendarGenerate(
     return;
   }
   if (outputPath) {
-    await writeFile(outputPath, JSON.stringify(result, null, 2) + "\n", { flag: "wx" });
+    await writeExclusiveAtomic(outputPath, JSON.stringify(result, null, 2) + "\n");
     writeOutput({ saved: outputPath }, { json: true });
     return;
   }
