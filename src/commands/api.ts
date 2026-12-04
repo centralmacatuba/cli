@@ -1,7 +1,10 @@
+import { writeFile } from "node:fs/promises";
 import { readConfig } from "../core/config.js";
 import { writeOutput } from "../core/output.js";
 import { createApiClient } from "../integrations/api-sdk.js";
 import { debug } from "../core/logger.js";
+
+export type ApiQuery = Record<string, string | number | boolean>;
 
 async function getClient() {
   const config = await readConfig();
@@ -9,44 +12,95 @@ async function getClient() {
   return createApiClient(baseUrl);
 }
 
-export async function apiHealth(json = false): Promise<void> {
-  debug("Calling public API resource: health");
+function resolveMethod(client: unknown, namespace: string, method: string) {
+  let current: unknown = client;
+  for (const segment of namespace.split(".")) {
+    if (!current || typeof current !== "object") throw new Error(`Unknown API namespace: ${namespace}`);
+    current = (current as Record<string, unknown>)[segment];
+  }
+  if (!current || typeof current !== "object") throw new Error(`Unknown API namespace: ${namespace}`);
+  const callable = (current as Record<string, unknown>)[method];
+  if (typeof callable !== "function") throw new Error(`Unknown API method: ${namespace}.${method}`);
+  return { owner: current, callable: callable as (...args: unknown[]) => Promise<unknown> };
+}
+
+export async function apiRequest(
+  namespace: string,
+  method: string,
+  query: ApiQuery = {},
+  json = false,
+  options: { sosPermissionGranted?: boolean } = {},
+): Promise<unknown> {
+  debug(`Calling public API resource: ${namespace}.${method}`);
   const client = await getClient();
-  const result = await client.health.verificar();
+  const { owner, callable } = resolveMethod(client, namespace, method);
+  const requestOptions = namespace === "sos" && options.sosPermissionGranted
+    ? { headers: { "X-CM-SOS-PERMISSION": "granted" } }
+    : undefined;
+  const result = Object.keys(query).length > 0 || requestOptions
+    ? await callable.call(owner, Object.keys(query).length > 0 ? query : undefined, requestOptions)
+    : await callable.call(owner);
+  writeOutput(result, { json });
+  return result;
+}
+
+export async function apiCalendarGenerate(
+  query: ApiQuery,
+  outputPath: string | undefined,
+  json = false,
+): Promise<void> {
+  debug("Calling public API resource: calendario.gerar");
+  const client = await getClient();
+  const result = await client.calendario.gerar(query);
+  if (result instanceof Blob) {
+    const format = String(query.formato ?? "pdf");
+    const path = outputPath ?? `calendario-${query.ano ?? "atual"}.${format}`;
+    await writeFile(path, Buffer.from(await result.arrayBuffer()), { flag: "wx" });
+    writeOutput({ saved: path, contentType: result.type, bytes: result.size }, { json: true });
+    return;
+  }
+  if (outputPath) {
+    await writeFile(outputPath, JSON.stringify(result, null, 2) + "\n", { flag: "wx" });
+    writeOutput({ saved: outputPath }, { json: true });
+    return;
+  }
   writeOutput(result, { json });
 }
 
-export async function apiServices(json = false): Promise<void> {
-  debug("Calling public API resource: services.verify");
-  const client = await getClient();
-  const result = await client.servicos.verificar({ funcao: "tudo" });
-  writeOutput(result, { json });
-}
+export const API_COMMANDS = [
+  { namespace: "health", method: "verificar", path: "/", command: "health verify" },
+  { namespace: "avisos", method: "verificar", path: "/api/avisos/verificar", command: "avisos verify" },
+  { namespace: "calendario", method: "verificar", path: "/api/calendario/verificar", command: "calendario verify" },
+  { namespace: "calendario", method: "gerar", path: "/api/calendario/gerar", command: "calendario generate" },
+  { namespace: "dominios", method: "verificar", path: "/api/dominios/verificar", command: "dominios verify" },
+  { namespace: "informacoes", method: "pesquisar", path: "/api/informacoes/pesquisar", command: "informacoes search" },
+  { namespace: "informacoes", method: "verificar", path: "/api/informacoes/verificar", command: "informacoes verify" },
+  { namespace: "jornal", method: "pesquisar", path: "/api/jornal/pesquisar", command: "jornal search" },
+  { namespace: "jornal", method: "verificar", path: "/api/jornal/verificar", command: "jornal verify" },
+  { namespace: "links", method: "pesquisar", path: "/api/links/pesquisar", command: "links search" },
+  { namespace: "links", method: "verificar", path: "/api/links/verificar", command: "links verify" },
+  { namespace: "mapa", method: "pesquisar", path: "/api/mapa/pesquisar", command: "mapa search" },
+  { namespace: "mapa", method: "verificar", path: "/api/mapa/verificar", command: "mapa verify" },
+  { namespace: "novidades", method: "pesquisar", path: "/api/novidades/pesquisar", command: "novidades search" },
+  { namespace: "novidades", method: "verificar", path: "/api/novidades/verificar", command: "novidades verify" },
+  { namespace: "paginas", method: "pesquisar", path: "/api/paginas/pesquisar", command: "paginas search" },
+  { namespace: "paginas", method: "verificar", path: "/api/paginas/verificar", command: "paginas verify" },
+  { namespace: "redicionador", method: "verificar", path: "/api/redicionador/verificar", command: "redicionador verify" },
+  { namespace: "servicos", method: "pesquisar", path: "/api/servicos/pesquisar", command: "servicos search" },
+  { namespace: "servicos", method: "verificar", path: "/api/servicos/verificar", command: "servicos verify" },
+  { namespace: "servicos.cursos", method: "pesquisar", path: "/api/servicos/cursos/pesquisar", command: "servicos cursos search" },
+  { namespace: "servicos.cursos", method: "verificar", path: "/api/servicos/cursos/verificar", command: "servicos cursos verify" },
+  { namespace: "servicos.docs", method: "pesquisar", path: "/api/servicos/docs/pesquisar", command: "servicos docs search" },
+  { namespace: "servicos.docs", method: "verificar", path: "/api/servicos/docs/verificar", command: "servicos docs verify" },
+  { namespace: "servicos.jogos", method: "pesquisar", path: "/api/servicos/jogos/pesquisar", command: "servicos jogos search" },
+  { namespace: "servicos.jogos", method: "verificar", path: "/api/servicos/jogos/verificar", command: "servicos jogos verify" },
+  { namespace: "servicos.streaming", method: "pesquisar", path: "/api/servicos/streaming/pesquisar", command: "servicos streaming search" },
+  { namespace: "servicos.streaming", method: "verificar", path: "/api/servicos/streaming/verificar", command: "servicos streaming verify" },
+  { namespace: "servicos.streaming.live", method: "verificar", path: "/api/servicos/streaming/live/verificar", command: "servicos streaming live verify" },
+  { namespace: "sos", method: "listarAlertas", path: "/api/sos/listar_alertas", command: "sos list-alerts" },
+  { namespace: "tempo", method: "verificar", path: "/api/tempo/verificar", command: "tempo verify" },
+] as const;
 
-export async function apiSearchServices(term: string, json = false): Promise<void> {
-  debug("Calling public API resource: services.search");
-  const client = await getClient();
-  const result = await client.servicos.pesquisar({ q: term });
-  writeOutput(result, { json });
-}
-
-export async function apiSearchJornal(term: string, json = false): Promise<void> {
-  debug("Calling public API resource: jornal.search");
-  const client = await getClient();
-  const result = await client.jornal.pesquisar({ q: term });
-  writeOutput(result, { json });
-}
-
-export async function apiVerifyTempo(json = false): Promise<void> {
-  debug("Calling public API resource: tempo.verify");
-  const client = await getClient();
-  const result = await client.tempo.verificar();
-  writeOutput(result, { json });
-}
-
-export async function apiSearchMapa(term: string, json = false): Promise<void> {
-  debug("Calling public API resource: mapa.search");
-  const client = await getClient();
-  const result = await client.mapa.pesquisar({ q: term });
-  writeOutput(result, { json });
+export function apiEndpoints(json = false): void {
+  writeOutput(API_COMMANDS, { json: json || true });
 }
