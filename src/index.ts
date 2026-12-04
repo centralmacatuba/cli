@@ -45,6 +45,8 @@ identity
 const api = program.command("api").description("use the public Central Macatuba API through the official SDK");
 const healthAlias = ensureCommand(api, "health").description("public API health check");
 healthAlias.action(async () => { await apiRequest("health", "verificar", {}, program.opts().json); });
+const servicosAlias = ensureCommand(api, "servicos").description("public services catalogue");
+servicosAlias.action(async () => { await apiRequest("servicos", "verificar", { funcao: "tudo" }, program.opts().json); });
 api
   .command("endpoints")
   .description("list every public endpoint exposed by the installed SDK")
