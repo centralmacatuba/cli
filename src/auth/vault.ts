@@ -89,7 +89,8 @@ export function decryptTokens(envelope: EncryptedVault, passphrase: string): Sto
 export async function saveTokens(tokens: StoredTokens, passphrase: string, path = getVaultPath()): Promise<void> {
   const directory = dirname(path);
   await mkdir(directory, { recursive: true, mode: 0o700 });
-  const temporary = `${path}.${process.pid}.tmp`;
+  if (process.platform !== "win32") await chmod(directory, 0o700);
+  const temporary = `${path}.${process.pid}.${randomBytes(8).toString("hex")}.tmp`;
   const data = `${JSON.stringify(encryptTokens(tokens, passphrase), null, 2)}\n`;
   await writeFile(temporary, data, { encoding: "utf8", mode: 0o600 });
   await chmod(temporary, 0o600);
