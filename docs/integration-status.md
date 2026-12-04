@@ -7,11 +7,13 @@ Este documento registra dependências de outros repositórios que condicionam a 
 - Repositório: `centralmacatuba/api-sdk`.
 - Pacote definido pelo SDK: `@centralmacatuba/api` (não `@centralmacatuba/api-sdk`).
 - A implementação do SDK está no PR #1 e a publicação no npm ainda não está disponível.
-- A CLI usa um adaptador dinâmico e não declara o SDK como dependência de instalação, pois ele ainda não está publicado. Isso mantém a instalação da CLI independente do ciclo de release do SDK. Os comandos `centralmacatuba api` só ficam operacionais quando o pacote está instalado no mesmo ambiente global/local da CLI.
+- A CLI usa atualmente um adaptador dinâmico e ainda não declara o SDK no manifesto porque a versão npm não está publicada.
+- Decisão de arquitetura: quando o SDK estiver publicado, `@centralmacatuba/api` deve ser uma dependência normal de `@centralmacatuba/cli`, não uma `peerDependency`: os comandos da API fazem parte da funcionalidade própria da CLI e não devem exigir instalação manual adicional.
+- Até essa publicação, os comandos `centralmacatuba api` exigem que o SDK esteja instalado no mesmo ambiente global/local da CLI.
 - O adaptador chama os recursos exportados pelo SDK: `health.verificar`, `servicos.verificar/pesquisar`, `jornal.pesquisar`, `tempo.verificar` e `mapa.pesquisar`.
 - Não existe uma segunda implementação HTTP dos endpoints na CLI.
 
-Quando o SDK for publicado, instalar ambos no mesmo prefixo:
+Após a publicação do SDK, a dependência será promovida para `dependencies` no manifesto da CLI; então bastará instalar `@centralmacatuba/cli`. Durante a transição, ambos podem ser instalados no mesmo prefixo: 
 
 ```sh
 npm install --global @centralmacatuba/cli @centralmacatuba/api
