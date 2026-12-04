@@ -24,7 +24,8 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "clean": "node -e \"import('node:fs').then(fs => fs.rmSync('dist', { recursive: true, force: true }))\"",
-    "prepublishOnly": "pnpm clean && pnpm typecheck && pnpm test && pnpm build"
+    "prepublishOnly": "pnpm clean && pnpm typecheck && pnpm test && pnpm build",
+    "test:smoke": "node dist/index.js --help && node dist/index.js --version && node dist/index.js --json doctor && node dist/index.js api --help && node dist/index.js id --help"
   },
   "dependencies": {
     "commander": "^14.0.0",
