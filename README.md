@@ -26,7 +26,7 @@ cm --help
 
 ### SDK da API
 
-Os comandos `centralmacatuba api` usam o SDK oficial `@centralmacatuba/api`. Como a CLI depende diretamente do SDK para executar esses comandos, a forma final correta é declará-lo como dependência normal (não `peerDependency`). Essa dependência será adicionada assim que o SDK estiver publicado no npm; até lá, o adaptador dinâmico mantém a CLI instalável sem apontar para uma versão inexistente.
+Os comandos `centralmacatuba api` cobrem os 14 namespaces e os 31 métodos públicos expostos pelo SDK `@centralmacatuba/api`. Como a CLI depende diretamente do SDK para executar esses comandos, a forma final correta é declará-lo como dependência normal (não `peerDependency`). Essa dependência será adicionada assim que o SDK estiver publicado no npm; até lá, o adaptador dinâmico mantém a CLI instalável sem apontar para uma versão inexistente.
 
 Após a publicação do SDK e a atualização da dependência da CLI, bastará instalar a CLI:
 
@@ -40,7 +40,7 @@ Enquanto a integração estiver em transição, instale ambos no mesmo prefixo g
 npm install --global @centralmacatuba/cli @centralmacatuba/api
 ```
 
-Sem o SDK instalado, os comandos `api` informam como habilitar a integração. A CLI não reimplementa os endpoints nem envia tokens CM ID à API pública.
+Cada método aceita parâmetros de consulta repetíveis com `--param chave=valor`. O calendário também oferece `--year`, `--format json|pdf|png` e `--output`; PDFs e PNGs são salvos como arquivos locais. Para o SOS, `--notifications-granted` envia o cabeçalho de consentimento somente quando informado explicitamente. Consulte `centralmacatuba api endpoints` para ver a lista completa. Sem o SDK instalado, os comandos `api` informam como habilitar a integração. A CLI não reimplementa os endpoints nem envia tokens CM ID à API pública.
 
 ## Comandos disponíveis
 
@@ -56,12 +56,30 @@ centralmacatuba config get api.baseUrl
 centralmacatuba config set api.baseUrl https://publica.api.centralmacatuba.qzz.io
 
 # API pública (requer @centralmacatuba/api)
+centralmacatuba api endpoints
 centralmacatuba api health
+centralmacatuba api health verify
+centralmacatuba api avisos verify
+centralmacatuba api calendario verify --param data=2026-12-04
+centralmacatuba api calendario generate --year 2026 --format pdf
+centralmacatuba api dominios verify
+centralmacatuba api informacoes search --param p=Centro
+centralmacatuba api jornal search Macatuba
+centralmacatuba api links search --param termo=mapa
+centralmacatuba api mapa search praça
+centralmacatuba api novidades search --param q=atualização
+centralmacatuba api paginas search --param q=serviços
+centralmacatuba api redicionador verify --param url=https://example.com --param host=example.com
+centralmacatuba api servicos
+centralmacatuba api servicos cursos search --param q=tecnologia
+centralmacatuba api servicos docs search --param q=API
+centralmacatuba api servicos jogos search --param q=game
+centralmacatuba api servicos streaming search --param tipo=radio
+centralmacatuba api servicos streaming live verify
+centralmacatuba api sos list-alerts
+centralmacatuba api tempo verify
 centralmacatuba api services
 centralmacatuba api services search mapas
-centralmacatuba api jornal search Macatuba
-centralmacatuba api tempo verify
-centralmacatuba api mapa search praça
 
 # CM ID (requer cliente nativo previamente cadastrado pela API Admin)
 centralmacatuba config set id.clientId <client-id>
@@ -85,6 +103,7 @@ Use `--json` para saída estruturada:
 
 ```sh
 centralmacatuba --json doctor
+centralmacatuba --json api endpoints
 centralmacatuba --json api health
 cm --json api services
 ```
