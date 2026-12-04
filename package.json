@@ -39,7 +39,7 @@
     "tsup": "^8.5.0",
     "tsx": "^4.19.4",
     "typescript": "^5.9.2",
-    "vitest": "^3.2.4",
+    "vitest": "^4.1.12",
     "@changesets/cli": "^2.31.1"
   },
   "repository": {
@@ -58,5 +58,11 @@
   ],
   "publishConfig": {
     "access": "public"
+  },
+  "pnpm": {
+    "overrides": {
+      "tinypool": ">=2.1.2",
+      "esbuild": ">=0.28.1"
+    }
   }
 }
