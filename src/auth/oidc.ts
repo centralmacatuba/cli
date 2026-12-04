@@ -4,7 +4,7 @@ import { CliError } from "../core/errors.js";
 import { writeOutput } from "../core/output.js";
 import { debug, info } from "../core/logger.js";
 import { translateText } from "../core/i18n.js";
-import { deleteVault, loadTokens, saveTokens, type StoredTokens } from "./vault.js";
+import { deleteVault, loadTokens, saveTokens, withVaultLock, type StoredTokens } from "./vault.js";
 import { resolveVaultPassphrase } from "./passphrase.js";
 
 const DEFAULT_ISSUER = "https://id.centralmacatuba.qzz.io";
@@ -267,7 +267,7 @@ async function refreshIfNeeded(
   return { tokens: current, identity };
 }
 
-export async function loginToCmId(json = false): Promise<void> {
+async function loginToCmIdLocked(json = false): Promise<void> {
   const { issuer, clientId, scopes } = await getSettings();
   const metadata = await discover(issuer);
   debug("Requesting OAuth Device Authorization code");
@@ -290,7 +290,7 @@ export async function loginToCmId(json = false): Promise<void> {
   }
 }
 
-async function readLocalSession(passphrase: string): Promise<StoredTokens> {
+export async function loginToCmId(json = false): Promise<void> {\n  return withVaultLock(() => loginToCmIdLocked(json));\n}\n\nasync function readLocalSession(passphrase: string): Promise<StoredTokens> {
   try {
     return await loadTokens(passphrase);
   } catch (error) {
@@ -301,7 +301,7 @@ async function readLocalSession(passphrase: string): Promise<StoredTokens> {
   }
 }
 
-export async function whoAmICmId(json = false): Promise<void> {
+async function whoAmICmIdLocked(json = false): Promise<void> {
   const { issuer, clientId } = await getSettings();
   const metadata = await discover(issuer);
   const passphrase = await resolveVaultPassphrase(false);
@@ -342,7 +342,7 @@ export async function whoAmICmId(json = false): Promise<void> {
   }
 }
 
-export async function logoutFromCmId(json = false): Promise<void> {
+export async function whoAmICmId(json = false): Promise<void> {\n  return withVaultLock(() => whoAmICmIdLocked(json));\n}\n\nasync function logoutFromCmIdLocked(json = false): Promise<void> {
   let remoteRevoked = false;
   try {
     const { issuer, clientId } = await getSettings();
@@ -376,3 +376,4 @@ export async function logoutFromCmId(json = false): Promise<void> {
     : "Local CM ID session removed. Remote token revocation could not be confirmed.",
   { json });
 }
+\nexport async function logoutFromCmId(json = false): Promise<void> {\n  return withVaultLock(() => logoutFromCmIdLocked(json));\n}\n
