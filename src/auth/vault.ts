@@ -10,6 +10,9 @@ export interface StoredTokens {
   id_token: string;
   refresh_token?: string;
   scope?: string;
+  issuer?: string;
+  client_id?: string;
+  identity?: { sub: string; name?: string; preferred_username?: string; email?: string; email_verified?: boolean; locale?: string };
 }
 
 interface EncryptedVault {
