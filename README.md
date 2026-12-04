@@ -120,9 +120,14 @@ pnpm dev -- --help
 pnpm typecheck
 pnpm test
 pnpm build
+pnpm test:smoke
 ```
 
 O CI executa typecheck, testes e build. Dependências e GitHub Actions são acompanhadas pelo Dependabot.
+
+## Integrações e segurança
+
+Consulte [docs/integration-status.md](docs/integration-status.md) para os pré-requisitos externos do SDK e do CM ID. Consulte também [SECURITY.md](SECURITY.md) para reportar vulnerabilidades de forma privada.
 
 ## Estado
 
