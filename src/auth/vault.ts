@@ -33,17 +33,24 @@ export function encryptTokens(tokens: StoredTokens, passphrase: string): Encrypt
   const iv = randomBytes(12);
   const key = scryptSync(passphrase, salt, 32);
   const cipher = createCipheriv("aes-256-gcm", key, iv);
-  const ciphertext = Buffer.concat([
-    cipher.update(JSON.stringify(tokens), "utf8"),
-    cipher.final(),
-  ]);
+  let ciphertext: Buffer;
+  let tag: Buffer;
+  try {
+    ciphertext = Buffer.concat([
+      cipher.update(JSON.stringify(tokens), "utf8"),
+      cipher.final(),
+    ]);
+    tag = cipher.getAuthTag();
+  } finally {
+    key.fill(0);
+  }
   return {
     version: 1,
     kdf: "scrypt",
     cipher: "aes-256-gcm",
     salt: salt.toString("base64"),
     iv: iv.toString("base64"),
-    tag: cipher.getAuthTag().toString("base64"),
+    tag: tag.toString("base64"),
     ciphertext: ciphertext.toString("base64"),
   };
 }
@@ -57,10 +64,15 @@ export function decryptTokens(envelope: EncryptedVault, passphrase: string): Sto
     const key = scryptSync(passphrase, Buffer.from(envelope.salt, "base64"), 32);
     const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(envelope.iv, "base64"));
     decipher.setAuthTag(Buffer.from(envelope.tag, "base64"));
-    const plaintext = Buffer.concat([
-      decipher.update(Buffer.from(envelope.ciphertext, "base64")),
-      decipher.final(),
-    ]).toString("utf8");
+    let plaintext: string;
+    try {
+      plaintext = Buffer.concat([
+        decipher.update(Buffer.from(envelope.ciphertext, "base64")),
+        decipher.final(),
+      ]).toString("utf8");
+    } finally {
+      key.fill(0);
+    }
     const tokens: unknown = JSON.parse(plaintext);
     if (!tokens || typeof tokens !== "object" ||
         typeof (tokens as StoredTokens).access_token !== "string" ||
