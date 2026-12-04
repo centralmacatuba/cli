@@ -4,11 +4,13 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 
 export interface CliConfig {
   activeProfile: string;
+  language?: "pt-BR" | "en";
   profiles: Record<string, Record<string, string>>;
 }
 
 const DEFAULT_CONFIG: CliConfig = {
   activeProfile: "default",
+  language: "pt-BR",
   profiles: {
     default: {},
   },
@@ -58,6 +60,7 @@ export async function writeConfig(
 
 export function getConfigValue(config: CliConfig, key: string): string | undefined {
   if (key === "profile") return config.activeProfile;
+  if (key === "language") return config.language ?? "pt-BR";
   return config.profiles[config.activeProfile]?.[key];
 }
 
@@ -65,6 +68,11 @@ export function setConfigValue(config: CliConfig, key: string, value: string): C
   if (!key.trim()) throw new Error("Configuration key cannot be empty.");
   if (SECRET_KEY_PATTERN.test(key)) {
     throw new Error("Secrets cannot be stored in the CLI configuration. Use a secure credential store.");
+  }
+  if (key === "language") {
+    if (value !== "pt-BR" && value !== "en") throw new Error("Language must be pt-BR or en.");
+    config.language = value;
+    return config;
   }
   if (key === "profile") {
     if (!/^[a-zA-Z0-9_-]+$/.test(value)) throw new Error("Profile names may contain only letters, numbers, underscores and hyphens.");
@@ -81,6 +89,7 @@ function isCliConfig(value: unknown): value is CliConfig {
   if (!value || typeof value !== "object") return false;
   const candidate = value as Partial<CliConfig>;
   if (typeof candidate.activeProfile !== "string" || !candidate.profiles || typeof candidate.profiles !== "object") return false;
+  if (candidate.language !== undefined && candidate.language !== "pt-BR" && candidate.language !== "en") return false;
   const profiles = candidate.profiles as Record<string, unknown>;
   return Object.values(profiles).every((profile) =>
     Boolean(profile) &&
