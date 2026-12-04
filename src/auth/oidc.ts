@@ -70,6 +70,7 @@ async function discover(issuer: string): Promise<OidcMetadata> {
   debug(`Discovering OIDC metadata from ${issuer}`);
   const response = await fetch(`${issuer}/.well-known/openid-configuration`, {
     headers: { accept: "application/json" },
+    redirect: "error",
     signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) throw new CliError(`CM ID discovery failed with HTTP ${response.status}.`, 1);
@@ -112,6 +113,9 @@ async function verifyIdToken(idToken: string, metadata: OidcMetadata, clientId: 
         (payload.azp !== undefined && payload.azp !== clientId)) {
       throw new Error("ID Token authorized party does not match the CLI client.");
     }
+    if (typeof payload.exp !== "number" || typeof payload.iat !== "number") {
+      throw new Error("ID Token is missing required time claims.");
+    }
     if (typeof payload.sub !== "string" || !payload.sub) {
       throw new Error("ID Token has no subject.");
     }
@@ -134,6 +138,7 @@ async function requestDeviceCode(metadata: OidcMetadata, clientId: string, scope
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
     body,
+    redirect: "error",
     signal: AbortSignal.timeout(15_000),
   });
   const data = await parseJson(response);
@@ -148,7 +153,7 @@ async function requestDeviceCode(metadata: OidcMetadata, clientId: string, scope
     .filter((value): value is string => typeof value === "string");
   for (const value of verificationUrls) {
     const url = new URL(value);
-    if (url.protocol !== "https:" || url.origin !== metadata.issuer) {
+    if (url.protocol !== "https:" || url.origin !== metadata.issuer || url.username || url.password) {
       throw new CliError("CM ID returned a device verification URL outside the trusted issuer origin.", 1);
     }
   }
@@ -167,6 +172,7 @@ async function pollForTokens(
     const response = await fetch(metadata.token_endpoint, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
+      redirect: "error",
       body: new URLSearchParams({
         grant_type: DEVICE_GRANT,
         device_code: device.device_code,
@@ -193,7 +199,7 @@ async function pollForTokens(
 }
 
 function toStoredTokens(tokens: TokenResponse): StoredTokens {
-  if (tokens.token_type.toLowerCase() !== "bearer") {
+  if (tokens.token_type.toLowerCase() !== "bearer" || tokens.expires_in <= 0) {
     throw new CliError("This CLI currently supports Bearer tokens for interactive CM ID sessions.", 1);
   }
   return {
@@ -336,6 +342,7 @@ export async function logoutFromCmId(json = false): Promise<void> {
       const response = await fetch(metadata.revocation_endpoint, {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },
+        redirect: "error",
         body: new URLSearchParams({
           token: stored.refresh_token,
           token_type_hint: "refresh_token",
