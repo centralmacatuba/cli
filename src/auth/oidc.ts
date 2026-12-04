@@ -105,6 +105,11 @@ async function verifyIdToken(idToken: string, metadata: OidcMetadata, clientId: 
       audience: clientId,
       algorithms: ["EdDSA"],
     });
+    const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+    if ((audiences.length > 1 && payload.azp !== clientId) ||
+        (payload.azp !== undefined && payload.azp !== clientId)) {
+      throw new Error("ID Token authorized party does not match the CLI client.");
+    }
     if (typeof payload.sub !== "string" || !payload.sub) {
       throw new Error("ID Token has no subject.");
     }
@@ -132,8 +137,18 @@ async function requestDeviceCode(metadata: OidcMetadata, clientId: string, scope
   const data = await parseJson(response);
   if (!response.ok) throw new CliError("CM ID rejected the device authorization request. Check that this native client is enabled for the device grant.", 1);
   if (typeof data.device_code !== "string" || typeof data.user_code !== "string" ||
-      typeof data.verification_uri !== "string" || typeof data.expires_in !== "number") {
+      !/^[A-Za-z0-9-]{4,32}$/.test(data.user_code) ||
+      typeof data.verification_uri !== "string" || typeof data.expires_in !== "number" ||
+      data.expires_in <= 0) {
     throw new CliError("CM ID returned an incomplete device authorization response.", 1);
+  }
+  const verificationUrls = [data.verification_uri, data.verification_uri_complete]
+    .filter((value): value is string => typeof value === "string");
+  for (const value of verificationUrls) {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.origin !== metadata.issuer) {
+      throw new CliError("CM ID returned a device verification URL outside the trusted issuer origin.", 1);
+    }
   }
   return data as unknown as DeviceAuthorizationResponse;
 }
