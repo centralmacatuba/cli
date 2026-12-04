@@ -1,10 +1,23 @@
-import { writeFile } from "node:fs/promises";
+import { link, unlink, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import { readConfig } from "../core/config.js";
 import { writeOutput } from "../core/output.js";
 import { createApiClient } from "../integrations/api-sdk.js";
 import { debug } from "../core/logger.js";
 
 export type ApiQuery = Record<string, string | number | boolean>;
+
+async function writeExclusiveAtomic(path: string, data: string | Uint8Array): Promise<void> {
+  const temporary = `${path}.${process.pid}.${randomUUID()}.tmp`;
+  try {
+    await writeFile(temporary, data, { flag: "wx", mode: 0o600 });
+    await link(temporary, path);
+  } finally {
+    await unlink(temporary).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+    });
+  }
+}
 
 async function getClient() {
   const config = await readConfig();
@@ -38,11 +51,15 @@ export async function apiRequest(
   const requestOptions = namespace === "sos" && options.sosPermissionGranted
     ? { headers: { "X-CM-SOS-PERMISSION": "granted" } }
     : undefined;
-  const result = Object.keys(query).length > 0 || requestOptions
-    ? await callable.call(owner, Object.keys(query).length > 0 ? query : undefined, requestOptions)
-    : await callable.call(owner);
+  const request = Object.keys(query).length > 0 || requestOptions
+    ? callable.call(owner, Object.keys(query).length > 0 ? query : undefined, requestOptions)
+    : callable.call(owner);
+  const result = await new Promise<unknown>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("API request timed out after 60 seconds.")), 60_000);
+    request.then((value) => { clearTimeout(timer); resolve(value); }, (error) => { clearTimeout(timer); reject(error); });
+  });
   if (outputPath) {
-    await writeFile(outputPath, JSON.stringify(result, null, 2) + "\n", { flag: "wx" });
+    await writeExclusiveAtomic(outputPath, JSON.stringify(result, null, 2) + "\n");
     writeOutput({ saved: outputPath }, { json: true });
   } else {
     writeOutput(result, { json });
@@ -61,7 +78,7 @@ export async function apiCalendarGenerate(
   if (result instanceof Blob) {
     const format = String(query.formato ?? "pdf");
     const path = outputPath ?? `calendario-${query.ano ?? "atual"}.${format}`;
-    await writeFile(path, Buffer.from(await result.arrayBuffer()), { flag: "wx" });
+    await writeExclusiveAtomic(path, Buffer.from(await result.arrayBuffer()));
     writeOutput({ saved: path, contentType: result.type, bytes: result.size }, { json: true });
     return;
   }
