@@ -106,7 +106,7 @@ Dependências serão adicionadas conforme o uso real, evitando bibliotecas desne
 
 ### Fase 1 — Foundation
 - [ ] Estrutura TypeScript e build.
-- [ ] Executável `cm` e comandos de ajuda/versão.
+- [ ] Executável principal `centralmacatuba` e alias `cm`, com ajuda e versão.
 - [ ] Comando `doctor` para verificar runtime e ambiente.
 - [ ] Configuração local com perfis e validação.
 - [ ] Tratamento centralizado de erros e códigos de saída.
