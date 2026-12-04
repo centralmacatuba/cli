@@ -14,6 +14,23 @@ A Central Macatuba é um projeto independente, sem vínculo com a Prefeitura Mun
 
 Os dois executáveis apontam para a mesma implementação e aceitam os mesmos comandos e opções.
 
+## Idioma
+
+A CLI oferece português brasileiro (`pt-BR`) e inglês (`en`). O idioma padrão é `pt-BR), inclusive em instalações novas ou configurações antigas que ainda não tenham uma preferência salva.
+
+```sh
+# Ver o idioma atual
+centralmacatuba language
+
+# Alterar para inglês
+centralmacatuba language set en
+
+# Voltar para português brasileiro
+centralmacatuba language set pt-BR
+```
+
+A preferência é armazenada globalmente no arquivo de configuração, não varia entre perfis. A variável de ambiente `CM_LANGUAGE` pode sobrescrever o idioma para uma execução (`pt-BR` ou `en`). Os nomes dos comandos e das opções permanecem estáveis para não quebrar scripts; descrições, ajuda e mensagens da interface são localizadas.
+
 ## Instalação
 
 O pacote ainda não foi publicado no npm. Após a publicação:
@@ -45,6 +62,11 @@ Cada método aceita parâmetros de consulta repetíveis com `--param chave=valor
 ## Comandos disponíveis
 
 ```sh
+# Idioma
+centralmacatuba language
+centralmacatuba language set pt-BR
+centralmacatuba language set en
+
 # Ajuda, versão e diagnóstico local
 centralmacatuba --help
 centralmacatuba --version
@@ -117,7 +139,7 @@ A configuração é armazenada em:
 - `$XDG_CONFIG_HOME/centralmacatuba/config.json`, quando `XDG_CONFIG_HOME` estiver definido;
 - `~/.config/centralmacatuba/config.json`, caso contrário.
 
-Os valores são separados por perfil. O comando `centralmacatuba config set profile staging` seleciona ou cria um perfil. Chaves que parecem conter tokens, segredos, senhas, API keys ou credenciais são rejeitadas; não armazene segredos nesse arquivo.
+A preferência de idioma é global. Os demais valores são separados por perfil. O comando `centralmacatuba config set profile staging` seleciona ou cria um perfil. Chaves que parecem conter tokens, segredos, senhas, API keys ou credenciais são rejeitadas; não armazene segredos nesse arquivo.
 
 ## CM ID e segurança de sessão
 
