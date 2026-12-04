@@ -2,6 +2,7 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 import { readConfig } from "../core/config.js";
 import { CliError } from "../core/errors.js";
 import { writeOutput } from "../core/output.js";
+import { debug, info } from "../core/logger.js";
 import { deleteVault, loadTokens, saveTokens, type StoredTokens } from "./vault.js";
 import { resolveVaultPassphrase } from "./passphrase.js";
 
@@ -66,6 +67,7 @@ async function getSettings(): Promise<{ issuer: string; clientId: string; scopes
 }
 
 async function discover(issuer: string): Promise<OidcMetadata> {
+  debug(`Discovering OIDC metadata from ${issuer}`);
   const response = await fetch(`${issuer}/.well-known/openid-configuration`, {
     headers: { accept: "application/json" },
     signal: AbortSignal.timeout(15_000),
@@ -218,6 +220,7 @@ async function refreshIfNeeded(
   }
 
   if (current.expires_at <= Date.now() + 60_000 || !identity) {
+    debug("Refreshing the CM ID session");
     if (!current.refresh_token) throw new CliError("The CM ID session expired. Run centralmacatuba id login again.", 2);
     const response = await fetch(metadata.token_endpoint, {
       method: "POST",
@@ -254,12 +257,13 @@ async function refreshIfNeeded(
 export async function loginToCmId(json = false): Promise<void> {
   const { issuer, clientId, scopes } = await getSettings();
   const metadata = await discover(issuer);
+  debug("Requesting OAuth Device Authorization code");
   const device = await requestDeviceCode(metadata, clientId, scopes);
   const verificationUrl = device.verification_uri_complete || device.verification_uri;
   process.stdout.write("Authorize Central Macatuba CLI in your browser:\n");
   process.stdout.write(`  ${verificationUrl}\n`);
   if (!device.verification_uri_complete) process.stdout.write(`Enter code: ${device.user_code}\n`);
-  process.stdout.write("Waiting for approval...\n");
+  info("Waiting for approval...");
 
   const tokenResponse = await pollForTokens(metadata, clientId, device);
   const identity = await verifyIdToken(tokenResponse.id_token, metadata, clientId);
