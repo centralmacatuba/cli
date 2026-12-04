@@ -309,7 +309,16 @@ export async function whoAmICmId(json = false): Promise<void> {
     ...(typeof userInfo.email_verified === "boolean" ? { email_verified: userInfo.email_verified } : {}),
     ...(typeof userInfo.locale === "string" ? { locale: userInfo.locale } : {}),
   };
-  writeOutput(json ? { authenticated: true, issuer, identity } : identity, { json });
+  if (json) {
+    writeOutput({ authenticated: true, issuer, identity }, { json: true });
+  } else {
+    process.stdout.write([
+      `Account: ${identity.preferred_username || identity.name || identity.sub}`,
+      ...(identity.email ? [`Email: ${identity.email}`] : []),
+      `Issuer: ${issuer}`,
+      `Subject: ${identity.sub}`,
+    ].join("\\n") + "\\n");
+  }
 }
 
 export async function logoutFromCmId(json = false): Promise<void> {
