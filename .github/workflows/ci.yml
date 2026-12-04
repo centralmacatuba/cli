@@ -4,9 +4,6 @@ on:
   push:
     branches:
       - principal
-      - "feat/**"
-      - "fix/**"
-      - "refactor/**"
   pull_request:
     branches:
       - principal
