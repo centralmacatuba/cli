@@ -26,7 +26,7 @@ cm --help
 
 ### SDK da API
 
-Os comandos `centralmacatuba api` usam o SDK oficial `@centralmacatuba/api` como peer dependency opcional. O SDK está em desenvolvimento no repositório `centralmacatuba/api-sdk` e sua publicação npm ainda depende da conclusão do PR correspondente.
+Os comandos `centralmacatuba api` carregam o SDK oficial `@centralmacatuba/api` como integração opcional em tempo de execução. O SDK está em desenvolvimento no repositório `centralmacatuba/api-sdk` e sua publicação npm ainda depende da conclusão do PR correspondente. Ele não é instalado automaticamente, evitando bloquear a instalação da CLI enquanto o pacote não estiver publicado.
 
 Depois que o SDK estiver publicado, instale os dois pacotes no mesmo prefixo global:
 
