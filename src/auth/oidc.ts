@@ -273,13 +273,22 @@ export async function loginToCmId(json = false): Promise<void> {
   writeOutput(json ? { authenticated: true, issuer, identity } : `Authenticated as ${identity.preferred_username || identity.name || identity.email || identity.sub}.\nCredentials are encrypted in the local CM ID vault.`, { json });
 }
 
+async function readLocalSession(passphrase: string): Promise<StoredTokens> {
+  try {
+    return await loadTokens(passphrase);
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+      throw new CliError("No local CM ID session was found. Run centralmacatuba id login.", 2);
+    }
+    throw error;
+  }
+}
+
 export async function whoAmICmId(json = false): Promise<void> {
   const { issuer, clientId } = await getSettings();
   const metadata = await discover(issuer);
   const passphrase = await resolveVaultPassphrase(false);
-  let stored: StoredTokens;
-  try { stored = await loadTokens(passphrase); }
-  catch { throw new CliError("No readable CM ID session was found. Run centralmacatuba id login.", 2); }
+  const stored = await readLocalSession(passphrase);
 
   const refreshed = await refreshIfNeeded(stored, metadata, clientId);
   if (refreshed.tokens !== stored) await saveTokens(refreshed.tokens, passphrase);
@@ -304,15 +313,12 @@ export async function whoAmICmId(json = false): Promise<void> {
 }
 
 export async function logoutFromCmId(json = false): Promise<void> {
-  const { issuer, clientId } = await getSettings();
-  const metadata = await discover(issuer);
   const passphrase = await resolveVaultPassphrase(false);
-  let stored: StoredTokens;
-  try { stored = await loadTokens(passphrase); }
-  catch { throw new CliError("No readable CM ID session was found.", 2); }
-
+  const stored = await readLocalSession(passphrase);
   let remoteRevoked = false;
   try {
+    const { issuer, clientId } = await getSettings();
+    const metadata = await discover(issuer);
     if (metadata.revocation_endpoint && stored.refresh_token) {
       const response = await fetch(metadata.revocation_endpoint, {
         method: "POST",
@@ -326,11 +332,14 @@ export async function logoutFromCmId(json = false): Promise<void> {
       });
       remoteRevoked = response.ok;
     }
+  } catch {
+    // Local logout must remain possible when the issuer is unreachable or misconfigured.
+    remoteRevoked = false;
   } finally {
     await deleteVault();
   }
   writeOutput(json ? { loggedOut: true, remoteRevoked } : remoteRevoked
     ? "CM ID session closed and refresh token revocation requested."
-    : "Local CM ID session removed. The issuer did not confirm remote token revocation.",
+    : "Local CM ID session removed. Remote token revocation could not be confirmed.",
   { json });
 }
