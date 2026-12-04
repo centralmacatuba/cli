@@ -248,7 +248,11 @@ async function refreshIfNeeded(
     }
     const refreshedIdToken = typeof data.id_token === "string" ? data.id_token : current.id_token;
     if (typeof data.refresh_token === "string") {
-      await saveTokens({ ...current, refresh_token: data.refresh_token }, passphrase);
+      try {
+        await saveTokens({ ...current, refresh_token: data.refresh_token }, passphrase);
+      } catch {
+        throw new CliError("CM ID rotated the refresh token, but the new token could not be saved securely. Run centralmacatuba id login again before retrying.", 2);
+      }
     }
     if (typeof data.id_token === "string") identity = await verifyIdToken(refreshedIdToken, metadata, clientId);
     if (!identity) throw new CliError("CM ID refresh response omitted an ID Token and no previously verified identity is available.", 2);
