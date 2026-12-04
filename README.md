@@ -14,7 +14,7 @@ A Central Macatuba é um projeto independente, sem vínculo com a Prefeitura Mun
 
 ## Visão
 
-A CLI será uma interface unificada, modular e extensível para consultar e operar os serviços da Central Macatuba a partir do terminal. Ela deverá reutilizar SDKs e contratos existentes, evitando duplicar regras de negócio ou implementar clientes concorrentes.
+A CLI é uma interface unificada, modular e extensível para consultar e operar os serviços da Central Macatuba a partir do terminal. Ela reutiliza SDKs e contratos existentes, evitando duplicar regras de negócio ou implementar clientes concorrentes.
 
 ## Princípios
 
@@ -51,11 +51,11 @@ Exemplos ilustrativos do destino da interface:
 
 ```sh
 centralmacatuba doctor
-centralmacatuba services list
-centralmacatuba api status
+centralmacatuba config set profile production
+centralmacatuba api health
+centralmacatuba api services search mapa
 centralmacatuba id login
-centralmacatuba mapa list --json
-centralmacatuba mcraft status --profile production
+centralmacatuba api mapa search praça --json
 
 # Alias curto
 cm doctor
@@ -69,7 +69,6 @@ Opções globais planejadas:
 - `--verbose`: diagnóstico detalhado.
 - `--quiet`: reduz mensagens não essenciais.
 - `--no-color`: desativa cores.
-- `--yes`: confirma operações não destrutivas quando aplicável; operações perigosas ainda exigirão confirmação explícita.
 
 ## Arquitetura proposta
 
@@ -83,7 +82,7 @@ src/
 └── index.ts        # Bootstrap do programa
 ```
 
-A CLI será um consumidor dos contratos públicos. O pacote `@centralmacatuba/api` será a dependência preferencial para operações da API. Integrações que ainda não estejam disponíveis no SDK deverão ser isoladas em adaptadores e documentadas, sem copiar modelos ou regras de negócio privadas.
+A CLI será um consumidor dos contratos públicos. O pacote `@centralmacatuba/api` será a integração preferencial para operações da API. Enquanto o SDK não estiver publicado, o adaptador permanece opcional e os comandos API exigem sua instalação separada. Integrações que ainda não estejam disponíveis no SDK deverão ser isoladas em adaptadores e documentadas, sem copiar modelos ou regras de negócio privadas.
 
 ## Tecnologias planejadas
 
@@ -143,7 +142,7 @@ Dependências serão adicionadas conforme o uso real, evitando bibliotecas desne
 - Lint, typecheck e build na CI.
 - Auditoria de dependências e revisão de scripts de instalação.
 - Dependências e Actions com versões fixadas; workflows sem execução desnecessária.
-- Segredos apenas em armazenamento seguro do sistema operacional ou mecanismos próprios de CI.
+- Tokens CM ID apenas no cofre local cifrado; a senha do cofre nunca é persistida.
 - Redação de logs sem tokens, chaves ou dados sensíveis.
 - Sem operações administrativas implícitas ou destrutivas.
 - Documentação de compatibilidade, suporte e limitações.
