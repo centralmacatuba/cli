@@ -30,6 +30,7 @@ export async function apiRequest(
   query: ApiQuery = {},
   json = false,
   options: { sosPermissionGranted?: boolean } = {},
+  outputPath?: string,
 ): Promise<unknown> {
   debug(`Calling public API resource: ${namespace}.${method}`);
   const client = await getClient();
@@ -40,7 +41,12 @@ export async function apiRequest(
   const result = Object.keys(query).length > 0 || requestOptions
     ? await callable.call(owner, Object.keys(query).length > 0 ? query : undefined, requestOptions)
     : await callable.call(owner);
-  writeOutput(result, { json });
+  if (outputPath) {
+    await writeFile(outputPath, JSON.stringify(result, null, 2) + "\\n", { flag: "wx" });
+    writeOutput({ saved: outputPath }, { json: true });
+  } else {
+    writeOutput(result, { json });
+  }
   return result;
 }
 
