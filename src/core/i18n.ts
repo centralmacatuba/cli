@@ -49,7 +49,7 @@ const messages: Record<CliLanguage, Record<string, string>> = {
     "api.invalidParamName": "Nome de parâmetro inválido da API: {key}",
     "examples.title": "Exemplos:",
     "examples.alias": "Atalho:",
-    "examples.doctor": "diagnóstico",
+    "examples.doctor": "executar diagnóstico",
     "examples.apiEndpoints": "listar endpoints da API",
     "examples.apiHealth": "verificar a API pública",
     "examples.journal": "pesquisar no Jornal",
@@ -118,6 +118,51 @@ const messages: Record<CliLanguage, Record<string, string>> = {
 };
 
 let currentLanguage: CliLanguage = "pt-BR";
+
+const ptPatterns: Array<[RegExp, string]> = [
+  [/^Error: /, "Erro: "],
+  [/^An unexpected error occurred\.$/, "Ocorreu um erro inesperado."],
+  [/^The configuration file has an invalid structure\.$/, "O arquivo de configuração possui uma estrutura inválida."],
+  [/^Refusing to write an invalid configuration\.$/, "A CLI se recusou a gravar uma configuração inválida."],
+  [/^Configuration key cannot be empty\.$/, "A chave de configuração não pode ficar vazia."],
+  [/^Secrets cannot be stored in the CLI configuration\. Use a secure credential store\.$/, "Segredos não podem ser armazenados na configuração da CLI. Use um cofre seguro de credenciais."],
+  [/^Profile names may contain only letters, numbers, underscores and hyphens\.$/, "Os nomes dos perfis podem conter apenas letras, números, sublinhados e hífens."],
+  [/^Language must be pt-BR or en\.$/, "O idioma deve ser pt-BR ou en."],
+  [/^Configuration profile does not exist: (.+)\. Create it with "(.+)"\.$/, "O perfil de configuração não existe: $1. Crie-o com \"$2\"."],
+  [/^Configuration key not set: (.+)$/, "Chave de configuração não definida: $1"],
+  [/^Updated (.+) in profile (.+)\.$/, "A configuração $1 foi atualizada no perfil $2."],
+  [/^Unknown API namespace: (.+)$/, "Namespace da API desconhecido: $1"],
+  [/^Unknown API method: (.+)$/, "Método da API desconhecido: $1"],
+  [/^CM ID discovery failed with HTTP (\d+)\.$/, "A descoberta do CM ID falhou com HTTP $1."],
+  [/^CM ID UserInfo failed with HTTP (\d+)\. Run login again if the session was revoked\.$/, "A consulta UserInfo do CM ID falhou com HTTP $1. Faça login novamente se a sessão tiver sido revogada."],
+  [/^CM ID returned an invalid ID Token; the session was not saved\.$/, "O CM ID retornou um ID Token inválido; a sessão não foi salva."],
+  [/^CM ID returned an invalid JSON response\.$/, "O CM ID retornou uma resposta JSON inválida."],
+  [/^CM ID returned incomplete (.+)\.$/, "O CM ID retornou dados incompletos: $1."],
+  [/^CM ID token polling failed \((.+)\)\.$/, "A consulta do token do CM ID falhou ($1)."],
+  [/^CM ID returned an endpoint outside the trusted HTTPS issuer origin\.$/, "O CM ID retornou um endpoint fora da origem HTTPS confiável do emissor."],
+  [/^CM ID returned a device verification URL outside the trusted issuer origin\.$/, "O CM ID retornou uma URL de verificação do dispositivo fora da origem confiável do emissor."],
+  [/^The CM ID device code expired\. Run login again\.$/, "O código de dispositivo do CM ID expirou. Execute o login novamente."],
+  [/^The CM ID device code expired before approval\. Run login again\.$/, "O código de dispositivo do CM ID expirou antes da aprovação. Execute o login novamente."],
+  [/^The CM ID session expired\. Run centralmacatuba id login again\.$/, "A sessão do CM ID expirou. Execute centralmacatuba id login novamente."],
+  [/^The CM ID refresh token was rejected\. Run centralmacatuba id login again\.$/, "O token de atualização do CM ID foi rejeitado. Execute centralmacatuba id login novamente."],
+  [/^No local CM ID session was found\. Run centralmacatuba id login\.$/, "Nenhuma sessão local do CM ID foi encontrada. Execute centralmacatuba id login."],
+  [/^The CM ID sign-in request was denied\.$/, "A solicitação de entrada no CM ID foi negada."],
+  [/^The configured CM ID issuer URL is invalid\.$/, "A URL do emissor do CM ID configurada é inválida."],
+  [/^The CM ID issuer must be an HTTPS origin without a path, query or fragment\.$/, "O emissor do CM ID deve ser uma origem HTTPS sem caminho, consulta ou fragmento."],
+  [/^CM ID discovery metadata is incomplete or has an unexpected issuer\.$/, "Os metadados de descoberta do CM ID estão incompletos ou apresentam um emissor inesperado."],
+  [/^The configured CM ID issuer does not advertise OAuth Device Authorization\.$/, "O emissor do CM ID configurado não anuncia autorização de dispositivo OAuth."],
+  [/^CM ID rejected the device authorization request\. Check that this native client is enabled for the device grant\.$/, "O CM ID rejeitou a solicitação de autorização do dispositivo. Verifique se o cliente nativo está habilitado para esse fluxo."],
+  [/^The CM ID session was closed and refresh token revocation requested\.$/, "A sessão do CM ID foi encerrada e a revogação do token de atualização foi solicitada."],
+  [/^Local CM ID session removed\. Remote token revocation could not be confirmed\.$/, "A sessão local do CM ID foi removida. Não foi possível confirmar a revogação remota do token."],
+];
+
+export function translateText(message: string): string {
+  if (currentLanguage !== "pt-BR") return message;
+  for (const [pattern, replacement] of ptPatterns) {
+    if (pattern.test(message)) return message.replace(pattern, replacement);
+  }
+  return message;
+}
 
 export function normalizeLanguage(value: unknown): CliLanguage | undefined {
   if (value === "pt-BR" || value === "pt-br" || value === "pt") return "pt-BR";
