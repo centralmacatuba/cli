@@ -35,11 +35,24 @@ export async function readConfig(path = getConfigPath()): Promise<CliConfig> {
   }
 }
 
-export async function writeConfig(config: CliConfig, path = getConfigPath()): Promise<void> {
+export async function writeConfig(
+  config: CliConfig,
+  path = getConfigPath(),
+  preserveStoredActiveProfile = true,
+): Promise<void> {
   if (!isCliConfig(config)) throw new Error("Refusing to write an invalid configuration.");
+  let configToWrite = config;
+  if (preserveStoredActiveProfile && process.env.CM_PROFILE) {
+    try {
+      const stored: unknown = JSON.parse(await readFile(path, "utf8"));
+      if (isCliConfig(stored)) configToWrite = { ...config, activeProfile: stored.activeProfile };
+    } catch (error) {
+      if (!(isNodeError(error) && error.code === "ENOENT")) throw error;
+    }
+  }
   await mkdir(dirname(path), { recursive: true, mode: 0o700 });
   const temporaryPath = `${path}.${process.pid}.tmp`;
-  await writeFile(temporaryPath, `${JSON.stringify(config, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
+  await writeFile(temporaryPath, `${JSON.stringify(configToWrite, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
   await rename(temporaryPath, path);
 }
 
