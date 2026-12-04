@@ -37,6 +37,42 @@ describe("CLI configuration", () => {
     expect(() => setConfigValue({ activeProfile: "default", profiles: { default: {} } }, "apiKey", "not-a-secret")).toThrow(/Secrets cannot be stored/);
   });
 
+  it("uses an existing profile override without changing the stored file", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "cm-cli-"));
+    temporaryDirectories.push(directory);
+    const path = join(directory, "config.json");
+    const original = {
+      activeProfile: "default",
+      profiles: { default: { "api.baseUrl": "https://default.example.invalid" }, staging: { "api.baseUrl": "https://staging.example.invalid" } },
+    };
+    await import("node:fs/promises").then(({ writeFile }) => writeFile(path, JSON.stringify(original), "utf8"));
+    const previous = process.env.CM_PROFILE;
+    process.env.CM_PROFILE = "staging";
+    try {
+      const config = await readConfig(path);
+      expect(config.activeProfile).toBe("staging");
+      expect(config.profiles.staging?.["api.baseUrl"]).toBe("https://staging.example.invalid");
+    } finally {
+      if (previous === undefined) delete process.env.CM_PROFILE;
+      else process.env.CM_PROFILE = previous;
+    }
+  });
+
+  it("rejects unknown profile overrides", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "cm-cli-"));
+    temporaryDirectories.push(directory);
+    const path = join(directory, "config.json");
+    await writeConfig({ activeProfile: "default", profiles: { default: {} } }, path);
+    const previous = process.env.CM_PROFILE;
+    process.env.CM_PROFILE = "missing";
+    try {
+      await expect(readConfig(path)).rejects.toThrow(/profile does not exist/i);
+    } finally {
+      if (previous === undefined) delete process.env.CM_PROFILE;
+      else process.env.CM_PROFILE = previous;
+    }
+  });
+
   it("rejects malformed configuration files", async () => {
     const directory = await mkdtemp(join(tmpdir(), "cm-cli-"));
     temporaryDirectories.push(directory);
