@@ -72,7 +72,9 @@ function isCliConfig(value: unknown): value is CliConfig {
   return Object.values(profiles).every((profile) =>
     Boolean(profile) &&
     typeof profile === "object" &&
-    Object.values(profile as Record<string, unknown>).every((entry) => typeof entry === "string"),
+    Object.entries(profile as Record<string, unknown>).every(([key, entry]) =>
+      typeof entry === "string" && !SECRET_KEY_PATTERN.test(key),
+    ),
   ) && Object.hasOwn(profiles, candidate.activeProfile);
 }
 
