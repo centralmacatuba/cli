@@ -45,6 +45,19 @@ describe("CLI configuration", () => {
     await expect(readConfig(path)).rejects.toThrow();
   });
 
+  it("rejects secret values found in manually edited configuration files", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "cm-cli-"));
+    temporaryDirectories.push(directory);
+    const path = join(directory, "config.json");
+    await import("node:fs/promises").then(({ writeFile }) =>
+      writeFile(path, JSON.stringify({
+        activeProfile: "default",
+        profiles: { default: { apiKey: "should-not-be-readable" } },
+      }), "utf8"),
+    );
+    await expect(readConfig(path)).rejects.toThrow(/invalid structure/i);
+  });
+
   it("rejects secret-like configuration keys regardless of casing", () => {
     const config = { activeProfile: "default", profiles: { default: {} } };
     expect(() => setConfigValue(config, "oauth.refreshToken", "secret")).toThrow(/Secrets cannot be stored/);
