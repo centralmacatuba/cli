@@ -53,5 +53,13 @@
   ],
   "publishConfig": {
     "access": "public"
+  },
+  "peerDependencies": {
+    "@centralmacatuba/api": "^0.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@centralmacatuba/api": {
+      "optional": true
+    }
   }
 }
