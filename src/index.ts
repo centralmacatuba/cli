@@ -43,6 +43,8 @@ identity
   .action(async () => logoutFromCmId(program.opts().json));
 
 const api = program.command("api").description("use the public Central Macatuba API through the official SDK");
+const healthAlias = ensureCommand(api, "health").description("public API health check");
+healthAlias.action(async () => { await apiRequest("health", "verificar", {}, program.opts().json); });
 api
   .command("endpoints")
   .description("list every public endpoint exposed by the installed SDK")
