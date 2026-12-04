@@ -22,7 +22,17 @@ program
   .description("Official command-line interface for the Central Macatuba ecosystem")
   .version(version, "-v, --version", "display the CLI version")
   .option("--json", "output machine-readable JSON")
+  .option("--profile <name>", "use a named configuration profile")
+  .option("--verbose", "enable diagnostic logging")
+  .option("--quiet", "suppress non-essential informational messages")
   .option("--no-color", "disable colored output");
+
+program.hook("preAction", (command) => {
+  const options = command.optsWithGlobals();
+  if (typeof options.profile === "string") process.env.CM_PROFILE = options.profile;
+  if (options.verbose) process.env.CM_VERBOSE = "1";
+  if (options.quiet) process.env.CM_QUIET = "1";
+});
 
 const identity = program.command("id").description("authenticate with Central Macatuba ID");
 identity
