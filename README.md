@@ -26,9 +26,15 @@ cm --help
 
 ### SDK da API
 
-Os comandos `centralmacatuba api` carregam o SDK oficial `@centralmacatuba/api` como integração opcional em tempo de execução. O SDK está em desenvolvimento no repositório `centralmacatuba/api-sdk` e sua publicação npm ainda depende da conclusão do PR correspondente. Ele não é instalado automaticamente, evitando bloquear a instalação da CLI enquanto o pacote não estiver publicado.
+Os comandos `centralmacatuba api` usam o SDK oficial `@centralmacatuba/api`. Como a CLI depende diretamente do SDK para executar esses comandos, a forma final correta é declará-lo como dependência normal (não `peerDependency`). Essa dependência será adicionada assim que o SDK estiver publicado no npm; até lá, o adaptador dinâmico mantém a CLI instalável sem apontar para uma versão inexistente.
 
-Depois que o SDK estiver publicado, instale os dois pacotes no mesmo prefixo global:
+Após a publicação do SDK e a atualização da dependência da CLI, bastará instalar a CLI:
+
+```sh
+npm install --global @centralmacatuba/cli
+```
+
+Enquanto a integração estiver em transição, instale ambos no mesmo prefixo global:
 
 ```sh
 npm install --global @centralmacatuba/cli @centralmacatuba/api
@@ -123,7 +129,9 @@ pnpm build
 pnpm test:smoke
 ```
 
-O CI executa typecheck, testes e build. Dependências e GitHub Actions são acompanhadas pelo Dependabot.
+O CI valida Node.js 22 e 24, executa auditoria de dependências, typecheck, testes, build, smoke tests e verificação do pacote. O workflow manual `Sync pnpm lockfile` regenera e valida o lockfile em branches de trabalho. Dependências e GitHub Actions são acompanhadas pelo Dependabot.
+
+As versões são gerenciadas com Changesets. A publicação é protegida pela variável de repositório `NPM_RELEASE_ENABLED=true` e requer Trusted Publishing do npm configurado para este workflow.
 
 ## Integrações e segurança
 
