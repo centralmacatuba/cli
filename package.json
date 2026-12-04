@@ -25,7 +25,8 @@
     "typecheck": "tsc --noEmit",
     "clean": "node -e \"import('node:fs').then(fs => fs.rmSync('dist', { recursive: true, force: true }))\"",
     "prepublishOnly": "pnpm clean && pnpm typecheck && pnpm test && pnpm build",
-    "test:smoke": "node dist/index.js --help && node dist/index.js --version && node dist/index.js --json doctor && node dist/index.js api --help && node dist/index.js id --help"
+    "test:smoke": "node dist/index.js --help && node dist/index.js --version && node dist/index.js --json doctor && node dist/index.js api --help && node dist/index.js id --help",
+    "release": "changeset publish"
   },
   "dependencies": {
     "commander": "^14.0.0",
@@ -38,7 +39,8 @@
     "tsup": "^8.5.0",
     "tsx": "^4.19.4",
     "typescript": "^5.9.2",
-    "vitest": "^3.2.4"
+    "vitest": "^3.2.4",
+    "@changesets/cli": "^2.31.1"
   },
   "repository": {
     "type": "git",
