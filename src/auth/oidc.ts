@@ -1,0 +1,307 @@
+import { createRemoteJWKSet, jwtVerify } from "jose";
+import { readConfig } from "../core/config.js";
+import { CliError } from "../core/errors.js";
+import { writeOutput } from "../core/output.js";
+import { deleteVault, loadTokens, saveTokens, type StoredTokens } from "./vault.js";
+import { resolveVaultPassphrase } from "./passphrase.js";
+
+const DEFAULT_ISSUER = "https://id.centralmacatuba.qzz.io";
+const DEFAULT_SCOPES = "openid profile email offline_access";
+const DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
+
+interface OidcMetadata {
+  issuer: string;
+  device_authorization_endpoint?: string;
+  token_endpoint: string;
+  jwks_uri: string;
+  userinfo_endpoint: string;
+  revocation_endpoint?: string;
+}
+
+interface DeviceAuthorizationResponse {
+  device_code: string;
+  user_code: string;
+  verification_uri: string;
+  verification_uri_complete?: string;
+  expires_in: number;
+  interval?: number;
+}
+
+interface TokenResponse {
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+  id_token: string;
+  refresh_token?: string;
+  scope?: string;
+}
+
+interface Identity {
+  sub: string;
+  name?: string;
+  preferred_username?: string;
+  email?: string;
+  email_verified?: boolean;
+  locale?: string;
+}
+
+async function getSettings(): Promise<{ issuer: string; clientId: string; scopes: string }> {
+  const config = await readConfig();
+  const profile = config.profiles[config.activeProfile] ?? {};
+  const issuer = (profile["id.issuer"] || DEFAULT_ISSUER).replace(/\/+$/, "");
+  const clientId = profile["id.clientId"];
+  const scopes = profile["id.scopes"] || DEFAULT_SCOPES;
+  if (!clientId) {
+    throw new CliError(
+      "CM ID client ID is not configured. Register the CLI as a native OAuth client through the Central Macatuba API Admin, then run: centralmacatuba config set id.clientId <client-id>",
+      2,
+    );
+  }
+  let parsed: URL;
+  try { parsed = new URL(issuer); } catch { throw new CliError("The configured CM ID issuer URL is invalid.", 2); }
+  if (parsed.protocol !== "https:" || parsed.origin !== issuer) {
+    throw new CliError("The CM ID issuer must be an HTTPS origin without a path, query or fragment.", 2);
+  }
+  return { issuer, clientId, scopes };
+}
+
+async function discover(issuer: string): Promise<OidcMetadata> {
+  const response = await fetch(`${issuer}/.well-known/openid-configuration`, {
+    headers: { accept: "application/json" },
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) throw new CliError(`CM ID discovery failed with HTTP ${response.status}.`, 1);
+  const metadata: unknown = await response.json();
+  if (!metadata || typeof metadata !== "object") throw new CliError("CM ID returned invalid discovery metadata.", 1);
+  const value = metadata as OidcMetadata;
+  if (value.issuer !== issuer || !value.token_endpoint || !value.jwks_uri || !value.userinfo_endpoint) {
+    throw new CliError("CM ID discovery metadata is incomplete or has an unexpected issuer.", 1);
+  }
+  const endpoints = [value.token_endpoint, value.jwks_uri, value.userinfo_endpoint,
+    value.device_authorization_endpoint, value.revocation_endpoint].filter((item): item is string => Boolean(item));
+  for (const endpoint of endpoints) {
+    const url = new URL(endpoint);
+    if (url.protocol !== "https:" || url.origin !== issuer) {
+      throw new CliError("CM ID discovery returned an endpoint outside the trusted HTTPS issuer origin.", 1);
+    }
+  }
+  if (!value.device_authorization_endpoint) {
+    throw new CliError("The configured CM ID issuer does not advertise OAuth Device Authorization.", 1);
+  }
+  return value;
+}
+
+async function parseJson(response: Response): Promise<Record<string, unknown>> {
+  const value: unknown = await response.json().catch(() => null);
+  if (!value || typeof value !== "object") throw new CliError("CM ID returned an invalid JSON response.", 1);
+  return value as Record<string, unknown>;
+}
+
+async function verifyIdToken(idToken: string, metadata: OidcMetadata, clientId: string): Promise<Identity> {
+  try {
+    const jwks = createRemoteJWKSet(new URL(metadata.jwks_uri));
+    const { payload } = await jwtVerify(idToken, jwks, {
+      issuer: metadata.issuer,
+      audience: clientId,
+      algorithms: ["EdDSA"],
+    });
+    if (typeof payload.sub !== "string" || !payload.sub) {
+      throw new Error("ID Token has no subject.");
+    }
+    return {
+      sub: payload.sub,
+      ...(typeof payload.name === "string" ? { name: payload.name } : {}),
+      ...(typeof payload.preferred_username === "string" ? { preferred_username: payload.preferred_username } : {}),
+      ...(typeof payload.email === "string" ? { email: payload.email } : {}),
+      ...(typeof payload.email_verified === "boolean" ? { email_verified: payload.email_verified } : {}),
+      ...(typeof payload.locale === "string" ? { locale: payload.locale } : {}),
+    };
+  } catch {
+    throw new CliError("CM ID returned an invalid ID Token; the session was not saved.", 1);
+  }
+}
+
+async function requestDeviceCode(metadata: OidcMetadata, clientId: string, scopes: string): Promise<DeviceAuthorizationResponse> {
+  const body = new URLSearchParams({ client_id: clientId, scope: scopes });
+  const response = await fetch(metadata.device_authorization_endpoint!, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
+    body,
+    signal: AbortSignal.timeout(15_000),
+  });
+  const data = await parseJson(response);
+  if (!response.ok) throw new CliError("CM ID rejected the device authorization request. Check that this native client is enabled for the device grant.", 1);
+  if (typeof data.device_code !== "string" || typeof data.user_code !== "string" ||
+      typeof data.verification_uri !== "string" || typeof data.expires_in !== "number") {
+    throw new CliError("CM ID returned an incomplete device authorization response.", 1);
+  }
+  return data as unknown as DeviceAuthorizationResponse;
+}
+
+async function pollForTokens(
+  metadata: OidcMetadata,
+  clientId: string,
+  device: DeviceAuthorizationResponse,
+): Promise<TokenResponse> {
+  const expiresAt = Date.now() + device.expires_in * 1000;
+  let interval = Math.max(1, Math.min(device.interval ?? 5, 60));
+  while (Date.now() < expiresAt) {
+    await new Promise((resolve) => setTimeout(resolve, interval * 1000));
+    const response = await fetch(metadata.token_endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
+      body: new URLSearchParams({
+        grant_type: DEVICE_GRANT,
+        device_code: device.device_code,
+        client_id: clientId,
+      }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    const data = await parseJson(response);
+    if (response.ok) {
+      if (typeof data.access_token !== "string" || typeof data.id_token !== "string" ||
+          typeof data.token_type !== "string" || typeof data.expires_in !== "number") {
+        throw new CliError("CM ID returned an incomplete token response.", 1);
+      }
+      return data as unknown as TokenResponse;
+    }
+    const error = typeof data.error === "string" ? data.error : "unknown_error";
+    if (error === "authorization_pending") continue;
+    if (error === "slow_down") { interval = Math.min(interval + 5, 60); continue; }
+    if (error === "access_denied") throw new CliError("The CM ID sign-in request was denied.", 1);
+    if (error === "expired_token") throw new CliError("The CM ID device code expired. Run login again.", 1);
+    throw new CliError(`CM ID token polling failed (${error}).`, 1);
+  }
+  throw new CliError("The CM ID device code expired before approval. Run login again.", 1);
+}
+
+function toStoredTokens(tokens: TokenResponse): StoredTokens {
+  if (tokens.token_type.toLowerCase() !== "bearer") {
+    throw new CliError("This CLI currently supports Bearer tokens for interactive CM ID sessions.", 1);
+  }
+  return {
+    access_token: tokens.access_token,
+    token_type: tokens.token_type,
+    expires_at: Date.now() + tokens.expires_in * 1000,
+    id_token: tokens.id_token,
+    ...(tokens.refresh_token ? { refresh_token: tokens.refresh_token } : {}),
+    ...(tokens.scope ? { scope: tokens.scope } : {}),
+  };
+}
+
+async function refreshIfNeeded(
+  stored: StoredTokens,
+  metadata: OidcMetadata,
+  clientId: string,
+): Promise<{ tokens: StoredTokens; identity: Identity }> {
+  let current = stored;
+  let identity = await verifyIdToken(current.id_token, metadata, clientId);
+  if (current.expires_at <= Date.now() + 60_000) {
+    if (!current.refresh_token) throw new CliError("The CM ID session expired. Run centralmacatuba id login again.", 2);
+    const response = await fetch(metadata.token_endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        refresh_token: current.refresh_token,
+        client_id: clientId,
+      }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    const data = await parseJson(response);
+    if (!response.ok || typeof data.access_token !== "string" || typeof data.expires_in !== "number") {
+      throw new CliError("The CM ID refresh token was rejected. Run centralmacatuba id login again.", 2);
+    }
+    const refreshedIdToken = typeof data.id_token === "string" ? data.id_token : current.id_token;
+    identity = await verifyIdToken(refreshedIdToken, metadata, clientId);
+    current = {
+      ...current,
+      access_token: data.access_token,
+      expires_at: Date.now() + data.expires_in * 1000,
+      id_token: refreshedIdToken,
+      ...(typeof data.refresh_token === "string" ? { refresh_token: data.refresh_token } : {}),
+      ...(typeof data.scope === "string" ? { scope: data.scope } : {}),
+    };
+  }
+  return { tokens: current, identity };
+}
+
+export async function loginToCmId(json = false): Promise<void> {
+  const { issuer, clientId, scopes } = await getSettings();
+  const metadata = await discover(issuer);
+  const device = await requestDeviceCode(metadata, clientId, scopes);
+  const verificationUrl = device.verification_uri_complete || device.verification_uri;
+  process.stdout.write("Authorize Central Macatuba CLI in your browser:\n");
+  process.stdout.write(`  ${verificationUrl}\n`);
+  if (!device.verification_uri_complete) process.stdout.write(`Enter code: ${device.user_code}\n`);
+  process.stdout.write("Waiting for approval...\n");
+
+  const tokenResponse = await pollForTokens(metadata, clientId, device);
+  const identity = await verifyIdToken(tokenResponse.id_token, metadata, clientId);
+  const tokens = toStoredTokens(tokenResponse);
+  const passphrase = await resolveVaultPassphrase(true);
+  await saveTokens(tokens, passphrase);
+  writeOutput(json ? { authenticated: true, issuer, identity } : `Authenticated as ${identity.preferred_username || identity.name || identity.email || identity.sub}.\nCredentials are encrypted in the local CM ID vault.`, { json });
+}
+
+export async function whoAmICmId(json = false): Promise<void> {
+  const { issuer, clientId } = await getSettings();
+  const metadata = await discover(issuer);
+  const passphrase = await resolveVaultPassphrase(false);
+  let stored: StoredTokens;
+  try { stored = await loadTokens(passphrase); }
+  catch { throw new CliError("No readable CM ID session was found. Run centralmacatuba id login.", 2); }
+
+  const refreshed = await refreshIfNeeded(stored, metadata, clientId);
+  if (refreshed.tokens !== stored) await saveTokens(refreshed.tokens, passphrase);
+  const response = await fetch(metadata.userinfo_endpoint, {
+    headers: { authorization: `Bearer ${refreshed.tokens.access_token}`, accept: "application/json" },
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) throw new CliError(`CM ID UserInfo failed with HTTP ${response.status}. Run login again if the session was revoked.`, 1);
+  const userInfo = await parseJson(response);
+  if (userInfo.sub !== refreshed.identity.sub) {
+    throw new CliError("CM ID UserInfo subject does not match the verified ID Token.", 1);
+  }
+  const identity = {
+    ...refreshed.identity,
+    ...(typeof userInfo.name === "string" ? { name: userInfo.name } : {}),
+    ...(typeof userInfo.preferred_username === "string" ? { preferred_username: userInfo.preferred_username } : {}),
+    ...(typeof userInfo.email === "string" ? { email: userInfo.email } : {}),
+    ...(typeof userInfo.email_verified === "boolean" ? { email_verified: userInfo.email_verified } : {}),
+    ...(typeof userInfo.locale === "string" ? { locale: userInfo.locale } : {}),
+  };
+  writeOutput(json ? { authenticated: true, issuer, identity } : identity, { json });
+}
+
+export async function logoutFromCmId(json = false): Promise<void> {
+  const { issuer, clientId } = await getSettings();
+  const metadata = await discover(issuer);
+  const passphrase = await resolveVaultPassphrase(false);
+  let stored: StoredTokens;
+  try { stored = await loadTokens(passphrase); }
+  catch { throw new CliError("No readable CM ID session was found.", 2); }
+
+  let remoteRevoked = false;
+  try {
+    if (metadata.revocation_endpoint && stored.refresh_token) {
+      const response = await fetch(metadata.revocation_endpoint, {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          token: stored.refresh_token,
+          token_type_hint: "refresh_token",
+          client_id: clientId,
+        }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      remoteRevoked = response.ok;
+    }
+  } finally {
+    await deleteVault();
+  }
+  writeOutput(json ? { loggedOut: true, remoteRevoked } : remoteRevoked
+    ? "CM ID session closed and refresh token revocation requested."
+    : "Local CM ID session removed. The issuer did not confirm remote token revocation.",
+  { json });
+}
