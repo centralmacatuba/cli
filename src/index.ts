@@ -98,21 +98,27 @@ for (const item of API_COMMANDS) {
 
   if ((item.namespace === "jornal" || item.namespace === "mapa" || item.namespace === "servicos") && item.method === "pesquisar") {
     command.argument("[term]", "optional search term");
+    command
+      .option("--param <key=value>", "API query parameter (repeatable)", collectParam, [])
+      .action(async (term: string | undefined, options: { param?: string[] }) => {
+        const query = parseParams(options.param);
+        if (term) query.q = term;
+        await apiRequest(item.namespace, item.method, query, program.opts().json);
+      });
+  } else {
+    command
+      .option("--param <key=value>", "API query parameter (repeatable)", collectParam, [])
+      .option("--notifications-granted", "send the explicit SOS notification consent header")
+      .action(async (options: { param?: string[]; notificationsGranted?: boolean }) => {
+        await apiRequest(
+          item.namespace,
+          item.method,
+          parseParams(options.param),
+          program.opts().json,
+          { sosPermissionGranted: options.notificationsGranted === true },
+        );
+      });
   }
-  command
-    .option("--param <key=value>", "API query parameter (repeatable)", collectParam, [])
-    .option("--notifications-granted", "send the explicit SOS notification consent header")
-    .action(async (term: string | undefined, options: { param?: string[]; notificationsGranted?: boolean }) => {
-      const query = parseParams(options.param);
-      if (term) query.q = term;
-      await apiRequest(
-        item.namespace,
-        item.method,
-        query,
-        program.opts().json,
-        { sosPermissionGranted: options.notificationsGranted === true },
-      );
-    });
 }
 
 // Backwards-compatible English alias for the services catalogue.
