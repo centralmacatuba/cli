@@ -3,6 +3,14 @@ import { Command } from "commander";
 import pc from "picocolors";
 import { version } from "../package.json" with { type: "json" };
 import { runDoctor } from "./commands/doctor.js";
+import {
+  apiHealth,
+  apiSearchJornal,
+  apiSearchMapa,
+  apiSearchServices,
+  apiServices,
+  apiVerifyTempo,
+} from "./commands/api.js";
 import { getConfig, setConfig, showConfigPath } from "./commands/config.js";
 import { reportError } from "./core/errors.js";
 
@@ -14,6 +22,41 @@ program
   .version(version, "-v, --version", "display the CLI version")
   .option("--json", "output machine-readable JSON")
   .option("--no-color", "disable colored output");
+
+const api = program.command("api").description("use the public Central Macatuba API through the official SDK");
+
+api
+  .command("health")
+  .description("check the public API health endpoint")
+  .action(async () => apiHealth(program.opts().json));
+
+api
+  .command("services")
+  .description("list public services")
+  .action(async () => apiServices(program.opts().json));
+
+api
+  .command("services-search")
+  .description("search public services")
+  .argument("<term>", "search term")
+  .action(async (term: string) => apiSearchServices(term, program.opts().json));
+
+api
+  .command("jornal-search")
+  .description("search public Jornal content")
+  .argument("<term>", "search term")
+  .action(async (term: string) => apiSearchJornal(term, program.opts().json));
+
+api
+  .command("tempo")
+  .description("query public weather data")
+  .action(async () => apiVerifyTempo(program.opts().json));
+
+api
+  .command("mapa-search")
+  .description("search public map entries")
+  .argument("<term>", "search term")
+  .action(async (term: string) => apiSearchMapa(term, program.opts().json));
 
 program
   .command("doctor")
@@ -43,6 +86,9 @@ config
 program.addHelpText("after", `
 Examples:
   $ centralmacatuba doctor
+  $ centralmacatuba api health
+  $ centralmacatuba api services
+  $ centralmacatuba api jornal-search Macatuba
   $ centralmacatuba config path
   $ centralmacatuba config set api.baseUrl https://api.example.invalid
   $ centralmacatuba config get api.baseUrl
