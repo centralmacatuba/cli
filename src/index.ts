@@ -45,6 +45,8 @@ identity
 const api = program.command("api").description("use the public Central Macatuba API through the official SDK");
 const healthAlias = ensureCommand(api, "health").description("public API health check");
 healthAlias.action(async () => { await apiRequest("health", "verificar", {}, program.opts().json); });
+api.command("status").description("check public API availability (health alias)")
+  .action(async () => { await apiRequest("health", "verificar", {}, program.opts().json); });
 const servicosAlias = ensureCommand(api, "servicos").description("public services catalogue");
 servicosAlias.action(async () => { await apiRequest("servicos", "verificar", { funcao: "tudo" }, program.opts().json); });
 api
@@ -113,13 +115,15 @@ for (const item of API_COMMANDS) {
     command
       .option("--param <key=value>", "API query parameter (repeatable)", collectParam, [])
       .option("--notifications-granted", "send the explicit SOS notification consent header")
-      .action(async (options: { param?: string[]; notificationsGranted?: boolean }) => {
+      .option("--output <file>", "save the JSON response to a new file")
+      .action(async (options: { param?: string[]; notificationsGranted?: boolean; output?: string }) => {
         await apiRequest(
           item.namespace,
           item.method,
           parseParams(options.param),
           program.opts().json,
           { sosPermissionGranted: options.notificationsGranted === true },
+          options.output,
         );
       });
   }
@@ -127,6 +131,13 @@ for (const item of API_COMMANDS) {
 
 // Backwards-compatible English alias for the services catalogue.
 const services = api.command("services").description("English alias for the public services catalogue");
+services.command("export")
+  .description("export the full public services catalogue as JSON")
+  .requiredOption("-o, --output <file>", "new JSON file path")
+  .option("--param <key=value>", "additional API query parameter (repeatable)", collectParam, [])
+  .action(async (options: { output: string; param?: string[] }) => {
+    await apiRequest("servicos", "verificar", { funcao: "tudo", ...parseParams(options.param) }, true, {}, options.output);
+  });
 services.action(async () => { await apiRequest("servicos", "verificar", { funcao: "tudo" }, program.opts().json); });
 services
   .command("list")
