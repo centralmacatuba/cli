@@ -1,3 +1,5 @@
+import { translateText } from "./i18n.js";
+
 export class CliError extends Error {
   constructor(message: string, readonly exitCode = 1) {
     super(message);
@@ -6,7 +8,7 @@ export class CliError extends Error {
 }
 
 export function reportError(error: unknown): never {
-  const message = error instanceof Error ? error.message : "An unexpected error occurred.";
-  process.stderr.write(`Error: ${message}\n`);
+  const rawMessage = error instanceof Error ? error.message : "An unexpected error occurred.";
+  process.stderr.write(`${translateText("Error: " + rawMessage)}\n`);
   process.exit(error instanceof CliError ? error.exitCode : 1);
 }
