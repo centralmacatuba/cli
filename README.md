@@ -40,7 +40,7 @@ Enquanto a integração estiver em transição, instale ambos no mesmo prefixo g
 npm install --global @centralmacatuba/cli @centralmacatuba/api
 ```
 
-Cada método aceita parâmetros de consulta repetíveis com `--param chave=valor`. O calendário também oferece `--year`, `--format json|pdf|png` e `--output`; PDFs e PNGs são salvos como arquivos locais. Para o SOS, `--notifications-granted` envia o cabeçalho de consentimento somente quando informado explicitamente. Consulte `centralmacatuba api endpoints` para ver a lista completa. Sem o SDK instalado, os comandos `api` informam como habilitar a integração. A CLI não reimplementa os endpoints nem envia tokens CM ID à API pública.
+Cada método aceita parâmetros de consulta repetíveis com `--param chave=valor` e pode salvar respostas JSON com `--output <arquivo>`. O atalho `api status` verifica a disponibilidade pública e `api services export --output servicos.json` exporta o catálogo completo. O calendário também oferece `--year`, `--format json|pdf|png` e `--output`; PDFs e PNGs são salvos como arquivos locais. Para o SOS, `--notifications-granted` envia o cabeçalho de consentimento somente quando informado explicitamente. Consulte `centralmacatuba api endpoints` para ver a lista completa. Sem o SDK instalado, os comandos `api` informam como habilitar a integração. A CLI não reimplementa os endpoints nem envia tokens CM ID à API pública.
 
 ## Comandos disponíveis
 
@@ -58,6 +58,7 @@ centralmacatuba config set api.baseUrl https://publica.api.centralmacatuba.qzz.i
 # API pública (requer @centralmacatuba/api)
 centralmacatuba api endpoints
 centralmacatuba api health
+centralmacatuba api status
 centralmacatuba api health verify
 centralmacatuba api avisos verify
 centralmacatuba api calendario verify --param data=2026-12-04
@@ -80,6 +81,7 @@ centralmacatuba api sos list-alerts
 centralmacatuba api tempo verify
 centralmacatuba api services
 centralmacatuba api services search mapas
+centralmacatuba api services export --output servicos.json
 
 # CM ID (requer cliente nativo previamente cadastrado pela API Admin)
 centralmacatuba config set id.clientId <client-id>
