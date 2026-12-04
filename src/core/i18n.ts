@@ -137,6 +137,8 @@ let currentLanguage: CliLanguage = "pt-BR";
 
 const ptPatterns: Array<[RegExp, string]> = [
   [/^Error: /, "Erro: "],
+  [/^The public API SDK is not installed\\. Install @centralmacatuba\\/api alongside the CLI after its npm release is available\\.$/, "O SDK público da API não está instalado. Instale @centralmacatuba/api junto à CLI quando a versão npm estiver disponível."],
+  [/^The installed public API SDK does not export a valid CentralMacatubaSDK constructor\\.$/, "O SDK público da API instalado não exporta um construtor CentralMacatubaSDK válido."],
   [/^An unexpected error occurred\.$/, "Ocorreu um erro inesperado."],
   [/^The configuration file has an invalid structure\.$/, "O arquivo de configuração possui uma estrutura inválida."],
   [/^Refusing to write an invalid configuration\.$/, "A CLI se recusou a gravar uma configuração inválida."],
@@ -234,8 +236,13 @@ export async function loadLanguage(): Promise<CliLanguage> {
     currentLanguage = normalized;
     return normalized;
   }
-  const config = await readConfig();
-  currentLanguage = normalizeLanguage(config.language) ?? "pt-BR";
+  try {
+    const config = await readConfig();
+    currentLanguage = normalizeLanguage(config.language) ?? "pt-BR";
+  } catch {
+    // Keep recovery commands such as --help, doctor and config path available.
+    currentLanguage = "pt-BR";
+  }
   return currentLanguage;
 }
 
