@@ -28,9 +28,9 @@ export async function readConfig(path = getConfigPath()): Promise<CliConfig> {
     if (!isCliConfig(parsed)) {
       throw new Error("The configuration file has an invalid structure.");
     }
-    return parsed;
+    return applyProfileOverride(parsed);
   } catch (error) {
-    if (isNodeError(error) && error.code === "ENOENT") return structuredClone(DEFAULT_CONFIG);
+    if (isNodeError(error) && error.code === "ENOENT") return applyProfileOverride(structuredClone(DEFAULT_CONFIG));
     throw error;
   }
 }
@@ -80,4 +80,13 @@ function isCliConfig(value: unknown): value is CliConfig {
 
 function isNodeError(error: unknown): error is NodeJS.ErrnoException {
   return error instanceof Error && "code" in error;
+}
+
+function applyProfileOverride(config: CliConfig): CliConfig {
+  const profile = process.env.CM_PROFILE?.trim();
+  if (!profile) return config;
+  if (!Object.hasOwn(config.profiles, profile)) {
+    throw new Error(`Configuration profile does not exist: ${profile}. Create it with "centralmacatuba config set profile ${profile}".`);
+  }
+  return { ...config, activeProfile: profile };
 }
