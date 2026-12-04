@@ -1,4 +1,4 @@
-import { translateText } from "./i18n.js";
+import { getCurrentLanguage, translateText } from "./i18n.js";
 
 export class CliError extends Error {
   constructor(message: string, readonly exitCode = 1) {
@@ -9,6 +9,7 @@ export class CliError extends Error {
 
 export function reportError(error: unknown): never {
   const rawMessage = error instanceof Error ? error.message : "An unexpected error occurred.";
-  process.stderr.write(`${translateText("Error: " + rawMessage)}\n`);
+  const prefix = getCurrentLanguage() === "pt-BR" ? "Erro" : "Error";
+  process.stderr.write(`${prefix}: ${translateText(rawMessage)}\n`);
   process.exit(error instanceof CliError ? error.exitCode : 1);
 }
