@@ -5,11 +5,11 @@
 A Central Macatuba é um projeto independente, sem vínculo com a Prefeitura Municipal de Macatuba. Este repositório contém o planejamento da CLI oficial do ecossistema.
 
 - **Repositório:** [centralmacatuba/cli](https://github.com/centralmacatuba/cli)
-- **Pacote npm planejado:** `@centralmacatuba/cli`
+- **Pacote npm:** `@centralmacatuba/cli`
 - **Executável principal:** `centralmacatuba`  
 - **Alias:** `cm`
 - **Linguagem:** TypeScript
-- **Runtime-alvo:** Node.js 22 ou superior
+- **Runtime-alvo:** Node.js 22.22.2 ou superior
 - **Distribuição:** npm
 
 ## Visão
@@ -20,7 +20,7 @@ A CLI será uma interface unificada, modular e extensível para consultar e oper
 
 1. **SDK-first:** usar `@centralmacatuba/api` como integração principal com a API sempre que a funcionalidade estiver coberta pelo SDK.
 2. **API como autoridade:** regras de negócio, autorização e validação de operações permanecem nos serviços de backend.
-3. **Segurança por padrão:** autenticação via CM ID quando disponível, PKCE para fluxos OAuth apropriados, armazenamento seguro de tokens e nenhuma credencial em texto puro.
+3. **Segurança por padrão:** OAuth Device Authorization com CM ID, validação de ID Tokens e cofre local cifrado; nenhuma credencial em texto puro.
 4. **Público e privado separados:** comandos públicos devem funcionar sem login; operações privadas exigem identidade e autorização.
 5. **Automação-friendly:** oferecer saída JSON estável, códigos de saída previsíveis e opções como `--quiet`, `--verbose` e `--no-color`.
 6. **Modularidade:** cada domínio de comandos deve ser isolado e poder evoluir sem acoplar toda a CLI.
@@ -33,12 +33,12 @@ A CLI será uma interface unificada, modular e extensível para consultar e oper
 | --- | --- | --- |
 | Core | `centralmacatuba --help`, `centralmacatuba --version`, `centralmacatuba doctor` (alias: `cm`) | Ajuda, versão e diagnóstico local |
 | Configuração | `cm config path`, `cm config get`, `cm config set` | Preferências locais não secretas e perfis |
-| API | `cm api status`, `cm api request` | Integração com a API por meio do SDK |
-| Identidade | `cm id login`, `cm id logout`, `cm id whoami` | Autenticação e sessão via CM ID |
-| Serviços | `cm services list`, `cm services status` | Descoberta e estado dos serviços |
-| Jornal | `cm jornal status` | Integração com o Jornal |
-| Tempo | `cm tempo current` | Informações meteorológicas |
-| Mapa | `cm mapa list`, `cm mapa info` | Catálogo e metadados de mapas |
+| API | `cm api health`, `cm api services`, `cm api services search` | Consultas públicas pelo SDK oficial |
+| Identidade | `cm id login`, `cm id whoami`, `cm id logout` | OAuth Device Authorization e sessão OIDC via CM ID |
+| Serviços | `cm api services`, `cm api services search` | Consulta de serviços pelo SDK |
+| Jornal | `cm api jornal search <term>` | Pesquisa pública no Jornal |
+| Tempo | `cm api tempo verify` | Consulta pública de dados meteorológicos |
+| Mapa | `cm api mapa search <term>` | Pesquisa pública no catálogo do Mapa |
 | Mcraft | `cm mcraft status`, `cm mcraft network` | Serviços e infraestrutura Mcraft |
 | SOS | `cm sos status` | Estado e integração do SOS |
 | Documentação | `cm docs`, `cm docs openapi` | Acesso à documentação e contratos |
@@ -59,7 +59,7 @@ centralmacatuba mcraft status --profile production
 
 # Alias curto
 cm doctor
-cm services list
+cm api services
 ```
 
 Opções globais planejadas:
@@ -77,7 +77,7 @@ Opções globais planejadas:
 src/
 ├── commands/       # Comandos agrupados por domínio
 ├── core/           # Configuração, erros, logger e output
-├── auth/           # Integração futura com CM ID
+├── auth/           # OAuth/OIDC e cofre de sessão CM ID
 ├── integrations/   # Adaptadores para SDK e serviços
 ├── utils/          # Utilitários compartilhados
 └── index.ts        # Bootstrap do programa
@@ -90,7 +90,7 @@ A CLI será um consumidor dos contratos públicos. O pacote `@centralmacatuba/ap
 | Área | Escolha |
 | --- | --- |
 | Linguagem | TypeScript |
-| Runtime | Node.js 22+ |
+| Runtime | Node.js 22.22.2+ |
 | Framework CLI | Commander.js |
 | Validação | Zod, quando houver entrada/configuração que justifique schema |
 | Prompts | `@inquirer/prompts`, apenas para fluxos interativos |
@@ -105,26 +105,25 @@ Dependências serão adicionadas conforme o uso real, evitando bibliotecas desne
 ## Plano de implementação
 
 ### Fase 1 — Foundation
-- [ ] Estrutura TypeScript e build.
-- [ ] Executável principal `centralmacatuba` e alias `cm`, com ajuda e versão.
-- [ ] Comando `doctor` para verificar runtime e ambiente.
-- [ ] Configuração local com perfis e validação.
-- [ ] Tratamento centralizado de erros e códigos de saída.
-- [ ] Saída legível e JSON.
-- [ ] Testes automatizados e CI.
+- [x] Estrutura TypeScript e build.
+- [x] Executável principal `centralmacatuba` e alias `cm`, com ajuda e versão.
+- [x] Comando `doctor` para verificar runtime e ambiente.
+- [x] Configuração local com perfis e validação.
+- [x] Tratamento centralizado de erros e códigos de saída.
+- [x] Saída legível e JSON.
+- [x] Testes automatizados e CI.
 
 ### Fase 2 — API e SDK
-- [ ] Aguardar merge/publicação do SDK `@centralmacatuba/api` e validar compatibilidade do pacote.
-- [ ] Integrar `@centralmacatuba/api` como cliente principal.
-- [ ] Verificar compatibilidade com versões do SDK.
-- [ ] Adicionar `cm api status` e chamadas explicitamente suportadas pelo contrato.
-- [ ] Documentar autenticação por API key/client credentials apenas para contextos apropriados, sem expor segredos.
+- [x] Implementar adaptador para o SDK oficial `@centralmacatuba/api`, sem duplicar clientes HTTP.
+- [x] Adicionar comandos para health, serviços, Jornal, Tempo e Mapa conforme os métodos documentados pelo SDK.
+- [ ] Aguardar merge/publicação do SDK e homologar os comandos com a versão npm publicada.
+- [ ] Expandir as integrações somente quando houver operações documentadas no SDK/OpenAPI.
 
 ### Fase 3 — CM ID
-- [ ] Confirmar cadastro administrativo do cliente nativo da CLI com Device Authorization.
-- [ ] Homologar discovery OIDC, Device Authorization e token polling contra o CM ID.
-- [ ] Validar ID Token (assinatura EdDSA, issuer, audience e expiração).
-- [ ] Homologar renovação, UserInfo, revogação e cofre local cifrado.
+- [x] Implementar login/logout por OAuth 2.0 Device Authorization com discovery OIDC.
+- [x] Validar assinatura EdDSA, issuer, audience, authorized party e expiração do ID Token.
+- [x] Implementar UserInfo, renovação de sessão e cofre local cifrado com AES-256-GCM/scrypt.
+- [ ] Criar o cliente nativo da CLI pela API Admin e homologar o fluxo contra o CM ID implantado.
 
 ### Fase 4 — Ecossistema
 - [ ] Descoberta e status de serviços.
@@ -159,7 +158,7 @@ Dependências serão adicionadas conforme o uso real, evitando bibliotecas desne
 
 ## Critérios para considerar a Foundation concluída
 
-A primeira versão estará pronta quando for possível instalar/compilar o pacote, executar `cm --help`, `cm --version`, `cm doctor` e comandos básicos de configuração, obter saídas previsíveis para humanos e automações, e validar tudo por testes e CI.
+A Foundation está validada quando é possível compilar o pacote, executar `centralmacatuba` e o alias `cm`, usar `doctor`/configuração, obter saída JSON, passar typecheck/testes/build e executar os smoke tests do binário. A publicação npm e a homologação de integrações externas são etapas separadas.
 
 ---
 
