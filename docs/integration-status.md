@@ -19,7 +19,6 @@ npm install --global @centralmacatuba/cli @centralmacatuba/api
 
 ## CM ID
 
-- Repositório: `centralmacatuba/id`.
 - O código do provedor nesta linha de desenvolvimento configura OAuth Device Authorization e OIDC Discovery.
 - A CLI descobre os endpoints no documento `/.well-known/openid-configuration`; não codifica rotas de token/device authorization.
 - A CLI não registra clientes OAuth dinamicamente.
