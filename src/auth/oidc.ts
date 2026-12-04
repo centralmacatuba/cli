@@ -260,9 +260,9 @@ export async function loginToCmId(json = false): Promise<void> {
   debug("Requesting OAuth Device Authorization code");
   const device = await requestDeviceCode(metadata, clientId, scopes);
   const verificationUrl = device.verification_uri_complete || device.verification_uri;
-  process.stdout.write("Authorize Central Macatuba CLI in your browser:\n");
-  process.stdout.write(`  ${verificationUrl}\n`);
-  if (!device.verification_uri_complete) process.stdout.write(`Enter code: ${device.user_code}\n`);
+  process.stderr.write("Authorize Central Macatuba CLI in your browser:\n");
+  process.stderr.write(`  ${verificationUrl}\n`);
+  if (!device.verification_uri_complete) process.stderr.write(`Enter code: ${device.user_code}\n`);
   info("Waiting for approval...");
 
   const tokenResponse = await pollForTokens(metadata, clientId, device);
@@ -270,7 +270,11 @@ export async function loginToCmId(json = false): Promise<void> {
   const tokens = toStoredTokens(tokenResponse);
   const passphrase = await resolveVaultPassphrase(true);
   await saveTokens(tokens, passphrase);
-  writeOutput(json ? { authenticated: true, issuer, identity } : `Authenticated as ${identity.preferred_username || identity.name || identity.email || identity.sub}.\nCredentials are encrypted in the local CM ID vault.`, { json });
+  if (json) {
+    writeOutput({ authenticated: true, issuer, identity }, { json: true });
+  } else {
+    process.stdout.write(`Authenticated as ${identity.preferred_username || identity.name || identity.email || identity.sub}.\nCredentials are encrypted in the local CM ID vault.\n`);
+  }
 }
 
 async function readLocalSession(passphrase: string): Promise<StoredTokens> {
