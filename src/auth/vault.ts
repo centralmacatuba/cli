@@ -1,0 +1,107 @@
+import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from "node:crypto";
+import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { homedir } from "node:os";
+
+export interface StoredTokens {
+  access_token: string;
+  token_type: string;
+  expires_at: number;
+  id_token: string;
+  refresh_token?: string;
+  scope?: string;
+}
+
+interface EncryptedVault {
+  version: 1;
+  kdf: "scrypt";
+  cipher: "aes-256-gcm";
+  salt: string;
+  iv: string;
+  tag: string;
+  ciphertext: string;
+}
+
+export function getVaultPath(): string {
+  const configRoot = process.env.XDG_CONFIG_HOME?.trim() || join(homedir(), ".config");
+  return join(configRoot, "centralmacatuba", "credentials", "id.vault.json");
+}
+
+export function encryptTokens(tokens: StoredTokens, passphrase: string): EncryptedVault {
+  validatePassphrase(passphrase);
+  const salt = randomBytes(16);
+  const iv = randomBytes(12);
+  const key = scryptSync(passphrase, salt, 32);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  const ciphertext = Buffer.concat([
+    cipher.update(JSON.stringify(tokens), "utf8"),
+    cipher.final(),
+  ]);
+  return {
+    version: 1,
+    kdf: "scrypt",
+    cipher: "aes-256-gcm",
+    salt: salt.toString("base64"),
+    iv: iv.toString("base64"),
+    tag: cipher.getAuthTag().toString("base64"),
+    ciphertext: ciphertext.toString("base64"),
+  };
+}
+
+export function decryptTokens(envelope: EncryptedVault, passphrase: string): StoredTokens {
+  validatePassphrase(passphrase);
+  if (envelope.version !== 1 || envelope.kdf !== "scrypt" || envelope.cipher !== "aes-256-gcm") {
+    throw new Error("Unsupported credential vault format.");
+  }
+  try {
+    const key = scryptSync(passphrase, Buffer.from(envelope.salt, "base64"), 32);
+    const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(envelope.iv, "base64"));
+    decipher.setAuthTag(Buffer.from(envelope.tag, "base64"));
+    const plaintext = Buffer.concat([
+      decipher.update(Buffer.from(envelope.ciphertext, "base64")),
+      decipher.final(),
+    ]).toString("utf8");
+    const tokens: unknown = JSON.parse(plaintext);
+    if (!tokens || typeof tokens !== "object" ||
+        typeof (tokens as StoredTokens).access_token !== "string" ||
+        typeof (tokens as StoredTokens).id_token !== "string" ||
+        typeof (tokens as StoredTokens).expires_at !== "number") {
+      throw new Error("Invalid token payload.");
+    }
+    return tokens as StoredTokens;
+  } catch {
+    throw new Error("Unable to decrypt the CM ID credential vault. Check your passphrase.");
+  }
+}
+
+export async function saveTokens(tokens: StoredTokens, passphrase: string, path = getVaultPath()): Promise<void> {
+  const directory = dirname(path);
+  await mkdir(directory, { recursive: true, mode: 0o700 });
+  const temporary = `${path}.${process.pid}.tmp`;
+  const data = `${JSON.stringify(encryptTokens(tokens, passphrase), null, 2)}\n`;
+  await writeFile(temporary, data, { encoding: "utf8", mode: 0o600 });
+  await chmod(temporary, 0o600);
+  await rename(temporary, path);
+}
+
+export async function loadTokens(passphrase: string, path = getVaultPath()): Promise<StoredTokens> {
+  const raw = await readFile(path, "utf8");
+  const envelope: unknown = JSON.parse(raw);
+  if (!envelope || typeof envelope !== "object") throw new Error("Invalid credential vault.");
+  return decryptTokens(envelope as EncryptedVault, passphrase);
+}
+
+export async function deleteVault(path = getVaultPath()): Promise<void> {
+  const { unlink } = await import("node:fs/promises");
+  try {
+    await unlink(path);
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
+  }
+}
+
+function validatePassphrase(passphrase: string): void {
+  if (typeof passphrase !== "string" || passphrase.length < 12) {
+    throw new Error("The vault passphrase must contain at least 12 characters.");
+  }
+}
