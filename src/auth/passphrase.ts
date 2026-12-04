@@ -11,7 +11,7 @@ export async function resolveVaultPassphrase(confirmNew = false): Promise<string
     return fromEnvironment;
   }
 
-  if (!process.stdin.isTTY || !process.stdout.isTTY) {
+  if (!process.stdin.isTTY || !process.stderr.isTTY) {
     throw new CliError(
       "A terminal passphrase prompt is required. Set CM_ID_PASSPHRASE for non-interactive use.",
       2,
