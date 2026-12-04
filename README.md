@@ -68,6 +68,13 @@ cm doctor
 cm id whoami
 ```
 
+Opções globais:
+
+- `--profile <name>`: seleciona um perfil existente para a execução atual.
+- `--verbose`: habilita mensagens de diagnóstico sem expor parâmetros sensíveis.
+- `--quiet`: suprime mensagens informativas não essenciais.
+- `--no-color`: desativa cores.
+
 Use `--json` para saída estruturada:
 
 ```sh
