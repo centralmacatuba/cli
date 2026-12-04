@@ -6,7 +6,8 @@ A Central Macatuba é um projeto independente, sem vínculo com a Prefeitura Mun
 
 - **Repositório:** [centralmacatuba/cli](https://github.com/centralmacatuba/cli)
 - **Pacote npm planejado:** `@centralmacatuba/cli`
-- **Executável:** `cm`
+- **Executável principal:** `centralmacatuba`  
+- **Alias:** `cm`
 - **Linguagem:** TypeScript
 - **Runtime-alvo:** Node.js 22 ou superior
 - **Distribuição:** npm
@@ -30,7 +31,7 @@ A CLI será uma interface unificada, modular e extensível para consultar e oper
 
 | Domínio | Exemplos de comandos | Escopo |
 | --- | --- | --- |
-| Core | `cm --help`, `cm --version`, `cm doctor` | Ajuda, versão e diagnóstico local |
+| Core | `centralmacatuba --help`, `centralmacatuba --version`, `centralmacatuba doctor` (alias: `cm`) | Ajuda, versão e diagnóstico local |
 | Configuração | `cm config path`, `cm config get`, `cm config set` | Preferências locais não secretas e perfis |
 | API | `cm api status`, `cm api request` | Integração com a API por meio do SDK |
 | Identidade | `cm id login`, `cm id logout`, `cm id whoami` | Autenticação e sessão via CM ID |
@@ -49,12 +50,16 @@ Os comandos específicos de domínio só serão implementados quando houver API,
 Exemplos ilustrativos do destino da interface:
 
 ```sh
+centralmacatuba doctor
+centralmacatuba services list
+centralmacatuba api status
+centralmacatuba id login
+centralmacatuba mapa list --json
+centralmacatuba mcraft status --profile production
+
+# Alias curto
 cm doctor
 cm services list
-cm api status
-cm id login
-cm mapa list --json
-cm mcraft status --profile production
 ```
 
 Opções globais planejadas:
