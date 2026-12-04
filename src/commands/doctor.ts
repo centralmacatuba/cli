@@ -5,11 +5,11 @@ import { writeOutput } from "../core/output.js";
 
 export async function runDoctor(json = false): Promise<void> {
   const configPath = getConfigPath();
-  let configDirectoryExists = true;
+  let configFileExists = true;
   try {
     await access(configPath, constants.F_OK);
   } catch {
-    configDirectoryExists = false;
+    configFileExists = false;
   }
 
   const report = {
@@ -22,7 +22,7 @@ export async function runDoctor(json = false): Promise<void> {
     architecture: process.arch,
     config: {
       path: configPath,
-      exists: configDirectoryExists,
+      exists: configFileExists,
     },
   };
 
