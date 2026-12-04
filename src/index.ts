@@ -128,13 +128,13 @@ services
   .command("list")
   .description("list public services")
   .option("--param <key=value>", "API query parameter (repeatable)", collectParam, [])
-  .action(async (options: { param?: string[] }) => apiRequest("servicos", "verificar", { funcao: "tudo", ...parseParams(options.param) }, program.opts().json));
+  .action(async (options: { param?: string[] }) => { await apiRequest("servicos", "verificar", { funcao: "tudo", ...parseParams(options.param) }, program.opts().json); });
 services
   .command("search")
   .description("search public services")
   .argument("<term>", "search term")
   .option("--param <key=value>", "additional API query parameter (repeatable)", collectParam, [])
-  .action(async (term: string, options: { param?: string[] }) => apiRequest("servicos", "pesquisar", { q: term, ...parseParams(options.param) }, program.opts().json));
+  .action(async (term: string, options: { param?: string[] }) => { await apiRequest("servicos", "pesquisar", { q: term, ...parseParams(options.param) }, program.opts().json); });
 
 program
   .command("doctor")
