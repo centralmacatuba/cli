@@ -154,6 +154,13 @@ const ptPatterns: Array<[RegExp, string]> = [
   [/^CM ID rejected the device authorization request\. Check that this native client is enabled for the device grant\.$/, "O CM ID rejeitou a solicitação de autorização do dispositivo. Verifique se o cliente nativo está habilitado para esse fluxo."],
   [/^The CM ID session was closed and refresh token revocation requested\.$/, "A sessão do CM ID foi encerrada e a revogação do token de atualização foi solicitada."],
   [/^Local CM ID session removed\. Remote token revocation could not be confirmed\.$/, "A sessão local do CM ID foi removida. Não foi possível confirmar a revogação remota do token."],
+  [/^Authorize Central Macatuba CLI in your browser:$/, "Autorize a CLI da Central Macatuba no navegador:"],
+  [/^Enter code: (.+)$/, "Digite o código: $1"],
+  [/^Waiting for approval\.\.\.$/, "Aguardando aprovação..."],
+  [/^Authenticated as (.+)\.$/, "Autenticado como $1."],
+  [/^Credentials are encrypted in the local CM ID vault\.$/, "As credenciais estão criptografadas no cofre local do CM ID."],
+  [/^CM ID session closed and refresh token revocation requested\.$/, "Sessão do CM ID encerrada e solicitação de revogação do token de atualização enviada."],
+  [/^Local CM ID session removed\. Remote token revocation could not be confirmed\.$/, "Sessão local do CM ID removida. Não foi possível confirmar a revogação remota do token."],
 ];
 
 export function translateText(message: string): string {
