@@ -96,14 +96,19 @@ for (const item of API_COMMANDS) {
     continue;
   }
 
+  if ((item.namespace === "jornal" || item.namespace === "mapa" || item.namespace === "servicos") && item.method === "pesquisar") {
+    command.argument("[term]", "optional search term");
+  }
   command
     .option("--param <key=value>", "API query parameter (repeatable)", collectParam, [])
     .option("--notifications-granted", "send the explicit SOS notification consent header")
-    .action(async (options: { param?: string[]; notificationsGranted?: boolean }) => {
+    .action(async (term: string | undefined, options: { param?: string[]; notificationsGranted?: boolean }) => {
+      const query = parseParams(options.param);
+      if (term) query.q = term;
       await apiRequest(
         item.namespace,
         item.method,
-        parseParams(options.param),
+        query,
         program.opts().json,
         { sosPermissionGranted: options.notificationsGranted === true },
       );
@@ -112,6 +117,7 @@ for (const item of API_COMMANDS) {
 
 // Backwards-compatible English alias for the services catalogue.
 const services = api.command("services").description("English alias for the public services catalogue");
+services.action(async () => apiRequest("servicos", "verificar", { funcao: "tudo" }, program.opts().json));
 services
   .command("list")
   .description("list public services")
