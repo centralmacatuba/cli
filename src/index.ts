@@ -49,7 +49,7 @@ Examples:
 `);
 
 program.configureOutput({
-  writeErr: (str) => process.stderr.write(pc.red(str)),
+  writeErr: (str) => process.stderr.write(program.opts().color === false ? str : pc.red(str)),
 });
 
 try {
