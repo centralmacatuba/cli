@@ -18,7 +18,7 @@ A CLI será uma interface unificada, modular e extensível para consultar e oper
 
 ## Princípios
 
-1. **SDK-first:** usar `@centralmacatuba/api-sdk` como integração principal com a API sempre que a funcionalidade estiver coberta pelo SDK.
+1. **SDK-first:** usar `@centralmacatuba/api` como integração principal com a API sempre que a funcionalidade estiver coberta pelo SDK.
 2. **API como autoridade:** regras de negócio, autorização e validação de operações permanecem nos serviços de backend.
 3. **Segurança por padrão:** autenticação via CM ID quando disponível, PKCE para fluxos OAuth apropriados, armazenamento seguro de tokens e nenhuma credencial em texto puro.
 4. **Público e privado separados:** comandos públicos devem funcionar sem login; operações privadas exigem identidade e autorização.
@@ -83,7 +83,7 @@ src/
 └── index.ts        # Bootstrap do programa
 ```
 
-A CLI será um consumidor dos contratos públicos. O pacote `@centralmacatuba/api-sdk` será a dependência preferencial para operações da API. Integrações que ainda não estejam disponíveis no SDK deverão ser isoladas em adaptadores e documentadas, sem copiar modelos ou regras de negócio privadas.
+A CLI será um consumidor dos contratos públicos. O pacote `@centralmacatuba/api` será a dependência preferencial para operações da API. Integrações que ainda não estejam disponíveis no SDK deverão ser isoladas em adaptadores e documentadas, sem copiar modelos ou regras de negócio privadas.
 
 ## Tecnologias planejadas
 
@@ -114,16 +114,17 @@ Dependências serão adicionadas conforme o uso real, evitando bibliotecas desne
 - [ ] Testes automatizados e CI.
 
 ### Fase 2 — API e SDK
-- [ ] Integrar `@centralmacatuba/api-sdk` como cliente principal.
+- [ ] Aguardar merge/publicação do SDK `@centralmacatuba/api` e validar compatibilidade do pacote.
+- [ ] Integrar `@centralmacatuba/api` como cliente principal.
 - [ ] Verificar compatibilidade com versões do SDK.
 - [ ] Adicionar `cm api status` e chamadas explicitamente suportadas pelo contrato.
 - [ ] Documentar autenticação por API key/client credentials apenas para contextos apropriados, sem expor segredos.
 
 ### Fase 3 — CM ID
-- [ ] Definir fluxo OAuth/OIDC suportado pelo CM ID.
-- [ ] Implementar login/logout e consulta de identidade.
-- [ ] Usar PKCE e armazenamento seguro de tokens.
-- [ ] Cobrir expiração, revogação e troca de perfil.
+- [ ] Confirmar cadastro administrativo do cliente nativo da CLI com Device Authorization.
+- [ ] Homologar discovery OIDC, Device Authorization e token polling contra o CM ID.
+- [ ] Validar ID Token (assinatura EdDSA, issuer, audience e expiração).
+- [ ] Homologar renovação, UserInfo, revogação e cofre local cifrado.
 
 ### Fase 4 — Ecossistema
 - [ ] Descoberta e status de serviços.
