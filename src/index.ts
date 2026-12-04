@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { Command } from "commander";
 import pc from "picocolors";
-import { version } from "../package.json" with { type: "json" };
+import packageJson from "../package.json" with { type: "json" };
 import { runDoctor } from "./commands/doctor.js";
 import {
   apiHealth,
@@ -15,6 +15,7 @@ import { getConfig, setConfig, showConfigPath } from "./commands/config.js";
 import { reportError } from "./core/errors.js";
 import { loginToCmId, logoutFromCmId, whoAmICmId } from "./auth/oidc.js";
 
+const version = packageJson.version;
 const program = new Command();
 
 program
