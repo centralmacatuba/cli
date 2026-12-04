@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { getConfigPath, readConfig, setConfigValue, writeConfig } from "../src/core/config.js";
+import { normalizeLanguage } from "../src/core/i18n.js";
 
 const temporaryDirectories: string[] = [];
 
@@ -20,6 +21,7 @@ describe("CLI configuration", () => {
     temporaryDirectories.push(directory);
     const config = await readConfig(join(directory, "missing.json"));
     expect(config.activeProfile).toBe("default");
+    expect(config.language).toBe("pt-BR");
     expect(config.profiles.default).toEqual({});
   });
 
@@ -31,6 +33,25 @@ describe("CLI configuration", () => {
     await writeConfig(config, path);
     expect((await readConfig(path)).profiles.default?.["api.baseUrl"]).toBe("https://api.example.invalid");
     expect(JSON.parse(await readFile(path, "utf8")).activeProfile).toBe("default");
+  });
+
+  it("stores the language globally, outside the active profile", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "cm-cli-"));
+    temporaryDirectories.push(directory);
+    const path = join(directory, "config.json");
+    const config = setConfigValue(await readConfig(path), "language", "en");
+    await writeConfig(config, path);
+    const loaded = await readConfig(path);
+    expect(loaded.language).toBe("en");
+    expect(loaded.profiles.default).toEqual({});
+  });
+
+  it("normalizes supported language identifiers", () => {
+    expect(normalizeLanguage("pt-BR")).toBe("pt-BR");
+    expect(normalizeLanguage("pt")).toBe("pt-BR");
+    expect(normalizeLanguage("en")).toBe("en");
+    expect(normalizeLanguage("en-US")).toBe("en");
+    expect(normalizeLanguage("fr")).toBeUndefined();
   });
 
   it("refuses to store secret-like keys", () => {
