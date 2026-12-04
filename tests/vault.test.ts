@@ -1,0 +1,54 @@
+import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { decryptTokens, deleteVault, encryptTokens, loadTokens, saveTokens, type StoredTokens } from "../src/auth/vault.js";
+
+const passphrase = "a-strong-test-passphrase";
+const tokens: StoredTokens = {
+  access_token: "access-token-value",
+  token_type: "Bearer",
+  expires_at: 1_900_000_000_000,
+  id_token: "id-token-value",
+  refresh_token: "refresh-token-value",
+  scope: "openid profile email",
+};
+const directories: string[] = [];
+
+afterEach(async () => {
+  await Promise.all(directories.splice(0).map((path) => rm(path, { recursive: true, force: true })));
+});
+
+describe("encrypted CM ID vault", () => {
+  it("encrypts tokens without writing their plaintext into the envelope", () => {
+    const envelope = encryptTokens(tokens, passphrase);
+    const serialized = JSON.stringify(envelope);
+    expect(serialized).not.toContain(tokens.access_token);
+    expect(serialized).not.toContain(tokens.refresh_token);
+    expect(decryptTokens(envelope, passphrase)).toEqual(tokens);
+  });
+
+  it("rejects an incorrect passphrase", () => {
+    const envelope = encryptTokens(tokens, passphrase);
+    expect(() => decryptTokens(envelope, "a-different-passphrase")).toThrow(/Unable to decrypt/);
+  });
+
+  it("persists the encrypted vault with restrictive file permissions", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "cm-vault-"));
+    directories.push(directory);
+    const path = join(directory, "credentials", "id.vault.json");
+    await saveTokens(tokens, passphrase, path);
+    const serialized = await readFile(path, "utf8");
+    expect(serialized).not.toContain(tokens.access_token);
+    expect(await loadTokens(passphrase, path)).toEqual(tokens);
+    if (process.platform !== "win32") {
+      expect((await stat(path)).mode & 0o777).toBe(0o600);
+    }
+    await deleteVault(path);
+    await expect(loadTokens(passphrase, path)).rejects.toThrow();
+  });
+
+  it("requires a sufficiently long passphrase", () => {
+    expect(() => encryptTokens(tokens, "short")).toThrow(/at least 12 characters/);
+  });
+});
