@@ -343,11 +343,14 @@ export async function whoAmICmId(json = false): Promise<void> {
 }
 
 export async function logoutFromCmId(json = false): Promise<void> {
-  const passphrase = await resolveVaultPassphrase(false);
-  const stored = await readLocalSession(passphrase);
   let remoteRevoked = false;
   try {
     const { issuer, clientId } = await getSettings();
+    const passphrase = await resolveVaultPassphrase(false);
+    const stored = await readLocalSession(passphrase);
+    if (stored.issuer !== issuer || stored.client_id !== clientId) {
+      throw new CliError("The saved CM ID session belongs to a different issuer or client ID; remote revocation was skipped.", 2);
+    }
     const metadata = await discover(issuer);
     if (metadata.revocation_endpoint && stored.refresh_token) {
       const response = await fetch(metadata.revocation_endpoint, {
@@ -364,7 +367,6 @@ export async function logoutFromCmId(json = false): Promise<void> {
       remoteRevoked = response.ok;
     }
   } catch {
-    // Local logout must remain possible when the issuer is unreachable or misconfigured.
     remoteRevoked = false;
   } finally {
     await deleteVault();
