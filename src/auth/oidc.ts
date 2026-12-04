@@ -326,10 +326,10 @@ export async function whoAmICmId(json = false): Promise<void> {
     writeOutput({ authenticated: true, issuer, identity }, { json: true });
   } else {
     process.stdout.write([
-      `Account: ${identity.preferred_username || identity.name || identity.sub}`,
-      ...(identity.email ? [`Email: ${identity.email}`] : []),
-      `Issuer: ${issuer}`,
-      `Subject: ${identity.sub}`,
+      translateText(`Account: ${identity.preferred_username || identity.name || identity.sub}`),
+      ...(identity.email ? [translateText(`Email: ${identity.email}`)] : []),
+      translateText(`Issuer: ${issuer}`),
+      translateText(`Subject: ${identity.sub}`),
     ].join("\\n") + "\\n");
   }
 }
