@@ -5,21 +5,25 @@ import packageJson from "../package.json" with { type: "json" };
 import { runDoctor } from "./commands/doctor.js";
 import { apiCalendarGenerate, apiEndpoints, apiRequest, API_COMMANDS } from "./commands/api.js";
 import { getConfig, setConfig, showConfigPath } from "./commands/config.js";
+import { showLanguage, changeLanguage } from "./commands/language.js";
 import { reportError } from "./core/errors.js";
+import { apiMethodDescription, loadLanguage, t } from "./core/i18n.js";
 import { loginToCmId, logoutFromCmId, whoAmICmId } from "./auth/oidc.js";
+
+await loadLanguage();
 
 const version = packageJson.version;
 const program = new Command();
 
 program
   .name("centralmacatuba")
-  .description("Command-line interface for the independent Central Macatuba project")
-  .version(version, "-v, --version", "display the CLI version")
-  .option("--json", "output machine-readable JSON")
-  .option("--profile <name>", "use a named configuration profile")
-  .option("--verbose", "enable diagnostic logging")
-  .option("--quiet", "suppress non-essential informational messages")
-  .option("--no-color", "disable colored output");
+  .description(t("cli.description"))
+  .version(version, "-v, --version", t("cli.version"))
+  .option("--json", t("option.json"))
+  .option("--profile <name>", t("option.profile"))
+  .option("--verbose", t("option.verbose"))
+  .option("--quiet", t("option.quiet"))
+  .option("--no-color", t("option.noColor"));
 
 program.hook("preAction", (command) => {
   const options = command.optsWithGlobals();
@@ -28,31 +32,29 @@ program.hook("preAction", (command) => {
   if (options.quiet) process.env.CM_QUIET = "1";
 });
 
-const identity = program.command("id").description("authenticate with Central Macatuba ID");
-identity
-  .command("login")
-  .description("sign in using OAuth Device Authorization")
+const language = program.command("language").description(t("language.description"));
+language.action(async () => showLanguage(program.opts().json));
+language.command("set")
+  .description(t("language.description"))
+  .argument("<language>", t("language.help"))
+  .action(async (value: string) => changeLanguage(value, program.opts().json));
+
+const identity = program.command("id").description(t("id.description"));
+identity.command("login").description(t("id.login"))
   .action(async () => loginToCmId(program.opts().json));
-identity
-  .command("whoami")
-  .description("show the authenticated CM ID account")
+identity.command("whoami").description(t("id.whoami"))
   .action(async () => whoAmICmId(program.opts().json));
-identity
-  .command("logout")
-  .description("remove the local CM ID session and request token revocation")
+identity.command("logout").description(t("id.logout"))
   .action(async () => logoutFromCmId(program.opts().json));
 
-const api = program.command("api").description("use the public Central Macatuba API through the official SDK");
-const healthAlias = ensureCommand(api, "health").description("public API health check");
+const api = program.command("api").description(t("api.description"));
+const healthAlias = ensureCommand(api, "health").description(t("api.health"));
 healthAlias.action(async () => { await apiRequest("health", "verificar", {}, program.opts().json); });
-api.command("status").description("check public API availability (health alias)")
+api.command("status").description(t("api.status"))
   .action(async () => { await apiRequest("health", "verificar", {}, program.opts().json); });
-const servicosAlias = ensureCommand(api, "servicos").description("public services catalogue");
+const servicosAlias = ensureCommand(api, "servicos").description("Catálogo público de serviços");
 servicosAlias.action(async () => { await apiRequest("servicos", "verificar", { funcao: "tudo" }, program.opts().json); });
-api
-  .command("endpoints")
-  .description("list every public endpoint exposed by the installed SDK")
-  .action(() => apiEndpoints(true));
+api.command("endpoints").description(t("api.endpoints")).action(() => apiEndpoints(true));
 
 function ensureCommand(parent: Command, name: string): Command {
   const existing = parent.commands.find((candidate) => candidate.name() === name);
@@ -67,10 +69,10 @@ function parseParams(entries: string[] = []): Record<string, string | number | b
   const result: Record<string, string | number | boolean> = {};
   for (const entry of entries) {
     const separator = entry.indexOf("=");
-    if (separator <= 0) throw new Error(`Invalid --param "${entry}". Use key=value.`);
+    if (separator <= 0) throw new Error(t("api.invalidParam", { value: entry }));
     const key = entry.slice(0, separator);
     const raw = entry.slice(separator + 1);
-    if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(key)) throw new Error(`Invalid API parameter name: ${key}`);
+    if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(key)) throw new Error(t("api.invalidParamName", { key }));
     if (raw === "true" || raw === "false") result[key] = raw === "true";
     else if (raw.trim() !== "" && Number.isFinite(Number(raw))) result[key] = Number(raw);
     else result[key] = raw;
@@ -83,17 +85,17 @@ for (const item of API_COMMANDS) {
   const methodName = segments.pop()!;
   let parent = api;
   for (const segment of segments) parent = ensureCommand(parent, segment);
-  const description = `${item.method} — ${item.path}`;
+  const description = `${apiMethodDescription(item.method)} — ${item.path}`;
   const command = ensureCommand(parent, methodName).description(description);
 
   if (item.namespace === "calendario" && item.method === "gerar") {
     command
-      .option("--year <year>", "calendar year", (value: string) => Number(value))
-      .option("--format <format>", "json, pdf or png", "json")
-      .option("--output <file>", "save the generated calendar to a new file")
-      .option("--param <key=value>", "additional API query parameter (repeatable)", collectParam, [])
+      .option("--year <year>", t("api.calendarYear"), (value: string) => Number(value))
+      .option("--format <format>", t("api.calendarFormat"), "json")
+      .option("--output <file>", t("api.calendarOutput"))
+      .option("--param <key=value>", t("api.param"), collectParam, [])
       .action(async (options: { year?: number; format: string; output?: string; param?: string[] }) => {
-        if (!["json", "pdf", "png"].includes(options.format)) throw new Error("--format must be json, pdf or png.");
+        if (!["json", "pdf", "png"].includes(options.format)) throw new Error(t("api.invalidFormat"));
         const query = parseParams(options.param);
         if (options.year !== undefined) query.ano = options.year;
         query.formato = options.format;
@@ -103,9 +105,9 @@ for (const item of API_COMMANDS) {
   }
 
   if ((item.namespace === "jornal" || item.namespace === "mapa" || item.namespace === "servicos") && item.method === "pesquisar") {
-    command.argument("[term]", "optional search term");
+    command.argument("[term]", t("api.term"));
     command
-      .option("--param <key=value>", "API query parameter (repeatable)", collectParam, [])
+      .option("--param <key=value>", t("api.param"), collectParam, [])
       .action(async (term: string | undefined, options: { param?: string[] }) => {
         const query = parseParams(options.param);
         if (term) query.q = term;
@@ -113,9 +115,9 @@ for (const item of API_COMMANDS) {
       });
   } else {
     command
-      .option("--param <key=value>", "API query parameter (repeatable)", collectParam, [])
-      .option("--notifications-granted", "send the explicit SOS notification consent header")
-      .option("--output <file>", "save the JSON response to a new file")
+      .option("--param <key=value>", t("api.param"), collectParam, [])
+      .option("--notifications-granted", t("api.notifications"))
+      .option("--output <file>", t("api.output"))
       .action(async (options: { param?: string[]; notificationsGranted?: boolean; output?: string }) => {
         await apiRequest(
           item.namespace,
@@ -130,62 +132,55 @@ for (const item of API_COMMANDS) {
 }
 
 // Backwards-compatible English alias for the services catalogue.
-const services = api.command("services").description("English alias for the public services catalogue");
+const services = api.command("services").description(t("services.description"));
 services.command("export")
-  .description("export the full public services catalogue as JSON")
-  .requiredOption("-o, --output <file>", "new JSON file path")
-  .option("--param <key=value>", "additional API query parameter (repeatable)", collectParam, [])
+  .description(t("services.export"))
+  .requiredOption("-o, --output <file>", t("api.output"))
+  .option("--param <key=value>", t("api.param"), collectParam, [])
   .action(async (options: { output: string; param?: string[] }) => {
     await apiRequest("servicos", "verificar", { funcao: "tudo", ...parseParams(options.param) }, true, {}, options.output);
   });
 services.action(async () => { await apiRequest("servicos", "verificar", { funcao: "tudo" }, program.opts().json); });
-services
-  .command("list")
-  .description("list public services")
-  .option("--param <key=value>", "API query parameter (repeatable)", collectParam, [])
+services.command("list")
+  .description(t("services.list"))
+  .option("--param <key=value>", t("api.param"), collectParam, [])
   .action(async (options: { param?: string[] }) => { await apiRequest("servicos", "verificar", { funcao: "tudo", ...parseParams(options.param) }, program.opts().json); });
-services
-  .command("search")
-  .description("search public services")
-  .argument("<term>", "search term")
-  .option("--param <key=value>", "additional API query parameter (repeatable)", collectParam, [])
+services.command("search")
+  .description(t("services.search"))
+  .argument("<term>", t("api.term"))
+  .option("--param <key=value>", t("api.param"), collectParam, [])
   .action(async (term: string, options: { param?: string[] }) => { await apiRequest("servicos", "pesquisar", { q: term, ...parseParams(options.param) }, program.opts().json); });
 
-program
-  .command("doctor")
-  .description("check the local runtime and CLI environment")
+program.command("doctor").description(t("doctor.description"))
   .action(async () => runDoctor(program.opts().json));
 
-const config = program.command("config").description("inspect and manage local CLI configuration");
-config
-  .command("path")
-  .description("print the configuration file path")
+const config = program.command("config").description(t("config.description"));
+config.command("path").description(t("config.path"))
   .action(async () => showConfigPath(program.opts().json));
-config
-  .command("get")
-  .description("read a configuration value")
-  .argument("<key>", "configuration key")
+config.command("get").description(t("config.get"))
+  .argument("<key>", "chave de configuração")
   .action(async (key: string) => getConfig(key, program.opts().json));
-config
-  .command("set")
-  .description("set a non-secret configuration value")
-  .argument("<key>", "configuration key")
-  .argument("<value>", "configuration value")
+config.command("set").description(t("config.set"))
+  .argument("<key>", "chave de configuração")
+  .argument("<value>", "valor de configuração")
   .action(async (key: string, value: string) => setConfig(key, value, program.opts().json));
 
+const helpExamples = t("examples.title");
+const helpAlias = t("examples.alias");
 program.addHelpText("after", `
-Examples:
-  $ centralmacatuba doctor
-  $ centralmacatuba api endpoints
-  $ centralmacatuba api health verify
-  $ centralmacatuba api jornal search --param q=Macatuba
-  $ centralmacatuba api calendario generate --year 2026 --format pdf
-  $ centralmacatuba api mapa search --param min_lat=-22.6 --param min_lng=-49.6 --param max_lat=-22.4 --param max_lng=-49.4
-  $ centralmacatuba api sos list-alerts --notifications-granted
-  $ centralmacatuba id login
-  $ centralmacatuba config path
+${helpExamples}
+  $ centralmacatuba doctor       # ${t("examples.doctor")}
+  $ centralmacatuba api endpoints # ${t("examples.apiEndpoints")}
+  $ centralmacatuba api health verify # ${t("examples.apiHealth")}
+  $ centralmacatuba api jornal search --param q=Macatuba # ${t("examples.journal")}
+  $ centralmacatuba api calendario generate --year 2026 --format pdf # ${t("examples.calendar")}
+  $ centralmacatuba api mapa search Macatuba # ${t("examples.map")}
+  $ centralmacatuba api sos list-alerts --notifications-granted # ${t("examples.sos")}
+  $ centralmacatuba id login     # ${t("examples.id")}
+  $ centralmacatuba config path  # ${t("examples.config")}
+  $ centralmacatuba language set en # change CLI language
 
-Alias:
+${helpAlias}
   $ cm doctor
   $ cm config path
 `);
