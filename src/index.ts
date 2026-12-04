@@ -10,7 +10,7 @@ import { reportError } from "./core/errors.js";
 import { apiMethodDescription, loadLanguage, t } from "./core/i18n.js";
 import { loginToCmId, logoutFromCmId, whoAmICmId } from "./auth/oidc.js";
 
-await loadLanguage();
+try { await loadLanguage(); } catch (error) { reportError(error); }
 
 const version = packageJson.version;
 const program = new Command();
@@ -52,7 +52,7 @@ const healthAlias = ensureCommand(api, "health").description(t("api.health"));
 healthAlias.action(async () => { await apiRequest("health", "verificar", {}, program.opts().json); });
 api.command("status").description(t("api.status"))
   .action(async () => { await apiRequest("health", "verificar", {}, program.opts().json); });
-const servicosAlias = ensureCommand(api, "servicos").description("Catálogo público de serviços");
+const servicosAlias = ensureCommand(api, "servicos").description(t("api.services"));
 servicosAlias.action(async () => { await apiRequest("servicos", "verificar", { funcao: "tudo" }, program.opts().json); });
 api.command("endpoints").description(t("api.endpoints")).action(() => apiEndpoints(true));
 
@@ -158,11 +158,11 @@ const config = program.command("config").description(t("config.description"));
 config.command("path").description(t("config.path"))
   .action(async () => showConfigPath(program.opts().json));
 config.command("get").description(t("config.get"))
-  .argument("<key>", "chave de configuração")
+  .argument("<key>", t("config.key"))
   .action(async (key: string) => getConfig(key, program.opts().json));
 config.command("set").description(t("config.set"))
   .argument("<key>", "chave de configuração")
-  .argument("<value>", "valor de configuração")
+  .argument("<value>", t("config.value"))
   .action(async (key: string, value: string) => setConfig(key, value, program.opts().json));
 
 const helpExamples = t("examples.title");
