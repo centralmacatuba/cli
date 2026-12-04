@@ -16,7 +16,7 @@ Os dois executáveis apontam para a mesma implementação e aceitam os mesmos co
 
 ## Idioma
 
-A CLI oferece português brasileiro (`pt-BR`) e inglês (`en`). O idioma padrão é `pt-BR), inclusive em instalações novas ou configurações antigas que ainda não tenham uma preferência salva.
+A CLI oferece português brasileiro (`pt-BR`) e inglês (`en`). O idioma padrão é `pt-BR`, inclusive em instalações novas ou configurações antigas que ainda não tenham uma preferência salva.
 
 ```sh
 # Ver o idioma atual
@@ -164,7 +164,7 @@ O comando `id logout` remove o cofre local e solicita revogação remota quando 
 Requisitos: Node.js 22.22.2+ e pnpm 12.12.1.
 
 ```sh
-pnpm install
+pnpm install --frozen-lockfile
 pnpm dev -- --help
 pnpm typecheck
 pnpm test
@@ -174,7 +174,7 @@ pnpm test:smoke
 
 O CI valida Node.js 22 e 24, executa auditoria de dependências, typecheck, testes, build, smoke tests e verificação do pacote. O workflow manual `Sync pnpm lockfile` regenera e valida o lockfile em branches de trabalho. Dependências e GitHub Actions são acompanhadas pelo Dependabot.
 
-As versões são gerenciadas com Changesets. A publicação é protegida pela variável de repositório `NPM_RELEASE_ENABLED=true` e requer Trusted Publishing do npm configurado para este workflow.
+As versões são gerenciadas com Changesets. Em pull requests para `principal`, o workflow de release publica previews pelo `pkg.pr.new`; a publicação estável é protegida pela variável de repositório `NPM_RELEASE_ENABLED=true` e requer Trusted Publishing do npm configurado para este workflow. Após a publicação no npm, o workflow reconcilia o GitHub Packages usando o mesmo tarball, sem recompilar o pacote.
 
 ## Integrações e segurança
 
