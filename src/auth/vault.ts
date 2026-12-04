@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from "node:crypto";
-import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, rename, writeFile, rmdir, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { homedir } from "node:os";
 
@@ -119,5 +119,36 @@ export async function deleteVault(path = getVaultPath()): Promise<void> {
 function validatePassphrase(passphrase: string): void {
   if (typeof passphrase !== "string" || passphrase.length < 12) {
     throw new Error("The vault passphrase must contain at least 12 characters.");
+  }
+}
+
+export async function withVaultLock<T>(operation: () => Promise<T>, path = getVaultPath()): Promise<T> {
+  const lockPath = `${path}.lock`;
+  const deadline = Date.now() + 15 * 60_000;
+  let acquired = false;
+  while (!acquired) {
+    try {
+      await mkdir(lockPath, { mode: 0o700 });
+      acquired = true;
+    } catch (error) {
+      if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
+      try {
+        const lock = await stat(lockPath);
+        if (Date.now() - lock.mtimeMs > 20 * 60_000) {
+          await rmdir(lockPath).catch(() => undefined);
+          continue;
+        }
+      } catch (statError) {
+        if (statError instanceof Error && "code" in statError && statError.code === "ENOENT") continue;
+        throw statError;
+      }
+      if (Date.now() >= deadline) throw new Error("Timed out waiting for the CM ID vault lock.");
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  }
+  try {
+    return await operation();
+  } finally {
+    await rmdir(lockPath).catch(() => undefined);
   }
 }
