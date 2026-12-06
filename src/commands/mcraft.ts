@@ -172,8 +172,13 @@ export function registerMcraftCommands(program: Command): void {
     });
   network.command("verify").description("verificar a prontidão do Registry")
     .action(async () => {
-      const response = await fetch(`${NETWORK_BASE}/health/ready`, { redirect: "error", signal: AbortSignal.timeout(10_000) });
-      const report = { endpoint: `${NETWORK_BASE}/health/ready`, healthy: response.ok, status: response.status };
+      let report: { endpoint: string; healthy: boolean; status: number | null; error?: string };
+      try {
+        const response = await fetch(`${NETWORK_BASE}/health/ready`, { redirect: "error", signal: AbortSignal.timeout(10_000) });
+        report = { endpoint: `${NETWORK_BASE}/health/ready`, healthy: response.ok, status: response.status };
+      } catch (error) {
+        report = { endpoint: `${NETWORK_BASE}/health/ready`, healthy: false, status: null, error: error instanceof Error ? error.message : "request failed" };
+      }
       const json = Boolean(network.optsWithGlobals().json);
       show(report, json, `Mcraft Network Registry: HTTP ${response.status}`);
       if (!response.ok) process.exitCode = 1;
@@ -229,9 +234,11 @@ export function registerMcraftCommands(program: Command): void {
     });
   p2p.command("verify").description("verificar se o monitor publicou dados recentes dos relays")
     .action(async () => {
-      const services = await fetchMonitorServices();
-      const selected = filterServices(services, "mcraft-p2p");
-      const available = selected.length > 0 && selected.every((service) => service.state !== "unknown");
+      let services;
+      try { services = await fetchMonitorServices(); }
+      catch (error) { services = unknownP2PRelayServices(error instanceof Error ? error.message : "monitor indisponível"); }
+      const selected = selectP2PRelayServices(services);
+      const available = selected.length > 0 && selected.every((service) => service.state === "operational");
       const json = Boolean(p2p.optsWithGlobals().json);
       show({ available, services: selected }, json, available ? "Dados recentes dos relays P2P disponíveis." : "Dados do monitor ausentes ou desatualizados.");
       if (!available) process.exitCode = 1;
