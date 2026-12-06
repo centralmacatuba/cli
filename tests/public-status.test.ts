@@ -61,6 +61,12 @@ sites:
     expect(parsed.reason).toContain("desatualizados");
   });
 
+  it("marks future Upptime samples unknown", () => {
+    const now = Date.parse("2026-12-06T12:00:00.000Z");
+    const parsed = parseUpptimeHistory("status: up\\nlastUpdated: 2026-12-06T12:01:00.000Z\\n", { id: "future", name: "Future", url: "https://example.test" }, "test", now);
+    expect(parsed.state).toBe("unknown");
+  });
+
   it("classifies a recorded outage as down", () => {
     const now = Date.parse("2026-12-06T12:00:00.000Z");
     const parsed = parseUpptimeHistory(
@@ -74,10 +80,11 @@ sites:
 
   it("prioritizes outages and filters names without accent sensitivity", () => {
     const services: PublicServiceStatus[] = [
-      { id: "forum", name: "Fórum", state: "operational", url: "https://example.test", source: "test", checkedAt: null, responseTimeMs: null },
+      { id: "community-service", name: "Fórum", state: "operational", url: "https://example.test", source: "test", checkedAt: null, responseTimeMs: null },
       { id: "mcraft-p2p", name: "Mcraft P2P", state: "down", url: "wss://example.test", source: "test", checkedAt: null, responseTimeMs: null },
     ];
     expect(overallServiceState(services)).toBe("down");
+    expect(overallServiceState([services[0]!])).toBe("operational");
     expect(filterServices(services, "forum")).toHaveLength(1);
     expect(filterServices(services, "mcraft")).toHaveLength(1);
   });
