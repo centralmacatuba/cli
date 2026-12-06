@@ -24,7 +24,7 @@ function fish(): string {
 function powershell(): string {
   const words = COMMANDS.map((command) => "'" + command + "'").join(", ");
   return "Register-ArgumentCompleter -CommandName cm,centralmacatuba -ScriptBlock {\n" +
-    "  param($wordToComplete)\n" +
+    "  param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)\n" +
     "  @(" + words + ") | Where-Object { $_ -like \"$wordToComplete*\" } |\n" +
     "    ForEach-Object { [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_) }\n" +
     "}\n";
