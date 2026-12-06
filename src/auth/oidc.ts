@@ -397,79 +397,116 @@ export async function logoutFromCmId(json = false): Promise<void> {
 
 
 export async function statusCmId(json = false): Promise<void> {
-  const config = await readConfig();
-  const profile = config.profiles[config.activeProfile] ?? {};
-  const { issuer, clientId } = await getSettings();
-  const clientIdSource = profile["id.clientId"]?.trim() ? "custom" : "default";
-  try {
-    await access(getVaultPath(), constants.F_OK);
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-      const report = { configured: true, authenticated: false, issuer, clientId, clientIdSource, vault: "not-found" };
-      writeOutput(json ? report : translateText("No local CM ID session was found. Run id login to sign in."), { json });
-      return;
+  return withVaultLock(async () => {
+    const config = await readConfig();
+    const profile = config.profiles[config.activeProfile] ?? {};
+    const { issuer, clientId } = await getSettings();
+    const clientIdSource = profile["id.clientId"]?.trim() ? "custom" : "default";
+    try {
+      await access(getVaultPath(), constants.F_OK);
+    } catch (error) {
+      if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+        const report = { configured: true, authenticated: false, issuer, clientId, clientIdSource, vault: "not-found" };
+        writeOutput(json ? report : translateText("No local CM ID session was found. Run id login to sign in."), { json });
+        return;
+      }
+      throw error;
     }
-    throw error;
-  }
 
-  const passphrase = await resolveVaultPassphrase(false);
-  const stored = await readLocalSession(passphrase);
-  if (stored.issuer !== issuer || stored.client_id !== clientId) {
-    throw new CliError("The saved CM ID session belongs to a different issuer or client ID. Switch to the original profile or log in again.", 2);
-  }
-  const identity = stored.identity ?? await verifyIdToken(stored.id_token, await discover(issuer), clientId);
-  const expired = stored.expires_at <= Date.now();
-  const report = {
-    configured: true,
-    authenticated: !expired,
-    renewable: expired && Boolean(stored.refresh_token),
-    issuer,
-    clientId,
-    clientIdSource,
-    identity,
-    accessTokenExpiresAt: new Date(stored.expires_at).toISOString(),
-    accessTokenExpired: expired,
-    refreshTokenAvailable: Boolean(stored.refresh_token),
-    vault: "encrypted",
-  };
-  if (json) {
-    writeOutput(report, { json: true });
-  } else {
-    writeOutput([
-      translateText("CM ID session:"),
-      translateText(`Account: ${identity.preferred_username || identity.name || identity.email || identity.sub}`),
-      translateText(`Issuer: ${issuer}`),
-      translateText(`Access token expires at: ${report.accessTokenExpiresAt}`),
-      translateText(expired ? "Access token expired; a refresh may be needed." : "Access token is still valid."),
-      translateText(stored.refresh_token ? "Refresh token available." : "Refresh token unavailable."),
-    ].join("\n"), { json: false });
+    const passphrase = await resolveVaultPassphrase(false);
+    const stored = await readLocalSession(passphrase);
+    if (stored.issuer !== issuer || stored.client_id !== clientId) {
+      throw new CliError("The saved CM ID session belongs to a different issuer or client ID. Switch to the original profile or log in again.", 2);
+    }
+    const expired = stored.expires_at <= Date.now();
+    const identity = stored.identity ?? (expired ? undefined : await verifyIdToken(stored.id_token, await discover(issuer), clientId));
+    const report = {
+      configured: true,
+      authenticated: !expired,
+      renewable: expired && Boolean(stored.refresh_token),
+      issuer,
+      clientId,
+      clientIdSource,
+      ...(identity ? { identity } : {}),
+      accessTokenExpiresAt: new Date(stored.expires_at).toISOString(),
+      accessTokenExpired: expired,
+      refreshTokenAvailable: Boolean(stored.refresh_token),
+      vault: "encrypted",
+    };
+    if (json) {
+      writeOutput(report, { json: true });
+    } else {
+      writeOutput([
+        translateText("CM ID session:"),
+        ...(identity ? [translateText(`Account: ${identity.preferred_username || identity.name || identity.email || identity.sub}`)] : []),
+        translateText(`Issuer: ${issuer}`),
+        translateText(`Access token expires at: ${report.accessTokenExpiresAt}`),
+        translateText(expired ? "Access token expired; a refresh may be needed." : "Access token is still valid."),
+        translateText(stored.refresh_token ? "Refresh token available." : "Refresh token unavailable."),
+      ].join("\n"), { json: false });
+    }
+  });
+}
+
+async function probeOidcEndpoint(endpoint: string): Promise<{ reachable: boolean; status: number | null }> {
+  try {
+    const response = await fetch(endpoint, {
+      method: "HEAD",
+      headers: { accept: "application/json" },
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
+      cache: "no-store",
+    });
+    if (response.status === 405 || response.status === 501) {
+      const fallback = await fetch(endpoint, {
+        headers: { accept: "application/json" },
+        redirect: "error",
+        signal: AbortSignal.timeout(10_000),
+        cache: "no-store",
+      });
+      return { reachable: fallback.ok || [400, 401, 403, 405].includes(fallback.status), status: fallback.status };
+    }
+    return { reachable: response.ok || [400, 401, 403].includes(response.status), status: response.status };
+  } catch {
+    return { reachable: false, status: null };
   }
 }
 
 export async function verifyCmIdConfiguration(json = false): Promise<void> {
   const { issuer, clientId, scopes } = await getSettings();
   const metadata = await discover(issuer);
+  const [token, jwks, userinfo] = await Promise.all([
+    probeOidcEndpoint(metadata.token_endpoint),
+    probeOidcEndpoint(metadata.jwks_uri),
+    probeOidcEndpoint(metadata.userinfo_endpoint),
+  ]);
+  const endpoints = {
+    deviceAuthorization: Boolean(metadata.device_authorization_endpoint),
+    token: token.reachable,
+    tokenStatus: token.status,
+    jwks: jwks.reachable,
+    jwksStatus: jwks.status,
+    userinfo: userinfo.reachable,
+    userinfoStatus: userinfo.status,
+    revocation: Boolean(metadata.revocation_endpoint),
+  };
+  const valid = endpoints.deviceAuthorization && endpoints.token && endpoints.jwks && endpoints.userinfo;
   const report = {
-    valid: true,
+    valid,
     issuer,
     clientId,
     scopes,
-    endpoints: {
-      deviceAuthorization: Boolean(metadata.device_authorization_endpoint),
-      token: true,
-      jwks: true,
-      userinfo: true,
-      revocation: Boolean(metadata.revocation_endpoint),
-    },
-    deviceAuthorizationSupported: Boolean(metadata.device_authorization_endpoint),
+    endpoints,
+    deviceAuthorizationSupported: endpoints.deviceAuthorization,
     clientRegistrationVerified: false,
   };
   writeOutput(json ? report : [
-    translateText("OIDC discovery and local CM ID settings are valid."),
+    translateText(valid ? "OIDC discovery and local CM ID settings are valid." : "One or more required OIDC endpoints are unavailable."),
     `Issuer: ${issuer}`,
     `Client ID: ${clientId}`,
-    translateText("OIDC discovery, token, JWKS and UserInfo endpoints are available."),
-    translateText(report.deviceAuthorizationSupported ? "OAuth Device Authorization: anunciado." : "OAuth Device Authorization: não anunciado."),
+    `Token: ${token.reachable ? "disponível" : "indisponível"} · JWKS: ${jwks.reachable ? "disponível" : "indisponível"} · UserInfo: ${userinfo.reachable ? "disponível" : "indisponível"}`,
+    translateText(endpoints.deviceAuthorization ? "OAuth Device Authorization: anunciado." : "OAuth Device Authorization: não anunciado."),
     translateText("Client ID registration and enablement cannot be verified through public discovery."),
   ].join("\n"), { json });
+  if (!valid) process.exitCode = 1;
 }
