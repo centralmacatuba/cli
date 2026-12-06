@@ -12,49 +12,17 @@ export interface PublicServiceStatus {
   reason?: string;
 }
 
-interface UpptimeSite {
+export interface UpptimeSite {
   id: string;
   name: string;
   url: string;
 }
 
-const CORE_SITES: UpptimeSite[] = [
-  { id: "principal", name: "Site principal", url: "https://centralmacatuba.qzz.io" },
-  { id: "segundario", name: "Site principal (secundário)", url: "https://centralmacatuba.dpdns.org" },
-  { id: "cdn", name: "CDN", url: "https://cdn.centralmacatuba.qzz.io" },
-  { id: "cloudflare", name: "CDN (R2)", url: "https://cdn.r2.centralmacatuba.qzz.io/status.txt" },
-  { id: "forum", name: "Fórum", url: "https://centralmacatuba.discourse.group" },
-  { id: "wiki", name: "Wiki", url: "https://wiki.servicos.centralmacatuba.dpdns.org/wiki/P%C3%A1gina_principal" },
-  { id: "status", name: "Central Macatuba Status", url: "https://status.centralmacatuba.qzz.io" },
-  { id: "websub", name: "WebSub HUB", url: "https://webshub.centralmacatuba.qzz.io/health" },
-  { id: "api-sdk", name: "Documentação da API", url: "https://sdk.centralmacatuba.qzz.io" },
-  { id: "mcp", name: "MCP", url: "https://mcp.centralmacatuba.qzz.io" },
-  { id: "mcp-docs", name: "Documentação MCP", url: "https://docs.mcp.centralmacatuba.qzz.io" },
-  { id: "mcraft-proxy-texture", name: "Mcraft Proxy Texture", url: "https://texture.proxy.mcraft.centralmacatuba.qzz.io" },
-  { id: "mcraft-maps", name: "Mcraft Maps", url: "https://maps.mcraft.centralmacatuba.qzz.io" },
-  { id: "r2-mcraft", name: "Mcraft R2", url: "https://mcraft.r2.centralmacatuba.qzz.io/status.txt" },
-  { id: "teste", name: "Site de teste", url: "https://teste.centralmacatuba.dpdns.org" },
-];
-
-const HOST_SITES: UpptimeSite[] = [
-  { id: "homepage", name: "HOST — Homepage", url: "https://host.centralmacatuba.qzz.io" },
-  { id: "dash", name: "HOST — Dashboard", url: "https://dash.host.centralmacatuba.qzz.io" },
-  { id: "status", name: "HOST — Status", url: "https://status.host.centralmacatuba.qzz.io" },
-  { id: "cpanel", name: "HOST — cPanel", url: "https://cpanel.hosting.centralmacatuba.qzz.io" },
-  { id: "ns1", name: "HOST — NS1", url: "ns1.host.centralmacatuba.qzz.io:53" },
-  { id: "ns2", name: "HOST — NS2", url: "ns2.host.centralmacatuba.qzz.io:53" },
-  { id: "ftpupload-ftp", name: "FTPUpload — FTP", url: "ftpupload.net:21" },
-  { id: "ftpupload-web", name: "FTPUpload — Web", url: "serviço de gerenciamento de arquivos" },
-  { id: "softaculous", name: "Softaculous", url: "https://softaculous.com" },
-  { id: "phpmyadmin", name: "phpMyAdmin", url: "https://php-myadmin.net" },
-  { id: "mofh-ns1", name: "MOFH — NS1", url: "ns1.byet.org:53" },
-  { id: "mofh-ns2", name: "MOFH — NS2", url: "ns2.byet.org:53" },
-  { id: "mofh-ns3", name: "MOFH — NS3", url: "ns3.byet.org:53" },
-  { id: "mofh-ns4", name: "MOFH — NS4", url: "ns4.byet.org:53" },
-  { id: "mofh-ns5", name: "MOFH — NS5", url: "ns5.byet.org:53" },
-];
-
 const RAW_BASE = "https://raw.githubusercontent.com";
+const UPPTIME_REPOSITORIES = {
+  core: "centralmacatuba/status",
+  host: "centralmacatuba/status-host",
+} as const;
 const MONITOR_URLS = [
   "https://websocket.centralmacatuba.qzz.io/data",
   "https://centralmacatuba.github.io/websocket-monitor/data",
@@ -63,6 +31,59 @@ const MONITOR_URLS = [
 function scalar(document: string, key: string): string | undefined {
   const match = document.match(new RegExp(`^${key}:\\s*(.*?)\\s*$`, "m"));
   return match?.[1]?.replace(/^["']|["']$/g, "");
+}
+
+function yamlScalar(value: string): string {
+  const trimmed = value.trim();
+  if (trimmed.startsWith('"') && trimmed.endsWith('"')) {
+    try { return JSON.parse(trimmed) as string; } catch { return trimmed.slice(1, -1); }
+  }
+  if (trimmed.startsWith("'") && trimmed.endsWith("'")) return trimmed.slice(1, -1).replace(/''/g, "'");
+  return trimmed.replace(/\s+#.*$/, "").trim();
+}
+
+/** Reads only active entries in the top-level sites list of an Upptime config. */
+export function parseUpptimeSites(document: string): UpptimeSite[] {
+  const sites: UpptimeSite[] = [];
+  let inSites = false;
+  let current: { name?: string; slug?: string; url?: string } | undefined;
+
+  const saveCurrent = () => {
+    if (!current?.name || !current.url) return;
+    const generatedSlug = current.name.toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const id = current.slug || generatedSlug;
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$/.test(id)) return;
+    sites.push({
+      id,
+      name: current.name,
+      // Do not expose the name of a secret used to inject a private URL.
+      url: current.url.startsWith("$") ? "URL definida por secret no Upptime" : current.url,
+    });
+  };
+
+  for (const line of document.split(/\r?\n/)) {
+    if (!inSites) {
+      if (/^sites:\s*(?:#.*)?$/.test(line)) inSites = true;
+      continue;
+    }
+    if (/^\S/.test(line) && line.trim() && !line.startsWith("#")) break;
+    if (/^\s{2}-\s+name:\s*/.test(line)) {
+      saveCurrent();
+      current = { name: yamlScalar(line.replace(/^\s{2}-\s+name:\s*/, "")) };
+      continue;
+    }
+    if (!current) continue;
+    const field = line.match(/^\s{4}(slug|url):\s*(.*?)\s*$/);
+    if (field) current[field[1] as "slug" | "url"] = yamlScalar(field[2]);
+  }
+  saveCurrent();
+  return sites;
+}
+
+export function isMcraftUpptimeSite(site: UpptimeSite): boolean {
+  return /mcraft/i.test(`${site.id} ${site.name} ${site.url}`);
 }
 
 export function parseUpptimeHistory(document: string, site: UpptimeSite, source: string, now = Date.now()): PublicServiceStatus {
@@ -96,10 +117,14 @@ async function fetchText(url: string): Promise<string> {
   return response.text();
 }
 
+function sourceName(repository: string): string {
+  return repository === UPPTIME_REPOSITORIES.core ? "Central Macatuba Status" : "HOST Status";
+}
+
 async function fetchUpptimeSite(repository: string, site: UpptimeSite): Promise<PublicServiceStatus> {
-  const source = repository === "centralmacatuba/status" ? "Central Macatuba Status" : "HOST Status";
+  const source = sourceName(repository);
   try {
-    const document = await fetchText(`${RAW_BASE}/${repository}/master/history/${site.id}.yml`);
+    const document = await fetchText(`${RAW_BASE}/${repository}/HEAD/history/${site.id}.yml`);
     return parseUpptimeHistory(document, site, source);
   } catch (error) {
     return {
@@ -110,22 +135,41 @@ async function fetchUpptimeSite(repository: string, site: UpptimeSite): Promise<
   }
 }
 
-export async function fetchUpptimeServices(group: "core" | "host" | "mcraft" | "all"): Promise<PublicServiceStatus[]> {
-  const tasks: Array<Promise<PublicServiceStatus>> = [];
-  if (group === "core" || group === "all") {
-    for (const site of CORE_SITES.filter((item) => group !== "mcraft" || item.id.startsWith("mcraft-") || item.id === "r2-mcraft")) {
-      tasks.push(fetchUpptimeSite("centralmacatuba/status", site));
+async function fetchUpptimeRepository(repository: string, includeSite: (site: UpptimeSite) => boolean): Promise<PublicServiceStatus[]> {
+  const source = sourceName(repository);
+  try {
+    const config = await fetchText(`${RAW_BASE}/${repository}/HEAD/.upptimerc.yml`);
+    const sites = parseUpptimeSites(config).filter(includeSite);
+    if (!sites.length) {
+      return [{
+        id: "upptime-config", name: "Nenhum monitor encontrado na configuração Upptime",
+        state: "unknown", url: `https://github.com/${repository}`, source,
+        checkedAt: null, responseTimeMs: null, reason: "a lista sites do .upptimerc.yml está vazia ou não pôde ser interpretada",
+      }];
     }
+    return Promise.all(sites.map((site) => fetchUpptimeSite(repository, site)));
+  } catch (error) {
+    return [{
+      id: "upptime-config", name: "Configuração Upptime indisponível",
+      state: "unknown", url: `https://github.com/${repository}`, source,
+      checkedAt: null, responseTimeMs: null,
+      reason: error instanceof Error ? error.message : "não foi possível consultar .upptimerc.yml",
+    }];
+  }
+}
+
+export async function fetchUpptimeServices(group: "core" | "host" | "mcraft" | "all"): Promise<PublicServiceStatus[]> {
+  const tasks: Array<Promise<PublicServiceStatus[]>> = [];
+  if (group === "core" || group === "all") {
+    tasks.push(fetchUpptimeRepository(UPPTIME_REPOSITORIES.core, (site) => !isMcraftUpptimeSite(site)));
   }
   if (group === "host" || group === "all") {
-    for (const site of HOST_SITES) tasks.push(fetchUpptimeSite("centralmacatuba/status-host", site));
+    tasks.push(fetchUpptimeRepository(UPPTIME_REPOSITORIES.host, () => true));
   }
   if (group === "mcraft") {
-    for (const site of CORE_SITES.filter((item) => item.id.startsWith("mcraft-") || item.id === "r2-mcraft")) {
-      tasks.push(fetchUpptimeSite("centralmacatuba/status", site));
-    }
+    tasks.push(fetchUpptimeRepository(UPPTIME_REPOSITORIES.core, isMcraftUpptimeSite));
   }
-  return Promise.all(tasks);
+  return (await Promise.all(tasks)).flat();
 }
 
 export async function fetchMonitorDocument<T>(name: "status" | "history" | "incidents"): Promise<T> {
@@ -184,7 +228,7 @@ export function overallServiceState(services: PublicServiceStatus[]): ServiceSta
 }
 
 export function filterServices(services: PublicServiceStatus[], query: string): PublicServiceStatus[] {
-  const normalized = query.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+  const normalized = query.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   return services.filter((service) => `${service.id} ${service.name} ${service.url}`
-    .normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().includes(normalized));
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().includes(normalized));
 }
