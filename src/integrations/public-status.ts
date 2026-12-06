@@ -91,7 +91,7 @@ export function parseUpptimeHistory(document: string, site: UpptimeSite, source:
   const checkedAt = scalar(document, "lastUpdated") ?? null;
   const timestamp = checkedAt ? Date.parse(checkedAt) : Number.NaN;
   const responseTime = Number(scalar(document, "responseTime"));
-  const state: ServiceState = !Number.isFinite(timestamp) || now - timestamp > 45 * 60_000
+  const state: ServiceState = !Number.isFinite(timestamp) || timestamp > now || now - timestamp > 45 * 60_000
     ? "unknown"
     : rawStatus === "up" ? "operational" : rawStatus === "down" ? "down" : "unknown";
   return {
@@ -142,15 +142,17 @@ async function fetchUpptimeRepository(repository: string, includeSite: (site: Up
     const sites = parseUpptimeSites(config).filter(includeSite);
     if (!sites.length) {
       return [{
-        id: "upptime-config", name: "Nenhum monitor encontrado na configuração Upptime",
+        id: `${repository === UPPTIME_REPOSITORIES.core ? "core" : "host"}:upptime-config`, name: "Nenhum monitor encontrado na configuração Upptime",
         state: "unknown", url: `https://github.com/${repository}`, source,
         checkedAt: null, responseTimeMs: null, reason: "a lista sites do .upptimerc.yml está vazia ou não pôde ser interpretada",
       }];
     }
-    return Promise.all(sites.map((site) => fetchUpptimeSite(repository, site)));
+    const prefix = repository === UPPTIME_REPOSITORIES.core ? "core" : "host";
+    const results = await Promise.all(sites.map((site) => fetchUpptimeSite(repository, site)));
+    return results.map((service) => ({ ...service, id: `${prefix}:${service.id}` }));
   } catch (error) {
     return [{
-      id: "upptime-config", name: "Configuração Upptime indisponível",
+      id: `${repository === UPPTIME_REPOSITORIES.core ? "core" : "host"}:upptime-config`, name: "Configuração Upptime indisponível",
       state: "unknown", url: `https://github.com/${repository}`, source,
       checkedAt: null, responseTimeMs: null,
       reason: error instanceof Error ? error.message : "não foi possível consultar .upptimerc.yml",
@@ -208,7 +210,8 @@ export async function fetchMonitorServices(now = Date.now()): Promise<PublicServ
   return document.services.map((service) => {
     const checked = service.lastCheckedAt ? Date.parse(service.lastCheckedAt) : Number.NaN;
     const uptime24h = service.uptime?.["24h"];
-    const stale = !Number.isFinite(checked) || (service.staleAfterMs !== undefined && now - checked > service.staleAfterMs);
+    const staleAfterMs = service.staleAfterMs ?? 45 * 60_000;
+    const stale = !Number.isFinite(checked) || checked > now || now - checked > staleAfterMs;
     const state: ServiceState = stale ? "unknown" : service.status;
     return {
       id: service.id, name: service.name, state,
@@ -220,6 +223,19 @@ export async function fetchMonitorServices(now = Date.now()): Promise<PublicServ
       ...(stale ? { reason: "amostra de protocolo desatualizada" } : {}),
     };
   });
+}
+
+export function unknownP2PRelayServices(reason: string): PublicServiceStatus[] {
+  return ["mcraft-p2p", "mcraft-p2p-peerjs", "eaglercraft-relay", "eaglercraft-wisp"].map((id) => ({
+    id, name: id, state: "unknown", url: "https://websocket.centralmacatuba.qzz.io",
+    source: "WebSocket Monitor", checkedAt: null, responseTimeMs: null, reason,
+  }));
+}
+
+export function selectP2PRelayServices(services: PublicServiceStatus[]): PublicServiceStatus[] {
+  return services.filter((service) => /p2p|eaglercraft.*(?:relay|wisp)|(?:relay|wisp).*eaglercraft/i.test(
+    `${service.id} ${service.name} ${service.url}`,
+  ));
 }
 
 export function overallServiceState(services: PublicServiceStatus[]): ServiceState {
