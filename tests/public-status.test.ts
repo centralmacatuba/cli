@@ -63,7 +63,7 @@ sites:
 
   it("marks future Upptime samples unknown", () => {
     const now = Date.parse("2026-12-06T12:00:00.000Z");
-    const parsed = parseUpptimeHistory("status: up\\nlastUpdated: 2026-12-06T12:01:00.000Z\\n", { id: "future", name: "Future", url: "https://example.test" }, "test", now);
+    const parsed = parseUpptimeHistory("status: up\nlastUpdated: 2026-12-06T12:01:00.000Z\n", { id: "future", name: "Future", url: "https://example.test" }, "test", now);
     expect(parsed.state).toBe("unknown");
   });
 
