@@ -11,7 +11,12 @@ import { constants } from "node:fs";
 import { getVaultPath } from "./vault.js";
 
 const DEFAULT_ISSUER = "https://id.centralmacatuba.qzz.io";
+export const DEFAULT_CLIENT_ID = "centralmacatuba-cli";
 const DEFAULT_SCOPES = "openid profile email offline_access";
+
+export function resolveClientId(configured?: string): string {
+  return configured?.trim() || DEFAULT_CLIENT_ID;
+}
 const DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
 
 interface OidcMetadata {
@@ -54,14 +59,8 @@ async function getSettings(): Promise<{ issuer: string; clientId: string; scopes
   const config = await readConfig();
   const profile = config.profiles[config.activeProfile] ?? {};
   const issuer = (profile["id.issuer"] || DEFAULT_ISSUER).replace(/\/+$/, "");
-  const clientId = profile["id.clientId"];
+  const clientId = resolveClientId(profile["id.clientId"]);
   const scopes = profile["id.scopes"] || DEFAULT_SCOPES;
-  if (!clientId) {
-    throw new CliError(
-      "CM ID client ID is not configured. Register the CLI as a native OAuth client through the Central Macatuba API Admin, then run: centralmacatuba config set id.clientId <client-id>",
-      2,
-    );
-  }
   let parsed: URL;
   try { parsed = new URL(issuer); } catch { throw new CliError("The configured CM ID issuer URL is invalid.", 2); }
   if (parsed.protocol !== "https:" || parsed.origin !== issuer) {
@@ -400,18 +399,13 @@ export async function logoutFromCmId(json = false): Promise<void> {
 export async function statusCmId(json = false): Promise<void> {
   const config = await readConfig();
   const profile = config.profiles[config.activeProfile] ?? {};
-  if (!profile["id.clientId"]) {
-    const issuer = (profile["id.issuer"] || DEFAULT_ISSUER).replace(/\\/+$/, "");
-    const report = { configured: false, authenticated: false, issuer, clientId: null, vault: "not-checked" };
-    writeOutput(json ? report : translateText("CM ID client ID is not configured. Set id.clientId before signing in."), { json });
-    return;
-  }
   const { issuer, clientId } = await getSettings();
+  const clientIdSource = profile["id.clientId"]?.trim() ? "custom" : "default";
   try {
     await access(getVaultPath(), constants.F_OK);
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-      const report = { configured: true, authenticated: false, issuer, clientId, vault: "not-found" };
+      const report = { configured: true, authenticated: false, issuer, clientId, clientIdSource, vault: "not-found" };
       writeOutput(json ? report : translateText("No local CM ID session was found. Run id login to sign in."), { json });
       return;
     }
@@ -431,6 +425,7 @@ export async function statusCmId(json = false): Promise<void> {
     renewable: expired && Boolean(stored.refresh_token),
     issuer,
     clientId,
+    clientIdSource,
     identity,
     accessTokenExpiresAt: new Date(stored.expires_at).toISOString(),
     accessTokenExpired: expired,
