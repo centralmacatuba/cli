@@ -156,6 +156,7 @@ const ptPatterns: Array<[RegExp, string]> = [
   [/^Unknown API namespace: (.+)$/, "Namespace da API desconhecido: $1"],
   [/^Unknown API method: (.+)$/, "Método da API desconhecido: $1"],
   [/^CM ID discovery failed with HTTP (\d+)\.$/, "A descoberta do CM ID falhou com HTTP $1."],
+  [/^CM ID client ID is not configured\\. Set id.clientId before signing in\\.$/, "O client ID do CM ID não está configurado. Defina id.clientId antes de entrar."],
   [/^No local CM ID session was found\. Run id login to sign in\.$/, "Nenhuma sessão CM ID local foi encontrada. Execute id login para entrar."],
   [/^CM ID session:$/, "Sessão CM ID:"],
   [/^Account: (.+)$/, "Conta: $1"],

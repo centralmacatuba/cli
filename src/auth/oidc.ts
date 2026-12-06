@@ -398,6 +398,14 @@ export async function logoutFromCmId(json = false): Promise<void> {
 
 
 export async function statusCmId(json = false): Promise<void> {
+  const config = await readConfig();
+  const profile = config.profiles[config.activeProfile] ?? {};
+  if (!profile["id.clientId"]) {
+    const issuer = (profile["id.issuer"] || DEFAULT_ISSUER).replace(/\\/+$/, "");
+    const report = { configured: false, authenticated: false, issuer, clientId: null, vault: "not-checked" };
+    writeOutput(json ? report : translateText("CM ID client ID is not configured. Set id.clientId before signing in."), { json });
+    return;
+  }
   const { issuer, clientId } = await getSettings();
   try {
     await access(getVaultPath(), constants.F_OK);
