@@ -2,7 +2,7 @@ import { Command } from "commander";
 import { writeOutput } from "../core/output.js";
 import { getCurrentLanguage } from "../core/i18n.js";
 import {
-  fetchMonitorServices, fetchUpptimeServices, overallServiceState,
+  fetchMonitorServices, fetchUpptimeServices, overallServiceState, unknownP2PRelayServices, filterServices,
   type PublicServiceStatus,
 } from "../integrations/public-status.js";
 
@@ -39,7 +39,7 @@ export async function collectStatus(group: StatusGroup): Promise<{ group: Status
     else if (!sources["centralmacatuba/websocket-monitor"]) sources["centralmacatuba/websocket-monitor"] = "sem dados publicados";
   } else if (group === "core") {
     const core = await fetchUpptimeServices("core");
-    services.push(...core.filter((service) => !service.id.startsWith("mcraft-") && service.id !== "r2-mcraft"));
+    services.push(...core);
     sources["centralmacatuba/status"] = "Upptime";
   } else if (group === "host") {
     services.push(...await fetchUpptimeServices("host"));
@@ -51,11 +51,8 @@ export async function collectStatus(group: StatusGroup): Promise<{ group: Status
       sources["centralmacatuba/websocket-monitor"] = "WebSocket Monitor status page";
     } catch (error) {
       sources["centralmacatuba/websocket-monitor"] = error instanceof Error ? error.message : "indisponível";
-      for (const id of ["mcraft-p2p", "eaglercraft-relay", "mcraft-p2p-peerjs", "eaglercraft-wisp"]) {
-        if (!services.some((service) => service.id === id)) services.push({
-          id, name: id, state: "unknown", url: "https://websocket.centralmacatuba.qzz.io",
-          source: "WebSocket Monitor", checkedAt: null, responseTimeMs: null, reason: sources["centralmacatuba/websocket-monitor"] ?? "dados do monitor indisponíveis",
-        });
+      for (const unknown of unknownP2PRelayServices(sources["centralmacatuba/websocket-monitor"] ?? "dados do monitor indisponíveis")) {
+        if (!services.some((service) => service.id === unknown.id)) services.push(unknown);
       }
     }
   }
@@ -70,9 +67,7 @@ export function registerStatusCommands(program: Command): void {
     .action(async (options: { group: string; filter?: string }) => {
       if (!["all", "core", "host", "mcraft"].includes(options.group)) throw new Error("O grupo deve ser all, core, host ou mcraft.");
       const report = await collectStatus(options.group as StatusGroup);
-      const services = options.filter
-        ? report.services.filter((service) => `${service.id} ${service.name}`.toLowerCase().includes(options.filter!.toLowerCase()))
-        : report.services;
+      const services = options.filter ? filterServices(report.services, options.filter) : report.services;
       const result = { ...report, services, overall: overallServiceState(services) };
       const json = Boolean(program.opts().json);
       writeOutput(json ? result : `Central Macatuba · ${result.overall} · ${services.length} serviços\n${render(services)}\n\nFontes: ${Object.entries(result.sources).map(([name, value]) => `${name} (${value})`).join("; ")}`, { json });
