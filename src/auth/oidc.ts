@@ -404,7 +404,7 @@ export async function statusCmId(json = false): Promise<void> {
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT") {
       const report = { configured: true, authenticated: false, issuer, clientId, vault: "not-found" };
-      writeOutput(json ? report : translateText("Nenhuma sessão CM ID local foi encontrada. Execute id login para entrar."), { json });
+      writeOutput(json ? report : translateText("No local CM ID session was found. Run id login to sign in."), { json });
       return;
     }
     throw error;
@@ -419,7 +419,8 @@ export async function statusCmId(json = false): Promise<void> {
   const expired = stored.expires_at <= Date.now();
   const report = {
     configured: true,
-    authenticated: !expired || Boolean(stored.refresh_token),
+    authenticated: !expired,
+    renewable: expired && Boolean(stored.refresh_token),
     issuer,
     clientId,
     identity,
@@ -432,12 +433,12 @@ export async function statusCmId(json = false): Promise<void> {
     writeOutput(report, { json: true });
   } else {
     writeOutput([
-      translateText("Sessão CM ID:"),
-      translateText(`Conta: ${identity.preferred_username || identity.name || identity.email || identity.sub}`),
+      translateText("CM ID session:"),
+      translateText(`Account: ${identity.preferred_username || identity.name || identity.email || identity.sub}`),
       translateText(`Issuer: ${issuer}`),
-      translateText(`Access token expira em: ${report.accessTokenExpiresAt}`),
-      translateText(expired ? "Access token expirado; uma renovação pode ser necessária." : "Access token dentro da validade."),
-      translateText(stored.refresh_token ? "Refresh token disponível." : "Refresh token indisponível."),
+      translateText(`Access token expires at: ${report.accessTokenExpiresAt}`),
+      translateText(expired ? "Access token expired; a refresh may be needed." : "Access token is still valid."),
+      translateText(stored.refresh_token ? "Refresh token available." : "Refresh token unavailable."),
     ].join("\n"), { json: false });
   }
 }
@@ -451,19 +452,21 @@ export async function verifyCmIdConfiguration(json = false): Promise<void> {
     clientId,
     scopes,
     endpoints: {
-      authorization: Boolean(metadata.device_authorization_endpoint),
+      deviceAuthorization: Boolean(metadata.device_authorization_endpoint),
       token: true,
       jwks: true,
       userinfo: true,
       revocation: Boolean(metadata.revocation_endpoint),
     },
     deviceAuthorizationSupported: Boolean(metadata.device_authorization_endpoint),
+    clientRegistrationVerified: false,
   };
   writeOutput(json ? report : [
-    translateText("Configuração CM ID válida."),
+    translateText("OIDC discovery and local CM ID settings are valid."),
     `Issuer: ${issuer}`,
     `Client ID: ${clientId}`,
-    translateText("Discovery OIDC, token, JWKS e UserInfo: disponíveis."),
+    translateText("OIDC discovery, token, JWKS and UserInfo endpoints are available."),
     translateText(report.deviceAuthorizationSupported ? "OAuth Device Authorization: anunciado." : "OAuth Device Authorization: não anunciado."),
+    translateText("Client ID registration and enablement cannot be verified through public discovery."),
   ].join("\n"), { json });
 }
