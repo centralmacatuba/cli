@@ -180,8 +180,8 @@ export function registerMcraftCommands(program: Command): void {
         report = { endpoint: `${NETWORK_BASE}/health/ready`, healthy: false, status: null, error: error instanceof Error ? error.message : "request failed" };
       }
       const json = Boolean(network.optsWithGlobals().json);
-      show(report, json, `Mcraft Network Registry: HTTP ${response.status}`);
-      if (!response.ok) process.exitCode = 1;
+      show(report, json, `Mcraft Network Registry: ${report.status === null ? "sem resposta" : `HTTP ${report.status}`}`);
+      if (!report.healthy) process.exitCode = 1;
     });
 
   registerCatalogCommands(mcraft, "maps");
@@ -229,6 +229,7 @@ export function registerMcraftCommands(program: Command): void {
       try { services = await fetchMonitorServices(); }
       catch (error) { services = unknownP2PRelayServices(error instanceof Error ? error.message : "monitor indisponível"); }
       const selected = selectP2PRelayServices(services);
+      if (!selected.length) selected.push(...unknownP2PRelayServices("nenhum relay P2P foi publicado pelo monitor"));
       const json = Boolean(p2p.optsWithGlobals().json);
       show({ services: selected }, json, selected.map((service) => `- ${service.name}: ${service.state}`).join("\n") || "Nenhum dado de relay P2P disponível.");
     });
