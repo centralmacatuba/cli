@@ -4,8 +4,11 @@ import { CliError } from "../core/errors.js";
 import { writeOutput } from "../core/output.js";
 import { debug, info } from "../core/logger.js";
 import { translateText } from "../core/i18n.js";
-import { deleteVault, getVaultPath, loadTokens, saveTokens, withVaultLock, type StoredTokens } from "./vault.js";
+import { deleteVault, loadTokens, saveTokens, withVaultLock, type StoredTokens } from "./vault.js";
 import { resolveVaultPassphrase } from "./passphrase.js";
+import { access } from "node:fs/promises";
+import { constants } from "node:fs";
+import { getVaultPath } from "./vault.js";
 
 const DEFAULT_ISSUER = "https://id.centralmacatuba.qzz.io";
 const DEFAULT_SCOPES = "openid profile email offline_access";
@@ -391,4 +394,76 @@ async function logoutFromCmIdLocked(json = false): Promise<void> {
 
 export async function logoutFromCmId(json = false): Promise<void> {
   return withVaultLock(() => logoutFromCmIdLocked(json));
+}
+
+
+export async function statusCmId(json = false): Promise<void> {
+  const { issuer, clientId } = await getSettings();
+  try {
+    await access(getVaultPath(), constants.F_OK);
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+      const report = { configured: true, authenticated: false, issuer, clientId, vault: "not-found" };
+      writeOutput(json ? report : translateText("Nenhuma sessão CM ID local foi encontrada. Execute id login para entrar."), { json });
+      return;
+    }
+    throw error;
+  }
+
+  const passphrase = await resolveVaultPassphrase(false);
+  const stored = await readLocalSession(passphrase);
+  if (stored.issuer !== issuer || stored.client_id !== clientId) {
+    throw new CliError("The saved CM ID session belongs to a different issuer or client ID. Switch to the original profile or log in again.", 2);
+  }
+  const identity = stored.identity ?? await verifyIdToken(stored.id_token, await discover(issuer), clientId);
+  const expired = stored.expires_at <= Date.now();
+  const report = {
+    configured: true,
+    authenticated: !expired || Boolean(stored.refresh_token),
+    issuer,
+    clientId,
+    identity,
+    accessTokenExpiresAt: new Date(stored.expires_at).toISOString(),
+    accessTokenExpired: expired,
+    refreshTokenAvailable: Boolean(stored.refresh_token),
+    vault: "encrypted",
+  };
+  if (json) {
+    writeOutput(report, { json: true });
+  } else {
+    writeOutput([
+      translateText("Sessão CM ID:"),
+      translateText(`Conta: ${identity.preferred_username || identity.name || identity.email || identity.sub}`),
+      translateText(`Issuer: ${issuer}`),
+      translateText(`Access token expira em: ${report.accessTokenExpiresAt}`),
+      translateText(expired ? "Access token expirado; uma renovação pode ser necessária." : "Access token dentro da validade."),
+      translateText(stored.refresh_token ? "Refresh token disponível." : "Refresh token indisponível."),
+    ].join("\n"), { json: false });
+  }
+}
+
+export async function verifyCmIdConfiguration(json = false): Promise<void> {
+  const { issuer, clientId, scopes } = await getSettings();
+  const metadata = await discover(issuer);
+  const report = {
+    valid: true,
+    issuer,
+    clientId,
+    scopes,
+    endpoints: {
+      authorization: Boolean(metadata.device_authorization_endpoint),
+      token: true,
+      jwks: true,
+      userinfo: true,
+      revocation: Boolean(metadata.revocation_endpoint),
+    },
+    deviceAuthorizationSupported: Boolean(metadata.device_authorization_endpoint),
+  };
+  writeOutput(json ? report : [
+    translateText("Configuração CM ID válida."),
+    `Issuer: ${issuer}`,
+    `Client ID: ${clientId}`,
+    translateText("Discovery OIDC, token, JWKS e UserInfo: disponíveis."),
+    translateText(report.deviceAuthorizationSupported ? "OAuth Device Authorization: anunciado." : "OAuth Device Authorization: não anunciado."),
+  ].join("\n"), { json });
 }

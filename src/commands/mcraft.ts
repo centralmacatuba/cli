@@ -44,7 +44,7 @@ function catalogSummary(entries: CatalogEntry[], limit: number): string {
     const category = typeof entry.category === "string" ? ` · ${entry.category}` : "";
     const version = typeof entry.version === "string" ? ` · ${entry.version}` : "";
     return `- ${entry.title} (${entry.id})${category}${version}`;
-  }).join("\\n") || languageText("Nenhum item encontrado.", "No items found.");
+  }).join("\n") || languageText("Nenhum item encontrado.", "No items found.");
 }
 
 function registerCatalogCommands(parent: Command, kind: "maps" | "mods"): void {
@@ -88,7 +88,7 @@ function registerCatalogCommands(parent: Command, kind: "maps" | "mods"): void {
       const entry = entries.find((item) => item.id === id);
       if (!entry) throw new CliError(`Item não encontrado no catálogo: ${id}`, 2);
       const json = Boolean(group.optsWithGlobals().json);
-      show(entry, json, `${entry.title} ( ${entry.id} )\\n${String(entry.description ?? "")}`);
+      show(entry, json, `${entry.title} ( ${entry.id} )\n${String(entry.description ?? "")}`);
     });
 
   group.command("verify").description("validar a estrutura e os links do catálogo")
@@ -115,7 +115,7 @@ function registerCatalogCommands(parent: Command, kind: "maps" | "mods"): void {
       const report = { catalog: kind, total: entries.length, valid: issues.length === 0, issues };
       const json = Boolean(group.optsWithGlobals().json);
       show(report, json, issues.length
-        ? `Catálogo com ${issues.length} problema(s):\\n${issues.map((item) => `- ${item}`).join("\\n")}`
+        ? `Catálogo com ${issues.length} problema(s):\n${issues.map((item) => `- ${item}`).join("\n")}`
         : `Catálogo ${label}: ${entries.length} itens; estrutura válida.`);
       if (issues.length) process.exitCode = 1;
     });
@@ -133,7 +133,7 @@ export function registerMcraftCommands(program: Command): void {
       }));
       const report = { service: "Mcraft Network", checks, healthy: checks.every((check) => check.ok) };
       const json = Boolean(network.optsWithGlobals().json);
-      show(report, json, checks.map((check) => `${check.endpoint}: HTTP ${check.status}`).join("\\n"));
+      show(report, json, checks.map((check) => `${check.endpoint}: HTTP ${check.status}`).join("\n"));
       if (!report.healthy) process.exitCode = 1;
     });
   network.command("list").description("listar proxies públicos")
@@ -151,7 +151,7 @@ export function registerMcraftCommands(program: Command): void {
       const result = await getJson<Record<string, unknown>>(`${NETWORK_BASE}/v1/proxies?${params}`);
       const proxies = Array.isArray(result.proxies) ? result.proxies as Array<Record<string, unknown>> : [];
       const json = Boolean(network.optsWithGlobals().json);
-      show(result, json, proxies.map((proxy) => `- ${proxy.name} · ${proxy.endpoint} · ${proxy.players ?? "?"}/${proxy.capacity ?? "?"} jogadores`).join("\\n") || "Nenhum proxy público encontrado.");
+      show(result, json, proxies.map((proxy) => `- ${proxy.name} · ${proxy.endpoint} · ${proxy.players ?? "?"}/${proxy.capacity ?? "?"} jogadores`).join("\n") || "Nenhum proxy público encontrado.");
     });
   network.command("get").description("consultar um proxy público")
     .argument("<id>", "UUID do proxy")
@@ -172,13 +172,38 @@ export function registerMcraftCommands(program: Command): void {
   registerCatalogCommands(mcraft, "maps");
   registerCatalogCommands(mcraft, "mods");
 
+  const signal = mcraft.command("signal").description("consultar o serviço de heartbeats Mcraft Signal");
+  signal.command("status").description("verificar liveness e prontidão do Signal")
+    .action(async () => {
+      const checks = await Promise.all(["/health", "/health/ready"].map(async (path) => {
+        try {
+          const response = await fetch(`https://signal.mcraft.centralmacatuba.qzz.io${path}`, { redirect: "error", signal: AbortSignal.timeout(10_000) });
+          return { endpoint: path, ok: response.ok, status: response.status };
+        } catch (error) {
+          return { endpoint: path, ok: false, status: null, error: error instanceof Error ? error.message : "request failed" };
+        }
+      }));
+      const report = { service: "Mcraft Signal", checks, healthy: checks.every((check) => check.ok) };
+      const json = Boolean(signal.optsWithGlobals().json);
+      show(report, json, checks.map((check) => `${check.endpoint}: HTTP ${check.status}`).join("\n"));
+      if (!report.healthy) process.exitCode = 1;
+    });
+  signal.command("verify").description("verificar se o Signal e o Registry estão prontos")
+    .action(async () => {
+      const response = await fetch("https://signal.mcraft.centralmacatuba.qzz.io/health/ready", { redirect: "error", signal: AbortSignal.timeout(10_000) });
+      const report = { ready: response.ok, status: response.status };
+      const json = Boolean(signal.optsWithGlobals().json);
+      show(report, json, `Mcraft Signal readiness: HTTP ${response.status}`);
+      if (!response.ok) process.exitCode = 1;
+    });
+
   const p2p = mcraft.command("p2p").description("consultar os relays P2P monitorados");
   p2p.command("status").description("exibir o estado dos relays Trystero e PeerJS")
     .action(async () => {
       const services = await fetchMonitorServices();
       const selected = filterServices(services, "mcraft-p2p");
       const json = Boolean(p2p.optsWithGlobals().json);
-      show({ services: selected }, json, selected.map((service) => `- ${service.name}: ${service.state}`).join("\\n") || "Nenhum dado de relay P2P disponível.");
+      show({ services: selected }, json, selected.map((service) => `- ${service.name}: ${service.state}`).join("\n") || "Nenhum dado de relay P2P disponível.");
     });
   p2p.command("verify").description("verificar se o monitor publicou dados recentes dos relays")
     .action(async () => {

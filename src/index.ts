@@ -52,9 +52,9 @@ identity.command("whoami").description(t("id.whoami"))
   .action(async () => whoAmICmId(program.opts().json));
 identity.command("logout").description(t("id.logout"))
   .action(async () => logoutFromCmId(program.opts().json));
-identity.command("status").description("exibir o estado da sessão CM ID local")
+identity.command("status").description(t("id.status"))
   .action(async () => statusCmId(program.opts().json));
-identity.command("verify").description("validar discovery OIDC e configuração do cliente CM ID")
+identity.command("verify").description(t("id.verify"))
   .action(async () => verifyCmIdConfiguration(program.opts().json));
 
 const api = program.command("api").description(t("api.description"));

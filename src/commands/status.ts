@@ -16,22 +16,35 @@ function render(services: PublicServiceStatus[]): string {
   return services.map((service) => {
     const latency = service.responseTimeMs === null ? "—" : `${service.responseTimeMs} ms`;
     return `- [${service.state}] ${service.name} · ${latency}`;
-  }).join("\\n") || text("Nenhum serviço encontrado.", "No services found.");
+  }).join("\n") || text("Nenhum serviço encontrado.", "No services found.");
 }
 
 export async function collectStatus(group: StatusGroup): Promise<{ group: StatusGroup; overall: string; services: PublicServiceStatus[]; sources: Record<string, string> }> {
   const services: PublicServiceStatus[] = [];
   const sources: Record<string, string> = {};
-  if (group === "all" || group === "core") {
+
+  if (group === "all") {
+    const [core, host, monitor] = await Promise.all([
+      fetchUpptimeServices("core"),
+      fetchUpptimeServices("host"),
+      fetchMonitorServices().catch((error) => {
+        sources["centralmacatuba/websocket-monitor"] = error instanceof Error ? error.message : "indisponível";
+        return [] as PublicServiceStatus[];
+      }),
+    ]);
+    services.push(...core, ...host, ...monitor);
+    sources["centralmacatuba/status"] = "Upptime";
+    sources["centralmacatuba/status-host"] = "Upptime";
+    if (monitor.length) sources["centralmacatuba/websocket-monitor"] = "WebSocket Monitor status page";
+    else if (!sources["centralmacatuba/websocket-monitor"]) sources["centralmacatuba/websocket-monitor"] = "sem dados publicados";
+  } else if (group === "core") {
     const core = await fetchUpptimeServices("core");
     services.push(...core.filter((service) => !service.id.startsWith("mcraft-") && service.id !== "r2-mcraft"));
     sources["centralmacatuba/status"] = "Upptime";
-  }
-  if (group === "all" || group === "host") {
+  } else if (group === "host") {
     services.push(...await fetchUpptimeServices("host"));
     sources["centralmacatuba/status-host"] = "Upptime";
-  }
-  if (group === "all" || group === "mcraft") {
+  } else {
     services.push(...await fetchUpptimeServices("mcraft"));
     try {
       services.push(...await fetchMonitorServices());
@@ -62,7 +75,7 @@ export function registerStatusCommands(program: Command): void {
         : report.services;
       const result = { ...report, services, overall: overallServiceState(services) };
       const json = Boolean(program.opts().json);
-      writeOutput(json ? result : `Central Macatuba · ${result.overall} · ${services.length} serviços\\n${render(services)}\\n\\nFontes: ${Object.entries(result.sources).map(([name, value]) => `${name} (${value})`).join("; ")}`, { json });
+      writeOutput(json ? result : `Central Macatuba · ${result.overall} · ${services.length} serviços\n${render(services)}\n\nFontes: ${Object.entries(result.sources).map(([name, value]) => `${name} (${value})`).join("; ")}`, { json });
       if (services.some((service) => service.state === "down")) process.exitCode = 1;
     });
 }

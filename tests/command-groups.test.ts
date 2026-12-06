@@ -21,7 +21,7 @@ describe("ecosystem command groups", () => {
     const program = new Command().option("--json");
     registerMcraftCommands(program);
     const mcraft = program.commands.find((command) => command.name() === "mcraft")!;
-    expect(mcraft.commands.map((command) => command.name())).toEqual(["network", "maps", "mods", "p2p"]);
+    expect(mcraft.commands.map((command) => command.name())).toEqual(["network", "maps", "mods", "signal", "p2p"]);
     expect(mcraft.commands.find((command) => command.name() === "network")?.commands.map((command) => command.name()))
       .toEqual(["status", "list", "get", "verify"]);
   });

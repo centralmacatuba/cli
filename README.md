@@ -217,6 +217,8 @@ cm mcraft mods list
 cm mcraft mods search interface
 cm mcraft mods get <mod-id>
 cm mcraft mods verify
+cm mcraft signal status
+cm mcraft signal verify
 cm mcraft p2p status
 
 # HOST — consultas públicas
