@@ -12,8 +12,11 @@ export function registerMonitorCommands(program: Command): void {
   monitor.command("status").description(text("consultar o estado geral do WebSocket Monitor", "read the WebSocket Monitor overall state"))
     .action(async () => {
       const document = await fetchMonitorDocument<{ generatedAt: string; overallStatus: string; services: unknown[] }>("status");
+      const generatedAt = Date.parse(document.generatedAt);
+      const stale = !Number.isFinite(generatedAt) || generatedAt > Date.now() || Date.now() - generatedAt > 45 * 60_000;
+      const report = { ...document, overallStatus: stale ? "unknown" : document.overallStatus, stale, freshness: stale ? "stale-or-invalid" : "fresh" };
       const json = Boolean(monitor.optsWithGlobals().json);
-      writeOutput(json ? document : `WebSocket Monitor: ${document.overallStatus}\nGerado em: ${document.generatedAt}\nServiços: ${document.services.length}\nhttps://websocket.centralmacatuba.qzz.io`, { json });
+      writeOutput(json ? report : `WebSocket Monitor: ${report.overallStatus}${stale ? " (dados desatualizados)" : ""}\nGerado em: ${document.generatedAt}\nServiços: ${document.services.length}\nhttps://websocket.centralmacatuba.qzz.io`, { json });
     });
   monitor.command("services").description(text("listar os serviços WebSocket monitorados", "list monitored WebSocket services"))
     .action(async () => {
