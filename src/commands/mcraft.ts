@@ -1,0 +1,192 @@
+import { Command } from "commander";
+import { writeOutput } from "../core/output.js";
+import { getCurrentLanguage } from "../core/i18n.js";
+import { CliError } from "../core/errors.js";
+import { fetchMonitorServices, filterServices } from "../integrations/public-status.js";
+
+const NETWORK_BASE = "https://network.mcraft.centralmacatuba.qzz.io";
+const MAPS_CATALOG = "https://mcraft.r2.centralmacatuba.qzz.io/catalog.json";
+const MODS_CATALOG = "https://mods.mcraft.centralmacatuba.qzz.io/catalog.json";
+
+type CatalogEntry = Record<string, unknown> & { id: string; title: string };
+
+async function getJson<T>(url: string): Promise<T> {
+  const response = await fetch(url, {
+    headers: { accept: "application/json" },
+    redirect: "error",
+    signal: AbortSignal.timeout(15_000),
+    cache: "no-store",
+  });
+  if (!response.ok) throw new CliError(`A integração Mcraft respondeu HTTP ${response.status} (${new URL(url).hostname}).`, 1);
+  return await response.json() as T;
+}
+
+function languageText(pt: string, en: string): string {
+  return getCurrentLanguage() === "pt-BR" ? pt : en;
+}
+
+function show(value: unknown, json: boolean, human: string): void {
+  writeOutput(json ? value : human, { json });
+}
+
+function normalize(value: string): string {
+  return value.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+}
+
+async function loadCatalog(url: string, label: string): Promise<CatalogEntry[]> {
+  const value = await getJson<unknown>(url);
+  if (!Array.isArray(value)) throw new CliError(`O catálogo ${label} não retornou uma lista JSON.`, 1);
+  return value as CatalogEntry[];
+}
+
+function catalogSummary(entries: CatalogEntry[], limit: number): string {
+  return entries.slice(0, limit).map((entry) => {
+    const category = typeof entry.category === "string" ? ` · ${entry.category}` : "";
+    const version = typeof entry.version === "string" ? ` · ${entry.version}` : "";
+    return `- ${entry.title} (${entry.id})${category}${version}`;
+  }).join("\\n") || languageText("Nenhum item encontrado.", "No items found.");
+}
+
+function registerCatalogCommands(parent: Command, kind: "maps" | "mods"): void {
+  const isMaps = kind === "maps";
+  const label = isMaps ? "Mcraft Maps" : "Mcraft Mods";
+  const url = isMaps ? MAPS_CATALOG : MODS_CATALOG;
+  const group = parent.command(kind).description(isMaps
+    ? "consultar o catálogo público de mundos Minecraft"
+    : "consultar o catálogo informativo de mods e suas fontes originais");
+
+  const list = group.command("list").description("listar itens do catálogo")
+    .option("--limit <number>", "quantidade máxima de resultados", "50")
+    .option("--category <category>", "filtrar por categoria")
+    .option("--tag <tag>", "filtrar por tag")
+    .action(async (options: { limit: string; category?: string; tag?: string }) => {
+      const entries = await loadCatalog(url, label);
+      let filtered = entries;
+      if (options.category) filtered = filtered.filter((item) => normalize(String(item.category ?? "")) === normalize(options.category!));
+      if (options.tag) filtered = filtered.filter((item) => Array.isArray(item.tags) && item.tags.some((tag) => normalize(String(tag)) === normalize(options.tag!)));
+      const limit = Math.max(1, Math.min(200, Number.parseInt(options.limit, 10) || 50));
+      const json = Boolean(list.optsWithGlobals().json);
+      show({ total: filtered.length, items: filtered.slice(0, limit) }, json, catalogSummary(filtered, limit));
+    });
+
+  group.command("search").description("pesquisar no catálogo")
+    .argument("<term>", "termo de pesquisa")
+    .option("--limit <number>", "quantidade máxima de resultados", "50")
+    .action(async (term: string, options: { limit: string }) => {
+      const entries = await loadCatalog(url, label);
+      const needle = normalize(term);
+      const filtered = entries.filter((item) => normalize(JSON.stringify(item)).includes(needle));
+      const limit = Math.max(1, Math.min(200, Number.parseInt(options.limit, 10) || 50));
+      const json = Boolean(group.optsWithGlobals().json);
+      show({ query: term, total: filtered.length, items: filtered.slice(0, limit) }, json, catalogSummary(filtered, limit));
+    });
+
+  group.command("get").description("consultar um item pelo identificador")
+    .argument("<id>", "identificador do item")
+    .action(async (id: string) => {
+      const entries = await loadCatalog(url, label);
+      const entry = entries.find((item) => item.id === id);
+      if (!entry) throw new CliError(`Item não encontrado no catálogo: ${id}`, 2);
+      const json = Boolean(group.optsWithGlobals().json);
+      show(entry, json, `${entry.title} ( ${entry.id} )\\n${String(entry.description ?? "")}`);
+    });
+
+  group.command("verify").description("validar a estrutura e os links do catálogo")
+    .action(async () => {
+      const entries = await loadCatalog(url, label);
+      const issues: string[] = [];
+      const ids = new Set<string>();
+      for (const entry of entries) {
+        if (typeof entry.id !== "string" || !entry.id.trim()) issues.push("item sem id");
+        else if (ids.has(entry.id)) issues.push(`id duplicado: ${entry.id}`);
+        else ids.add(entry.id);
+        if (typeof entry.title !== "string" || !entry.title.trim()) issues.push(`${entry.id || "(sem id)"}: título ausente`);
+        if (typeof entry.description !== "string") issues.push(`${entry.id || "(sem id)"}: descrição ausente`);
+        const resource = isMaps ? entry.mapUrl : entry.sourceUrl;
+        try {
+          const parsed = new URL(String(resource));
+          if (parsed.protocol !== "https:") throw new Error("URL não HTTPS");
+        } catch {
+          issues.push(`${entry.id || "(sem id)"}: ${isMaps ? "mapUrl" : "sourceUrl"} inválida`);
+        }
+        if (!Array.isArray(entry.tags)) issues.push(`${entry.id || "(sem id)"}: tags inválidas`);
+        if (!isMaps && typeof entry.clientRepository !== "string") issues.push(`${entry.id || "(sem id)"}: clientRepository ausente`);
+      }
+      const report = { catalog: kind, total: entries.length, valid: issues.length === 0, issues };
+      const json = Boolean(group.optsWithGlobals().json);
+      show(report, json, issues.length
+        ? `Catálogo com ${issues.length} problema(s):\\n${issues.map((item) => `- ${item}`).join("\\n")}`
+        : `Catálogo ${label}: ${entries.length} itens; estrutura válida.`);
+      if (issues.length) process.exitCode = 1;
+    });
+}
+
+export function registerMcraftCommands(program: Command): void {
+  const mcraft = program.command("mcraft").description("consultar os serviços públicos da plataforma Mcraft");
+
+  const network = mcraft.command("network").description("consultar o diretório público de proxies");
+  network.command("status").description("verificar a saúde do Mcraft Network")
+    .action(async () => {
+      const checks = await Promise.all(["/health", "/health/ready"].map(async (path) => {
+        const response = await fetch(`${NETWORK_BASE}${path}`, { redirect: "error", signal: AbortSignal.timeout(10_000) });
+        return { endpoint: path, ok: response.ok, status: response.status };
+      }));
+      const report = { service: "Mcraft Network", checks, healthy: checks.every((check) => check.ok) };
+      const json = Boolean(network.optsWithGlobals().json);
+      show(report, json, checks.map((check) => `${check.endpoint}: HTTP ${check.status}`).join("\\n"));
+      if (!report.healthy) process.exitCode = 1;
+    });
+  network.command("list").description("listar proxies públicos")
+    .option("--limit <number>", "itens por página (1–100)", "20")
+    .option("--q <term>", "pesquisar por nome, descrição ou domínio")
+    .option("--software <name>", "filtrar por software")
+    .option("--available-only", "mostrar somente proxies com vagas")
+    .option("--cursor <cursor>", "cursor da próxima página")
+    .action(async (options: { limit: string; q?: string; software?: string; availableOnly?: boolean; cursor?: string }) => {
+      const params = new URLSearchParams({ limit: String(Math.max(1, Math.min(100, Number.parseInt(options.limit, 10) || 20))) });
+      if (options.q) params.set("q", options.q);
+      if (options.software) params.set("software", options.software);
+      if (options.availableOnly) params.set("available_only", "true");
+      if (options.cursor) params.set("cursor", options.cursor);
+      const result = await getJson<Record<string, unknown>>(`${NETWORK_BASE}/v1/proxies?${params}`);
+      const proxies = Array.isArray(result.proxies) ? result.proxies as Array<Record<string, unknown>> : [];
+      const json = Boolean(network.optsWithGlobals().json);
+      show(result, json, proxies.map((proxy) => `- ${proxy.name} · ${proxy.endpoint} · ${proxy.players ?? "?"}/${proxy.capacity ?? "?"} jogadores`).join("\\n") || "Nenhum proxy público encontrado.");
+    });
+  network.command("get").description("consultar um proxy público")
+    .argument("<id>", "UUID do proxy")
+    .action(async (id: string) => {
+      const result = await getJson<Record<string, unknown>>(`${NETWORK_BASE}/v1/proxies/${encodeURIComponent(id)}`);
+      const json = Boolean(network.optsWithGlobals().json);
+      show(result, json, JSON.stringify(result, null, 2));
+    });
+  network.command("verify").description("verificar a prontidão do Registry")
+    .action(async () => {
+      const response = await fetch(`${NETWORK_BASE}/health/ready`, { redirect: "error", signal: AbortSignal.timeout(10_000) });
+      const report = { endpoint: `${NETWORK_BASE}/health/ready`, healthy: response.ok, status: response.status };
+      const json = Boolean(network.optsWithGlobals().json);
+      show(report, json, `Mcraft Network Registry: HTTP ${response.status}`);
+      if (!response.ok) process.exitCode = 1;
+    });
+
+  registerCatalogCommands(mcraft, "maps");
+  registerCatalogCommands(mcraft, "mods");
+
+  const p2p = mcraft.command("p2p").description("consultar os relays P2P monitorados");
+  p2p.command("status").description("exibir o estado dos relays Trystero e PeerJS")
+    .action(async () => {
+      const services = await fetchMonitorServices();
+      const selected = filterServices(services, "mcraft-p2p");
+      const json = Boolean(p2p.optsWithGlobals().json);
+      show({ services: selected }, json, selected.map((service) => `- ${service.name}: ${service.state}`).join("\\n") || "Nenhum dado de relay P2P disponível.");
+    });
+  p2p.command("verify").description("verificar se o monitor publicou dados recentes dos relays")
+    .action(async () => {
+      const services = await fetchMonitorServices();
+      const selected = filterServices(services, "mcraft-p2p");
+      const available = selected.length > 0 && selected.every((service) => service.state !== "unknown");
+      const json = Boolean(p2p.optsWithGlobals().json);
+      show({ available, services: selected }, json, available ? "Dados recentes dos relays P2P disponíveis." : "Dados do monitor ausentes ou desatualizados.");
+      if (!available) process.exitCode = 1;
+    });
+}

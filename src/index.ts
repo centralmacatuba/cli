@@ -8,7 +8,13 @@ import { getConfig, setConfig, showConfigPath } from "./commands/config.js";
 import { showLanguage, changeLanguage } from "./commands/language.js";
 import { reportError } from "./core/errors.js";
 import { apiMethodDescription, loadLanguage, t } from "./core/i18n.js";
-import { loginToCmId, logoutFromCmId, whoAmICmId } from "./auth/oidc.js";
+import { loginToCmId, logoutFromCmId, whoAmICmId, statusCmId, verifyCmIdConfiguration } from "./auth/oidc.js";
+import { registerStatusCommands } from "./commands/status.js";
+import { registerMonitorCommands } from "./commands/monitor.js";
+import { registerMcraftCommands } from "./commands/mcraft.js";
+import { registerHostCommands } from "./commands/host.js";
+import { registerCompletionCommands } from "./commands/completion.js";
+import { registerUpdateCommands } from "./commands/update.js";
 
 try { await loadLanguage(); } catch (error) { reportError(error); }
 
@@ -46,6 +52,10 @@ identity.command("whoami").description(t("id.whoami"))
   .action(async () => whoAmICmId(program.opts().json));
 identity.command("logout").description(t("id.logout"))
   .action(async () => logoutFromCmId(program.opts().json));
+identity.command("status").description("exibir o estado da sessão CM ID local")
+  .action(async () => statusCmId(program.opts().json));
+identity.command("verify").description("validar discovery OIDC e configuração do cliente CM ID")
+  .action(async () => verifyCmIdConfiguration(program.opts().json));
 
 const api = program.command("api").description(t("api.description"));
 const healthAlias = ensureCommand(api, "health").description(t("api.health"));
@@ -165,6 +175,13 @@ config.command("set").description(t("config.set"))
   .argument("<value>", t("config.value"))
   .action(async (key: string, value: string) => setConfig(key, value, program.opts().json));
 
+registerStatusCommands(program);
+registerMonitorCommands(program);
+registerMcraftCommands(program);
+registerHostCommands(program);
+registerCompletionCommands(program);
+registerUpdateCommands(program);
+
 const helpExamples = t("examples.title");
 const helpAlias = t("examples.alias");
 program.addHelpText("after", `
@@ -177,6 +194,15 @@ ${helpExamples}
   $ centralmacatuba api mapa search Macatuba # ${t("examples.map")}
   $ centralmacatuba api sos list-alerts --notifications-granted # ${t("examples.sos")}
   $ centralmacatuba id login     # ${t("examples.id")}
+  $ centralmacatuba id status
+  $ centralmacatuba id verify
+  $ centralmacatuba status
+  $ centralmacatuba mcraft maps list
+  $ centralmacatuba mcraft network list
+  $ centralmacatuba host status
+  $ centralmacatuba monitor incidents
+  $ centralmacatuba completion bash
+  $ centralmacatuba update check
   $ centralmacatuba config path  # ${t("examples.config")}
   $ centralmacatuba language set en # change CLI language
 

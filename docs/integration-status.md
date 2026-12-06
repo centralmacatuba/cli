@@ -44,3 +44,17 @@ A API pública continua anônima e não valida tokens CM ID no estado atual. Por
 - Nenhum comando administrativo é habilitado apenas por existir uma sessão CM ID.
 
 A CLI deve manter esses limites até que cada resource server implemente e homologue validação de audience, scopes, revogação e demais controles de autorização.
+
+
+## Integrações de serviços e monitoramento
+
+A CLI agora oferece consultas públicas a:
+
+- `centralmacatuba/status` e `centralmacatuba/status-host`, consumindo arquivos `history/<slug>.yml` gerados pelo Upptime.
+- `centralmacatuba/websocket-monitor`, consumindo `data/status.json`, `data/history.json` e `data/incidents.json` da página pública. A página só estará disponível depois que o PR de implementação for integrado e o GitHub Pages estiver habilitado.
+- Mcraft Network: API pública de descoberta e endpoint de prontidão.
+- Mcraft Maps e Mods: catálogos JSON públicos e somente leitura.
+
+Os estados Upptime são considerados desconhecidos quando a última amostra tem mais de 45 minutos. O WebSocket Monitor também é avaliado pelo seu próprio limite de frescor. Falta de dados nunca é interpretada como disponibilidade nem como indisponibilidade.
+
+O grupo HOST expõe apenas status e health checks nesta etapa. O login OIDC do PR #18 é destinado ao aplicativo web e não fornece uma sessão nativa para CLI. A API Admin HMAC do PR #19 é uma integração servidor-servidor; seu segredo não deve ser distribuído aos usuários. Operações de conta e hospedagem aguardam um contrato de autenticação apropriado para clientes nativos.

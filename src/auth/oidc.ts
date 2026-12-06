@@ -4,7 +4,7 @@ import { CliError } from "../core/errors.js";
 import { writeOutput } from "../core/output.js";
 import { debug, info } from "../core/logger.js";
 import { translateText } from "../core/i18n.js";
-import { deleteVault, loadTokens, saveTokens, withVaultLock, type StoredTokens } from "./vault.js";
+import { deleteVault, getVaultPath, loadTokens, saveTokens, withVaultLock, type StoredTokens } from "./vault.js";
 import { resolveVaultPassphrase } from "./passphrase.js";
 
 const DEFAULT_ISSUER = "https://id.centralmacatuba.qzz.io";

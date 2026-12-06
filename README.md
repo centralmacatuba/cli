@@ -187,3 +187,69 @@ Em desenvolvimento ativo. O pacote npm ainda não está publicado. Integrações
 ## Licença
 
 MIT.
+
+
+## Integrações operacionais
+
+A CLI reúne consultas públicas dos serviços e catálogos do ecossistema:
+
+```sh
+# CM ID
+cm id status
+cm id verify
+
+# Visão consolidada (Upptime + WebSocket Monitor)
+cm status
+cm status --group core
+cm status --group host
+cm status --group mcraft
+cm --json status
+
+# Mcraft — diretório de proxies e catálogos
+cm mcraft network status
+cm mcraft network list --limit 20
+cm mcraft network get <proxy-id>
+cm mcraft maps list
+cm mcraft maps search parkour
+cm mcraft maps get <map-id>
+cm mcraft maps verify
+cm mcraft mods list
+cm mcraft mods search interface
+cm mcraft mods get <mod-id>
+cm mcraft mods verify
+cm mcraft p2p status
+
+# HOST — consultas públicas
+cm host status
+cm host api health
+cm host doctor
+
+# Monitor de relays
+cm monitor status
+cm monitor services
+cm monitor incidents
+cm monitor history
+
+# Recursos locais
+cm completion bash
+cm completion zsh
+cm completion fish
+cm completion powershell
+cm update check
+```
+
+### Fontes de status
+
+- `centralmacatuba/status` — Upptime dos serviços gerais e componentes Mcraft.
+- `centralmacatuba/status-host` — Upptime da homepage, dashboard e dependências públicas do HOST.
+- `centralmacatuba/websocket-monitor` — status observado por sondas de protocolo, histórico e incidentes dos relays.
+
+O comando `status` diferencia indisponibilidade de dados ausentes ou desatualizados. Os percentuais do WebSocket Monitor representam a proporção das verificações efetivamente executadas, não uptime contínuo. A página pública do WebSocket Monitor precisa estar publicada e acessível para fornecer seus dados.
+
+### Limites de segurança das integrações
+
+A CLI consome APIs públicas do Mcraft Network, catálogos Maps/Mods e páginas públicas Upptime. O Mcraft Voice Chat não é exposto: é um serviço interno.
+
+O grupo `host` começa com consultas públicas de status e saúde. As operações autenticadas de contas, domínios, bancos, e-mail, FTP e tickets dependem de um fluxo de autenticação nativo e de contratos próprios para a CLI. O PR #18 do HOST implementa login OIDC para o aplicativo web, não uma sessão nativa da CLI. O PR #19 implementa uma API Admin HMAC servidor-servidor; seu segredo não deve ser distribuído aos usuários da CLI. Essas operações serão adicionadas quando houver uma interface de usuário segura.
+
+O comando `update check` consulta o pacote publicado no npm. A instalação automática só funciona depois que `@centralmacatuba/cli` estiver publicado.
