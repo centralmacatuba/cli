@@ -1,10 +1,41 @@
 import { describe, expect, it } from "vitest";
 import {
-  filterServices, overallServiceState, parseUpptimeHistory,
+  filterServices, isMcraftUpptimeSite, overallServiceState, parseUpptimeHistory, parseUpptimeSites,
   type PublicServiceStatus,
 } from "../src/integrations/public-status.js";
 
 describe("public status sources", () => {
+  it("discovers newly added Upptime monitors from the live config and ignores commented entries", () => {
+    const sites = parseUpptimeSites(`owner: centralmacatuba
+repo: status
+sites:
+  - name: "Site principal"
+    url: https://centralmacatuba.qzz.io
+    slug: principal
+  - name: "Novo serviço"
+    url: https://novo.centralmacatuba.qzz.io
+    slug: novo-servico
+#  - name: "Monitor desativado"
+#    url: https://off.example.test
+#    slug: desativado
+`);
+    expect(sites.map((site) => site.id)).toEqual(["principal", "novo-servico"]);
+    expect(sites[1]).toMatchObject({ name: "Novo serviço", url: "https://novo.centralmacatuba.qzz.io" });
+  });
+
+  it("does not expose secret variable names and separates Mcraft monitors", () => {
+    const sites = parseUpptimeSites(`sites:
+  - name: FTP web
+    url: $FILEMANAGER_URL
+    slug: ftpupload-web
+  - name: Central Macatuba - Mcraft
+    url: https://mcraft.centralmacatuba.qzz.io
+    slug: mcraft
+`);
+    expect(sites[0].url).toBe("URL definida por secret no Upptime");
+    expect(isMcraftUpptimeSite(sites[0])).toBe(false);
+    expect(isMcraftUpptimeSite(sites[1])).toBe(true);
+  });
   it("parses Upptime history and preserves the last check timestamp", () => {
     const now = Date.parse("2026-12-06T12:00:00.000Z");
     const parsed = parseUpptimeHistory(
