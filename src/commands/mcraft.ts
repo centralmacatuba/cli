@@ -2,7 +2,7 @@ import { Command } from "commander";
 import { writeOutput } from "../core/output.js";
 import { getCurrentLanguage } from "../core/i18n.js";
 import { CliError } from "../core/errors.js";
-import { fetchMonitorServices, filterServices } from "../integrations/public-status.js";
+import { fetchMonitorServices, selectP2PRelayServices, unknownP2PRelayServices } from "../integrations/public-status.js";
 
 const NETWORK_BASE = "https://network.mcraft.centralmacatuba.qzz.io";
 const MAPS_CATALOG = "https://mcraft.r2.centralmacatuba.qzz.io/catalog.json";
@@ -30,7 +30,7 @@ function show(value: unknown, json: boolean, human: string): void {
 }
 
 function normalize(value: string): string {
-  return value.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
 async function loadCatalog(url: string, label: string): Promise<CatalogEntry[]> {
@@ -85,18 +85,24 @@ function registerCatalogCommands(parent: Command, kind: "maps" | "mods"): void {
     .argument("<id>", "identificador do item")
     .action(async (id: string) => {
       const entries = await loadCatalog(url, label);
-      const entry = entries.find((item) => item.id === id);
-      if (!entry) throw new CliError(`Item não encontrado no catálogo: ${id}`, 2);
+      const matches = entries.filter((item) => item?.id === id);
+      if (matches.length === 0) throw new CliError(`Item não encontrado no catálogo: ${id}`, 2);
+      if (matches.length > 1) throw new CliError(`Identificador ambíguo: ${id} (${matches.length} entradas duplicadas).`, 2);
+      const entry = matches[0]!;
       const json = Boolean(group.optsWithGlobals().json);
       show(entry, json, `${entry.title} ( ${entry.id} )\n${String(entry.description ?? "")}`);
     });
 
-  group.command("verify").description("validar a estrutura e os links do catálogo")
+  group.command("verify").description("validar a estrutura e a sintaxe das URLs do catálogo (sem testar disponibilidade remota)")
     .action(async () => {
       const entries = await loadCatalog(url, label);
       const issues: string[] = [];
       const ids = new Set<string>();
       for (const entry of entries) {
+        if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+          issues.push("item não é um objeto JSON");
+          continue;
+        }
         if (typeof entry.id !== "string" || !entry.id.trim()) issues.push("item sem id");
         else if (ids.has(entry.id)) issues.push(`id duplicado: ${entry.id}`);
         else ids.add(entry.id);
@@ -112,7 +118,7 @@ function registerCatalogCommands(parent: Command, kind: "maps" | "mods"): void {
         if (!Array.isArray(entry.tags)) issues.push(`${entry.id || "(sem id)"}: tags inválidas`);
         if (!isMaps && typeof entry.clientRepository !== "string") issues.push(`${entry.id || "(sem id)"}: clientRepository ausente`);
       }
-      const report = { catalog: kind, total: entries.length, valid: issues.length === 0, issues };
+      const report = { catalog: kind, total: entries.length, valid: issues.length === 0, linkAvailabilityChecked: false, issues };
       const json = Boolean(group.optsWithGlobals().json);
       show(report, json, issues.length
         ? `Catálogo com ${issues.length} problema(s):\n${issues.map((item) => `- ${item}`).join("\n")}`
@@ -128,8 +134,12 @@ export function registerMcraftCommands(program: Command): void {
   network.command("status").description("verificar a saúde do Mcraft Network")
     .action(async () => {
       const checks = await Promise.all(["/health", "/health/ready"].map(async (path) => {
-        const response = await fetch(`${NETWORK_BASE}${path}`, { redirect: "error", signal: AbortSignal.timeout(10_000) });
-        return { endpoint: path, ok: response.ok, status: response.status };
+        try {
+          const response = await fetch(`${NETWORK_BASE}${path}`, { redirect: "error", signal: AbortSignal.timeout(10_000) });
+          return { endpoint: path, ok: response.ok, status: response.status };
+        } catch (error) {
+          return { endpoint: path, ok: false, status: null, error: error instanceof Error ? error.message : "request failed" };
+        }
       }));
       const report = { service: "Mcraft Network", checks, healthy: checks.every((check) => check.ok) };
       const json = Boolean(network.optsWithGlobals().json);
@@ -188,20 +198,32 @@ export function registerMcraftCommands(program: Command): void {
       show(report, json, checks.map((check) => `${check.endpoint}: HTTP ${check.status}`).join("\n"));
       if (!report.healthy) process.exitCode = 1;
     });
-  signal.command("verify").description("verificar se o Signal e o Registry estão prontos")
+  signal.command("verify").description("verificar a prontidão do Signal e do Registry")
     .action(async () => {
-      const response = await fetch("https://signal.mcraft.centralmacatuba.qzz.io/health/ready", { redirect: "error", signal: AbortSignal.timeout(10_000) });
-      const report = { ready: response.ok, status: response.status };
+      const checks = await Promise.all([
+        ["signal", "https://signal.mcraft.centralmacatuba.qzz.io/health/ready"],
+        ["registry", `${NETWORK_BASE}/health/ready`],
+      ].map(async ([service, endpoint]) => {
+        try {
+          const response = await fetch(endpoint!, { redirect: "error", signal: AbortSignal.timeout(10_000) });
+          return { service, endpoint, ok: response.ok, status: response.status };
+        } catch (error) {
+          return { service, endpoint, ok: false, status: null, error: error instanceof Error ? error.message : "request failed" };
+        }
+      }));
+      const report = { ready: checks.every((check) => check.ok), checks };
       const json = Boolean(signal.optsWithGlobals().json);
-      show(report, json, `Mcraft Signal readiness: HTTP ${response.status}`);
-      if (!response.ok) process.exitCode = 1;
+      show(report, json, checks.map((check) => `${check.service}: ${check.status === null ? "sem resposta" : `HTTP ${check.status}`}`).join("\n"));
+      if (!report.ready) process.exitCode = 1;
     });
 
   const p2p = mcraft.command("p2p").description("consultar os relays P2P monitorados");
   p2p.command("status").description("exibir o estado dos relays Trystero e PeerJS")
     .action(async () => {
-      const services = await fetchMonitorServices();
-      const selected = filterServices(services, "mcraft-p2p");
+      let services;
+      try { services = await fetchMonitorServices(); }
+      catch (error) { services = unknownP2PRelayServices(error instanceof Error ? error.message : "monitor indisponível"); }
+      const selected = selectP2PRelayServices(services);
       const json = Boolean(p2p.optsWithGlobals().json);
       show({ services: selected }, json, selected.map((service) => `- ${service.name}: ${service.state}`).join("\n") || "Nenhum dado de relay P2P disponível.");
     });
