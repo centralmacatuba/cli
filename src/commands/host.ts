@@ -49,7 +49,7 @@ export function registerHostCommands(program: Command): void {
       const api = await checkHostApiHealth();
       const report = { api, statusPage: "https://status.host.centralmacatuba.qzz.io", services, healthy: api.healthy && services.every((service) => service.state === "operational") };
       const json = Boolean(host.optsWithGlobals().json);
-      writeOutput(json ? report : `API HOST: ${api.status ? `HTTP ${api.status}` : "sem resposta"}\nServiços monitorados: ${services.length}\nEstado geral: ${overallServiceState(services)}`, { json });
+      writeOutput(json ? report : `API HOST: ${api.status === null ? "sem resposta" : `HTTP ${api.status}`} · ${api.healthy ? "saudável" : "não saudável"}\nServiços monitorados: ${services.length}\nEstado geral: ${overallServiceState(services)}`, { json });
       if (!report.healthy) process.exitCode = 1;
     });
 
@@ -58,7 +58,7 @@ export function registerHostCommands(program: Command): void {
     .action(async () => {
       const report = await checkHostApiHealth();
       const json = Boolean(api.optsWithGlobals().json);
-      writeOutput(json ? report : `HOST API: ${report.status ? `HTTP ${report.status}` : "sem resposta"}`, { json });
+      writeOutput(json ? report : `HOST API: ${report.status === null ? "sem resposta" : `HTTP ${report.status}`} · ${report.healthy ? "saudável" : "não saudável"}`, { json });
       if (!report.healthy) process.exitCode = 1;
     });
 
