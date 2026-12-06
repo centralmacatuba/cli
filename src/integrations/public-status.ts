@@ -163,6 +163,7 @@ export async function fetchMonitorServices(now = Date.now()): Promise<PublicServ
   if (document.schemaVersion !== 1 || !Array.isArray(document.services)) throw new Error("Contrato de status do WebSocket Monitor incompatível.");
   return document.services.map((service) => {
     const checked = service.lastCheckedAt ? Date.parse(service.lastCheckedAt) : Number.NaN;
+    const uptime24h = service.uptime?.["24h"];
     const stale = !Number.isFinite(checked) || (service.staleAfterMs !== undefined && now - checked > service.staleAfterMs);
     const state: ServiceState = stale ? "unknown" : service.status;
     return {
@@ -171,7 +172,7 @@ export async function fetchMonitorServices(now = Date.now()): Promise<PublicServ
       source: "WebSocket Monitor",
       checkedAt: Number.isFinite(checked) ? new Date(checked).toISOString() : null,
       responseTimeMs: service.latencyMs,
-      ...(service.uptime?.["24h"]?.uptime !== undefined ? { uptimePercent: service.uptime["24h"].uptime } : {}),
+      ...(uptime24h?.uptime !== undefined ? { uptimePercent: uptime24h.uptime } : {}),
       ...(stale ? { reason: "amostra de protocolo desatualizada" } : {}),
     };
   });

@@ -54,7 +54,7 @@ export async function collectStatus(group: StatusGroup): Promise<{ group: Status
       for (const id of ["mcraft-p2p", "eaglercraft-relay", "mcraft-p2p-peerjs", "eaglercraft-wisp"]) {
         if (!services.some((service) => service.id === id)) services.push({
           id, name: id, state: "unknown", url: "https://websocket.centralmacatuba.qzz.io",
-          source: "WebSocket Monitor", checkedAt: null, responseTimeMs: null, reason: sources["centralmacatuba/websocket-monitor"],
+          source: "WebSocket Monitor", checkedAt: null, responseTimeMs: null, reason: sources["centralmacatuba/websocket-monitor"] ?? "dados do monitor indisponíveis",
         });
       }
     }
