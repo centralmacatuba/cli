@@ -9,7 +9,7 @@ const PACKAGE = "@centralmacatuba/cli";
 type RegistryVersion = { version?: string };
 
 function compareVersions(left: string, right: string): number {
-  const parse = (value: string) => value.replace(/^v/, "").split(/[.+-]/, 1)[0]!.split(".").map((part) => Number.parseInt(part, 10) || 0);
+  const parse = (value: string) => value.replace(/^v/, "").split(/[.+-]/).slice(0, 3).map((part) => Number.parseInt(part, 10) || 0);
   const a = parse(left), b = parse(right);
   for (let index = 0; index < 3; index += 1) {
     const difference = (a[index] ?? 0) - (b[index] ?? 0);
@@ -49,8 +49,10 @@ export function registerUpdateCommands(program: Command): void {
     .action(async (options: { manager: string }) => {
       const report = await checkLatest();
       if (!report.published) throw new CliError("O pacote ainda não está publicado no npm.", 2);
+      const json = Boolean(update.optsWithGlobals().json);
       if (!report.updateAvailable) {
-        writeOutput(`A CLI já está na versão mais recente (${report.current}).`, { json: false });
+        const result = { ...report, installed: false, message: "already up to date" };
+        writeOutput(json ? result : `A CLI já está na versão mais recente (${report.current}).`, { json });
         return;
       }
       if (!["npm", "pnpm"].includes(options.manager)) throw new CliError("Use --manager npm ou --manager pnpm.", 2);
@@ -60,5 +62,7 @@ export function registerUpdateCommands(program: Command): void {
       const result = spawnSync(options.manager, args, { stdio: "inherit", shell: false });
       if (result.error) throw result.error;
       if (result.status !== 0) throw new CliError(`O gerenciador ${options.manager} encerrou com código ${result.status}.`, 1);
+      const installed = { ...report, installed: true, manager: options.manager };
+      writeOutput(json ? installed : `CLI atualizada para ${report.latest} usando ${options.manager}.`, { json });
     });
 }
