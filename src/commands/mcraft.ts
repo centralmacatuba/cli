@@ -40,7 +40,7 @@ async function fetchNetworkProxies(options: NetworkQueryOptions): Promise<Record
 
 const EXPECTED_P2P_RELAY_IDS = ["mcraft-p2p", "mcraft-p2p-peerjs", "eaglercraft-relay", "eaglercraft-wisp"] as const;
 
-function completeP2PRelayServices(services: ReturnType<typeof selectP2PRelayServices>, reason: string) {
+export function completeP2PRelayServices(services: ReturnType<typeof selectP2PRelayServices>, reason: string) {
   const byId = new Map(services.map((service) => [service.id, service]));
   const missing = unknownP2PRelayServices(reason);
   return EXPECTED_P2P_RELAY_IDS.map((id) => byId.get(id) ?? missing.find((service) => service.id === id)!);
