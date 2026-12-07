@@ -9,6 +9,7 @@ import { registerUpdateCommands } from "../src/commands/update.js";
 import { registerWikiCommands } from "../src/commands/wiki.js";
 import { registerForumCommands } from "../src/commands/forum.js";
 import { getCompletionCandidates } from "../src/commands/completion.js";
+import { inspectMonitorDocuments } from "../src/commands/monitor.js";
 
 describe("ecosystem command groups", () => {
   it("registers the global operational commands", () => {
@@ -26,7 +27,7 @@ describe("ecosystem command groups", () => {
     const mcraft = program.commands.find((command) => command.name() === "mcraft")!;
     expect(mcraft.commands.map((command) => command.name())).toEqual(["network", "maps", "mods", "signal", "p2p"]);
     expect(mcraft.commands.find((command) => command.name() === "network")?.commands.map((command) => command.name()))
-      .toEqual(["status", "list", "get", "verify"]);
+      .toEqual(["status", "list", "search", "get", "verify"]);
   });
 
   it("registers read-only HOST health and status commands", () => {
@@ -59,5 +60,35 @@ describe("Wiki and Forum command groups", () => {
     expect(getCompletionCandidates(["wiki"])).toContain("search");
     expect(getCompletionCandidates(["forum"])).toContain("topics");
     expect(getCompletionCandidates(["mcraft", "network"])).toContain("verify");
+    expect(getCompletionCandidates(["mcraft", "network"])).toContain("search");
+    expect(getCompletionCandidates(["monitor"])).toContain("verify");
+  });
+});
+
+describe("monitor verification", () => {
+  it("accepts fresh, structurally valid public documents", () => {
+    const now = Date.now();
+    const generatedAt = new Date(now - 60_000).toISOString();
+    const checks = inspectMonitorDocuments({
+      status: { schemaVersion: 1, generatedAt, services: [{ id: "relay", name: "Relay", status: "operational" }] },
+      history: { generatedAt, services: { relay: [[now - 60_000, 42]] } },
+      incidents: { generatedAt, incidents: [] },
+    }, {}, now);
+    expect(checks.every((check) => check.valid)).toBe(true);
+  });
+
+  it("rejects stale or malformed monitor documents", () => {
+    const now = Date.now();
+    const checks = inspectMonitorDocuments({
+      status: { schemaVersion: 1, generatedAt: new Date(now - 60 * 60_000).toISOString(), services: [] },
+      history: { generatedAt: new Date(now).toISOString(), services: { relay: ["invalid"] } },
+      incidents: { generatedAt: new Date(now).toISOString(), incidents: {} },
+    }, {}, now);
+    expect(checks.every((check) => !check.valid)).toBe(true);
+  });
+
+  it("reports unavailable documents as failed checks", () => {
+    const checks = inspectMonitorDocuments({}, { status: "HTTP 503" });
+    expect(checks[0]).toMatchObject({ document: "status", valid: false, reason: "HTTP 503" });
   });
 });
