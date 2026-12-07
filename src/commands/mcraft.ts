@@ -54,7 +54,9 @@ function terminalSafe(value: unknown, fallback: string): string {
 }
 
 function networkProxySummary(result: Record<string, unknown>): string {
-  const proxies = Array.isArray(result.proxies) ? result.proxies as Array<Record<string, unknown>> : [];
+  const proxies = Array.isArray(result.proxies)
+    ? result.proxies.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object" && !Array.isArray(item)))
+    : [];
   return proxies.map((proxy) =>
     `- ${terminalSafe(proxy.name, "Proxy sem nome")} · ${terminalSafe(proxy.endpoint, "endpoint indisponível")} · ${terminalSafe(proxy.players, "?")}/${terminalSafe(proxy.capacity, "?")} jogadores`,
   ).join("\n") || "Nenhum proxy público encontrado.";
@@ -84,8 +86,8 @@ async function loadCatalog(url: string, label: string): Promise<CatalogEntry[]> 
 
 function catalogSummary(entries: CatalogEntry[], limit: number): string {
   return entries.slice(0, limit).map((entry) => {
-    const category = typeof entry.category === "string" ? ` · ${entry.category}` : "";
-    const version = typeof entry.version === "string" ? ` · ${entry.version}` : "";
+    const category = typeof entry.category === "string" ? ` · ${terminalSafe(entry.category, "")}` : "";
+    const version = typeof entry.version === "string" ? ` · ${terminalSafe(entry.version, "")}` : "";
     return `- ${terminalSafe(entry.title, "Item sem título")} (${terminalSafe(entry.id, "sem id")})${category}${version}`;
   }).join("\n") || languageText("Nenhum item encontrado.", "No items found.");
 }
