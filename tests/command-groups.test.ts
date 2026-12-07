@@ -11,7 +11,7 @@ import { registerForumCommands } from "../src/commands/forum.js";
 import { registerIntegrationsCommand, getIntegrations } from "../src/commands/integrations.js";
 import { getCompletionCandidates } from "../src/commands/completion.js";
 import { forumHtmlToText, forumSiteBasicInfo, parseForumLimit } from "../src/commands/forum.js";
-import { parseWikiLimit, wikiHtmlToText } from "../src/commands/wiki.js";
+import { decodeWikiCursor, encodeWikiCursor, parseWikiLimit, wikiHtmlToText } from "../src/commands/wiki.js";
 
 
 describe("ecosystem command groups", () => {
@@ -172,6 +172,13 @@ describe("public Wiki and Forum input safety", () => {
   it("decodes decimal and hexadecimal HTML entities without passing terminal controls", () => {
     expect(wikiHtmlToText("Macatuba&#8217;s &#x1F30E;")).toBe("Macatuba’s 🌎");
     expect(forumHtmlToText("Forum&#8217;s &#x1F30E;\u001b[31m")).toBe("Forum’s 🌎\\u001b[31m");
+  });
+
+  it("round-trips MediaWiki continuation cursors and rejects cross-list cursors", () => {
+    const cursor = encodeWikiCursor({ continue: "||", apcontinue: "Central Macatuba" });
+    expect(cursor).toBeTruthy();
+    expect(decodeWikiCursor(cursor ?? undefined, "pages")).toEqual({ continue: "||", apcontinue: "Central Macatuba" });
+    expect(() => decodeWikiCursor(cursor ?? undefined, "categories")).toThrow();
   });
 
   it("rejects malformed limits instead of parsing numeric prefixes", () => {
