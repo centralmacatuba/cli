@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { ensureConfigFile, getConfigPath, isSensitiveConfigKey, readConfig, setConfigValue, validateConfigFile, writeConfig } from "../src/core/config.js";
+import { ensureConfigFile, getConfigPath, isSensitiveConfigKey, readConfig, setConfigValue, updateConfig, validateConfigFile, writeConfig } from "../src/core/config.js";
 import { normalizeLanguage } from "../src/core/i18n.js";
 
 const temporaryDirectories: string[] = [];
@@ -124,6 +124,15 @@ describe("CLI configuration", () => {
     expect(await ensureConfigFile(path)).toBe(false);
     expect(await readFile(path, "utf8")).toBe(before);
     expect((await readConfig(path)).profiles.default?.["api.baseUrl"]).toBe("https://custom.example.invalid");
+  });
+
+  it("creates a fresh configuration directory before acquiring the update lock", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "cm-config-lock-"));
+    temporaryDirectories.push(directory);
+    const path = join(directory, "nested", "config.json");
+    const updated = await updateConfig((config) => setConfigValue(config, "api.baseUrl", "https://api.example.invalid"), true, path);
+    expect(updated.profiles.default?.["api.baseUrl"]).toBe("https://api.example.invalid");
+    expect(JSON.parse(await readFile(path, "utf8")).profiles.default["api.baseUrl"]).toBe("https://api.example.invalid");
   });
 
   it("reports malformed configuration files as invalid", async () => {
