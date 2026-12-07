@@ -21,11 +21,11 @@ async function request(params: Record<string, string>): Promise<JsonObject> {
   } catch (error) {
     throw new CliError("Não foi possível acessar a API pública da Wiki Central Macatuba.", 1);
   }
-  if (!response.ok) throw new CliError(\`A Wiki respondeu HTTP \${response.status}.\`, 1);
+  if (!response.ok) throw new CliError(`A Wiki respondeu HTTP ${response.status}.`, 1);
   const data = await response.json() as JsonObject;
   if (data.error && typeof data.error === "object") {
     const info = data.error as JsonObject;
-    throw new CliError(\`Erro MediaWiki \${String(info.code ?? "")}: \${String(info.info ?? "solicitação recusada")}\`, 1);
+    throw new CliError(`Erro MediaWiki ${String(info.code ?? "")}: ${String(info.info ?? "solicitação recusada")}`, 1);
   }
   return data;
 }
@@ -68,7 +68,7 @@ export function registerWikiCommands(program: Command): void {
       const general = query.general as JsonObject;
       const statistics = query.statistics as JsonObject | undefined;
       const report = { available: true, site: general, statistics, api: API };
-      result(this, report, \`Wiki: \${String(general.sitename ?? "Central Macatuba")}\\nVersão: \${String(general.generator ?? "desconhecida")}\\nArtigos: \${String(statistics?.articles ?? "—")}\\n\${SITE}\`);
+      result(this, report, `Wiki: ${String(general.sitename ?? "Central Macatuba")}\nVersão: ${String(general.generator ?? "desconhecida")}\nArtigos: ${String(statistics?.articles ?? "—")}\n${SITE}`);
     });
 
   wiki.command("search").description("pesquisar páginas pelo título ou conteúdo")
@@ -79,10 +79,10 @@ export function registerWikiCommands(program: Command): void {
       const pages = ((data.query as JsonObject)?.search ?? []) as JsonObject[];
       const items = pages.map((page) => ({
         pageId: page.pageid, title: page.title, snippet: htmlToText(String(page.snippet ?? "")),
-        url: \`\${SITE}/wiki/\${encodeURIComponent(String(page.title ?? "").replace(/ /g, "_"))}\`,
+        url: `${SITE}/wiki/${encodeURIComponent(String(page.title ?? "").replace(/ /g, "_"))}`,
         timestamp: page.timestamp,
       }));
-      result(command, { query: term, total: items.length, items }, items.map((item) => \`- \${item.title}\\n  \${item.snippet}\\n  \${item.url}\`).join("\\n") || "Nenhuma página encontrada.");
+      result(command, { query: term, total: items.length, items }, items.map((item) => `- ${item.title}\n  ${item.snippet}\n  ${item.url}`).join("\n") || "Nenhuma página encontrada.");
     });
 
   wiki.command("page").description("consultar o conteúdo de uma página")
@@ -90,14 +90,14 @@ export function registerWikiCommands(program: Command): void {
     .action(async function (this: Command, title: string) {
       const data = await request({ action: "parse", page: title, prop: "displaytitle|text|revid" });
       const parsed = data.parse as JsonObject | undefined;
-      if (!parsed) throw new CliError(\`Página não encontrada: \${title}\`, 2);
+      if (!parsed) throw new CliError(`Página não encontrada: ${title}`, 2);
       const htmlValue = parsed.text;
       const html = typeof htmlValue === "string" ? htmlValue : htmlValue && typeof htmlValue === "object" ? String((htmlValue as JsonObject)["*"] ?? "") : "";
       const displayTitle = String(parsed.displaytitle ?? parsed.title ?? title);
-      const url = \`\${SITE}/wiki/\${encodeURIComponent(String(parsed.title ?? title).replace(/ /g, "_"))}\`;
+      const url = `${SITE}/wiki/${encodeURIComponent(String(parsed.title ?? title).replace(/ /g, "_"))}`;
       const content = htmlToText(html);
       const report = { title: displayTitle, page: parsed.title ?? title, revisionId: parsed.revid, url, content };
-      result(command, report, \`\${displayTitle}\\n\${url}\\n\\n\${content}\`);
+      result(this, report, `${displayTitle}\n${url}\n\n${content}`);
     });
 
   wiki.command("pages").description("listar páginas da Wiki")
@@ -109,8 +109,8 @@ export function registerWikiCommands(program: Command): void {
         ...(options.prefix ? { apprefix: options.prefix } : {}),
       });
       const pages = ((data.query as JsonObject)?.allpages ?? []) as JsonObject[];
-      const items = pages.map((page) => ({ pageId: page.pageid, title: page.title, url: \`\${SITE}/wiki/\${encodeURIComponent(String(page.title ?? "").replace(/ /g, "_"))}\` }));
-      result(command, { total: items.length, items, continuation: data.continue ?? null }, items.map((item) => \`- \${item.title} · \${item.url}\`).join("\\n") || "Nenhuma página encontrada.");
+      const items = pages.map((page) => ({ pageId: page.pageid, title: page.title, url: `${SITE}/wiki/${encodeURIComponent(String(page.title ?? "").replace(/ /g, "_"))}` }));
+      result(command, { total: items.length, items, continuation: data.continue ?? null }, items.map((item) => `- ${item.title} · ${item.url}`).join("\n") || "Nenhuma página encontrada.");
     });
 
   wiki.command("categories").description("listar categorias existentes na Wiki")
@@ -119,7 +119,7 @@ export function registerWikiCommands(program: Command): void {
       const data = await request({ action: "query", list: "allcategories", aclimit: String(boundedLimit(options.limit)) });
       const categories = ((data.query as JsonObject)?.allcategories ?? []) as JsonObject[];
       const items = categories.map((category) => ({ name: category.category ?? category["*"], size: category.size, pages: category.pages, files: category.files }));
-      result(command, { total: items.length, items, continuation: data.continue ?? null }, items.map((item) => \`- \${item.name} (\${item.pages ?? 0} páginas)\`).join("\\n") || "Nenhuma categoria encontrada.");
+      result(command, { total: items.length, items, continuation: data.continue ?? null }, items.map((item) => `- ${item.name} (${item.pages ?? 0} páginas)`).join("\n") || "Nenhuma categoria encontrada.");
     });
 
   wiki.command("verify").description("verificar a API pública da Wiki e a capacidade de pesquisa")
