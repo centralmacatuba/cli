@@ -9,7 +9,7 @@ const SUBCOMMANDS: Record<string, string[]> = {
   monitor: ["status", "services", "incidents", "history", "verify"],
   "monitor history": ["--service"],
   mcraft: ["network", "maps", "mods", "signal", "p2p"],
-  "mcraft network": ["status", "list", "search", "get", "verify", "--limit", "--q", "--software", "--available-only", "--cursor"],
+  "mcraft network": ["status", "list", "search", "get", "verify", "--limit", "--q", "--software", "--available-only", "--cursor"],\n  "mcraft network search": ["--limit", "--software", "--available-only", "--cursor"],
   "mcraft maps": ["list", "search", "get", "verify", "--limit", "--category", "--tag"],
   "mcraft mods": ["list", "search", "get", "verify", "--limit", "--category", "--tag"],
   "mcraft signal": ["status", "verify"],
@@ -23,7 +23,7 @@ const SUBCOMMANDS: Record<string, string[]> = {
   "update install": ["--manager"],
   "self-update": ["--manager"],
   doctor: ["--fix"],
-  integrations: ["list"],
+  integrations: ["list", "--filter"],\n  "integrations list": ["--filter"],
   "config list": ["--all-profiles"],
 };
 
