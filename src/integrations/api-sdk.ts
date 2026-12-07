@@ -6,7 +6,7 @@ export type ApiQuery = Record<string, string | number | boolean>;
 export type ApiMethod = (query?: ApiQuery, options?: { headers?: Record<string, string> }) => Promise<unknown>;
 
 export interface ApiSdkClient {
-  [namespace: string]: any;
+  [namespace: string]: unknown;
   health: { verificar: ApiMethod };
   avisos: { verificar: ApiMethod };
   calendario: { verificar: ApiMethod; gerar: ApiMethod };
