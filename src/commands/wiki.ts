@@ -183,7 +183,7 @@ export function registerWikiCommands(program: Command): void {
       const count = parseWikiLimit(options.limit);
       const continuation = decodeWikiCursor(options.cursor, "pages");
       const prefix = options.prefix ?? continuation.prefix;
-      const { prefix: _cursorPrefix, ...apiContinuation } = continuation;
+      const apiContinuation = Object.fromEntries(Object.entries(continuation).filter(([key]) => key !== "prefix"));
       const data = await request({
         action: "query", list: "allpages", aplimit: String(count),
         ...(prefix ? { apprefix: prefix } : {}), ...apiContinuation,
