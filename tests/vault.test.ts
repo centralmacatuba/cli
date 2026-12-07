@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { decryptTokens, deleteVault, encryptTokens, loadTokens, saveTokens, type StoredTokens } from "../src/auth/vault.js";
+import { decryptTokens, deleteVault, encryptTokens, loadTokens, saveTokens, withVaultLock, type StoredTokens } from "../src/auth/vault.js";
 
 const passphrase = "a-strong-test-passphrase";
 const tokens: StoredTokens = {
@@ -46,6 +46,19 @@ describe("encrypted CM ID vault", () => {
     }
     await deleteVault(path);
     await expect(loadTokens(passphrase, path)).rejects.toThrow();
+  });
+
+  it("rejects truncated AES-GCM authentication tags", () => {
+    const envelope = encryptTokens(tokens, passphrase);
+    const truncated = { ...envelope, tag: Buffer.from(envelope.tag, "base64").subarray(0, 8).toString("base64") };
+    expect(() => decryptTokens(truncated, passphrase)).toThrow(/Unable to decrypt/);
+  });
+
+  it("creates a fresh credentials directory before acquiring its lock", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "cm-vault-lock-"));
+    directories.push(directory);
+    const path = join(directory, "new", "credentials", "id.vault.json");
+    await expect(withVaultLock(async () => "locked", path)).resolves.toBe("locked");
   });
 
   it("requires a sufficiently long passphrase", () => {
