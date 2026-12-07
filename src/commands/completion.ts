@@ -1,11 +1,11 @@
 import { Command } from "commander";
 import { writeOutput } from "../core/output.js";
 
-const ROOT = ["language", "id", "api", "doctor", "config", "status", "monitor", "mcraft", "host", "wiki", "forum", "completion", "update"];
+const ROOT = ["language", "id", "api", "doctor", "config", "status", "monitor", "mcraft", "host", "wiki", "forum", "integrations", "completion", "update", "self-update", "version"];
 const SUBCOMMANDS: Record<string, string[]> = {
   id: ["login", "whoami", "logout", "status", "verify"],
   api: ["health", "status", "servicos", "services", "endpoints", "jornal", "mapa", "calendario", "sos"],
-  config: ["path", "get", "set"],
+  config: ["path", "get", "list", "validate", "set"],
   monitor: ["status", "services", "incidents", "history", "verify"],
   "monitor history": ["--service"],
   mcraft: ["network", "maps", "mods", "signal", "p2p"],
@@ -21,6 +21,10 @@ const SUBCOMMANDS: Record<string, string[]> = {
   completion: ["bash", "zsh", "fish", "powershell"],
   update: ["check", "install"],
   "update install": ["--manager"],
+  "self-update": ["--manager"],
+  doctor: ["--fix"],
+  integrations: ["list"],
+  "config list": ["--all-profiles"],
 };
 
 export function getCompletionCandidates(previousWords: string[]): string[] {
