@@ -228,7 +228,7 @@ async function fetchUpptimeRepository(repository: string, includeSite: (site: Up
 export async function fetchUpptimeServices(group: "core" | "host" | "mcraft" | "all"): Promise<PublicServiceStatus[]> {
   const tasks: Array<Promise<PublicServiceStatus[]>> = [];
   if (group === "core" || group === "all") {
-    tasks.push(fetchUpptimeRepository(UPPTIME_REPOSITORIES.core, (site) => !isMcraftUpptimeSite(site)));
+    tasks.push(fetchUpptimeRepository(UPPTIME_REPOSITORIES.core, (site) => group === "all" || !isMcraftUpptimeSite(site)));
   }
   if (group === "host" || group === "all") {
     tasks.push(fetchUpptimeRepository(UPPTIME_REPOSITORIES.host, () => true));
