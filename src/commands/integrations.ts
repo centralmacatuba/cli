@@ -18,10 +18,10 @@ const INTEGRATIONS: Integration[] = [
   { id: "websocket-monitor", name: "WebSocket Monitor", access: "public", capabilities: ["monitor status", "services", "incidents", "history", "verify"], requirement: "documentos JSON públicos publicados no GitHub Pages" },
   { id: "mcraft-network", name: "Mcraft Network", access: "public", capabilities: ["network status", "list", "search", "get", "verify"], requirement: "API pública do diretório de proxies" },
   { id: "mcraft-catalogs", name: "Mcraft Maps e Mods", access: "public", capabilities: ["maps", "mods"], requirement: "catálogos públicos disponíveis" },
-  { id: "mcraft-realtime", name: "Mcraft Signal e P2P", access: "public", capabilities: ["signal status", "signal verify", "p2p status"], requirement: "endpoints públicos de sinalização e relay acessíveis" },
+  { id: "mcraft-realtime", name: "Mcraft Signal e P2P", access: "public", capabilities: ["signal status", "signal verify", "p2p status", "p2p verify"], requirement: "endpoints públicos de sinalização e relay acessíveis" },
   { id: "host", name: "Central Macatuba - HOST", access: "public", capabilities: ["host status", "host doctor", "host api health"], requirement: "status page e endpoint público de health" },
-  { id: "wiki", name: "Wiki", access: "public", capabilities: ["search", "page", "pages", "categories", "verify"], requirement: "Action API pública do MediaWiki" },
-  { id: "forum", name: "Fórum", access: "public", capabilities: ["categories", "topics", "search", "topic", "verify"], requirement: "endpoints JSON públicos do Discourse" },
+  { id: "wiki", name: "Wiki", access: "public", capabilities: ["status", "search", "page", "pages", "categories", "verify"], requirement: "Action API pública do MediaWiki" },
+  { id: "forum", name: "Fórum", access: "public", capabilities: ["status", "categories", "topics", "search", "topic", "verify"], requirement: "endpoints JSON públicos do Discourse" },
 ];
 
 export function getIntegrations(): Integration[] {
