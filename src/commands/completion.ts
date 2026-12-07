@@ -1,15 +1,16 @@
 import { Command } from "commander";
 import { writeOutput } from "../core/output.js";
 
-const ROOT = ["language", "id", "api", "doctor", "config", "status", "monitor", "mcraft", "host", "wiki", "forum", "completion", "update"];
+const ROOT = ["language", "id", "api", "doctor", "config", "status", "monitor", "mcraft", "host", "wiki", "forum", "integrations", "completion", "update", "self-update", "version"];
 const SUBCOMMANDS: Record<string, string[]> = {
   id: ["login", "whoami", "logout", "status", "verify"],
   api: ["health", "status", "servicos", "services", "endpoints", "jornal", "mapa", "calendario", "sos"],
-  config: ["path", "get", "set"],
-  monitor: ["status", "services", "incidents", "history"],
+  config: ["path", "get", "list", "validate", "set"],
+  monitor: ["status", "services", "incidents", "history", "verify"],
   "monitor history": ["--service"],
   mcraft: ["network", "maps", "mods", "signal", "p2p"],
-  "mcraft network": ["status", "list", "get", "verify", "--limit", "--q", "--software", "--available-only", "--cursor"],
+  "mcraft network": ["status", "list", "search", "get", "verify", "--limit", "--q", "--software", "--available-only", "--cursor"],
+  "mcraft network search": ["--limit", "--software", "--available-only", "--cursor"],
   "mcraft maps": ["list", "search", "get", "verify", "--limit", "--category", "--tag"],
   "mcraft mods": ["list", "search", "get", "verify", "--limit", "--category", "--tag"],
   "mcraft signal": ["status", "verify"],
@@ -21,6 +22,11 @@ const SUBCOMMANDS: Record<string, string[]> = {
   completion: ["bash", "zsh", "fish", "powershell"],
   update: ["check", "install"],
   "update install": ["--manager"],
+  "self-update": ["--manager"],
+  doctor: ["--fix"],
+  integrations: ["list", "--filter"],
+  "integrations list": ["--filter"],
+  "config list": ["--all-profiles"],
 };
 
 export function getCompletionCandidates(previousWords: string[]): string[] {
@@ -54,7 +60,8 @@ function zsh(): string {
     '  "' + path + '") _values command ' + values.join(" ") + " ;;",
   ).join("\n");
   return "#compdef cm centralmacatuba\nlocal path\npath=\"$' + '{(j: :)words[2,CURRENT-1]}\"\ncase \"$path\" in\n" +
-    cases + "\n  *) _values command " + ROOT.join(" ") + " ;;\nesac\n";
+    cases + "
+  *) _values command " + ROOT.join(" ") + " ;;\nesac\n";
 }
 
 function fish(): string {
@@ -75,7 +82,9 @@ function powershell(): string {
     "  param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)\n" +
     "  $elements = @($commandAst.CommandElements | ForEach-Object { $_.ToString() })\n" +
     "  $path = @($elements | Select-Object -Skip 1 | Select-Object -SkipLast 1) -join ' '\n" +
-    "  $candidates = switch ($path) {\n" + cases + "\n    default { @(" + root + ") }\n  }\n" +
+    "  $candidates = switch ($path) {\n" + cases + "
+    default { @(" + root + ") }
+  }\n" +
     '  $candidates | Where-Object { $_ -like "$wordToComplete*" } |\n' +
     "    ForEach-Object { [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_) }\n" +
     "}\n";

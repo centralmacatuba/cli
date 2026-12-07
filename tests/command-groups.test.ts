@@ -2,13 +2,15 @@ import { describe, expect, it } from "vitest";
 import { Command } from "commander";
 import { registerCompletionCommands } from "../src/commands/completion.js";
 import { registerHostCommands } from "../src/commands/host.js";
-import { registerMcraftCommands } from "../src/commands/mcraft.js";
-import { registerMonitorCommands } from "../src/commands/monitor.js";
+import { buildNetworkQuery, registerMcraftCommands } from "../src/commands/mcraft.js";
+import { inspectMonitorDocuments, registerMonitorCommands } from "../src/commands/monitor.js";
 import { registerStatusCommands } from "../src/commands/status.js";
 import { registerUpdateCommands } from "../src/commands/update.js";
 import { registerWikiCommands } from "../src/commands/wiki.js";
 import { registerForumCommands } from "../src/commands/forum.js";
+import { registerIntegrationsCommand, getIntegrations } from "../src/commands/integrations.js";
 import { getCompletionCandidates } from "../src/commands/completion.js";
+
 
 describe("ecosystem command groups", () => {
   it("registers the global operational commands", () => {
@@ -17,7 +19,7 @@ describe("ecosystem command groups", () => {
     registerMonitorCommands(program);
     registerCompletionCommands(program);
     registerUpdateCommands(program);
-    expect(program.commands.map((command) => command.name())).toEqual(["status", "monitor", "completion", "update"]);
+    expect(program.commands.map((command) => command.name())).toEqual(["status", "monitor", "completion", "update", "self-update"]);
   });
 
   it("registers Mcraft network, maps, mods and P2P without exposing Voice Chat", () => {
@@ -26,7 +28,7 @@ describe("ecosystem command groups", () => {
     const mcraft = program.commands.find((command) => command.name() === "mcraft")!;
     expect(mcraft.commands.map((command) => command.name())).toEqual(["network", "maps", "mods", "signal", "p2p"]);
     expect(mcraft.commands.find((command) => command.name() === "network")?.commands.map((command) => command.name()))
-      .toEqual(["status", "list", "get", "verify"]);
+      .toEqual(["status", "list", "search", "get", "verify"]);
   });
 
   it("registers read-only HOST health and status commands", () => {
@@ -59,5 +61,94 @@ describe("Wiki and Forum command groups", () => {
     expect(getCompletionCandidates(["wiki"])).toContain("search");
     expect(getCompletionCandidates(["forum"])).toContain("topics");
     expect(getCompletionCandidates(["mcraft", "network"])).toContain("verify");
+    expect(getCompletionCandidates(["mcraft", "network"])).toContain("search");
+    expect(getCompletionCandidates(["mcraft", "network", "search"])).toContain("--cursor");
+    expect(getCompletionCandidates(["integrations"])).toContain("--filter");
+    expect(getCompletionCandidates(["integrations", "list"])).toContain("--filter");
+    expect(getCompletionCandidates(["monitor"])).toContain("verify");
+    expect(getCompletionCandidates([])).toContain("integrations");
+    expect(getCompletionCandidates([])).toContain("self-update");
+    expect(getCompletionCandidates(["config"])).toContain("validate");
+    expect(getCompletionCandidates(["config"])).toContain("list");
+  });
+});
+
+describe("Mcraft Network search", () => {
+  it("maps search terms and filters to the public directory query", () => {
+    const query = buildNetworkQuery({ limit: "250", q: "paper survival", software: "paper", availableOnly: true, cursor: "next-page" });
+    expect(query.get("q")).toBe("paper survival");
+    expect(query.get("limit")).toBe("100");
+    expect(query.get("software")).toBe("paper");
+    expect(query.get("available_only")).toBe("true");
+    expect(query.get("cursor")).toBe("next-page");
+  });
+
+  it("uses the default limit when the supplied value is invalid", () => {
+    expect(buildNetworkQuery({ limit: "invalid" }).get("limit")).toBe("20");
+  });
+});
+
+describe("monitor verification", () => {
+  it("accepts fresh, structurally valid public documents", () => {
+    const now = Date.now();
+    const generatedAt = new Date(now - 60_000).toISOString();
+    const checks = inspectMonitorDocuments({
+      status: { schemaVersion: 1, generatedAt, overallStatus: "operational", services: [{ id: "relay", name: "Relay", status: "operational", lastCheckedAt: generatedAt, latencyMs: 42 }] },
+      history: { generatedAt, services: { relay: [[now - 60_000, 42]] } },
+      incidents: { generatedAt, incidents: [] },
+    }, {}, now);
+    expect(checks).toHaveLength(3);
+    expect(checks.every((check) => check.valid)).toBe(true);
+  });
+
+  it("rejects stale or malformed monitor documents", () => {
+    const now = Date.now();
+    const checks = inspectMonitorDocuments({
+      status: { schemaVersion: 1, generatedAt: new Date(now - 60 * 60_000).toISOString(), services: [] },
+      history: { generatedAt: new Date(now).toISOString(), services: { relay: ["invalid"] } },
+      incidents: { generatedAt: new Date(now).toISOString(), incidents: {} },
+    }, {}, now);
+    expect(checks).toHaveLength(3);
+    expect(checks.every((check) => !check.valid)).toBe(true);
+  });
+
+  it("rejects incomplete status, duplicate services, malformed incidents and invalid history ordering", () => {
+    const now = Date.now();
+    const generatedAt = new Date(now - 60_000).toISOString();
+    const checks = inspectMonitorDocuments({
+      status: {
+        schemaVersion: 1, generatedAt, overallStatus: "operational",
+        services: [
+          { id: "relay", name: "Relay", status: "operational", lastCheckedAt: generatedAt, latencyMs: 10 },
+          { id: "relay", name: "Duplicate", status: "operational", lastCheckedAt: generatedAt, latencyMs: 10 },
+        ],
+      },
+      history: { generatedAt, services: { relay: [[now, 10], [now - 1_000, 11]] } },
+      incidents: { generatedAt, incidents: [null] },
+    }, {}, now);
+    expect(checks).toHaveLength(3);
+    expect(checks.every((check) => !check.valid)).toBe(true);
+    expect(inspectMonitorDocuments({
+      status: { schemaVersion: 1, generatedAt, services: [] },
+    }, {}, now)[0]?.reason).toContain("overallStatus");
+  });
+
+  it("reports unavailable documents as failed checks", () => {
+    const checks = inspectMonitorDocuments({}, { status: "HTTP 503" });
+    expect(checks[0]).toMatchObject({ document: "status", valid: false, reason: "HTTP 503" });
+  });
+});
+
+describe("integration inventory", () => {
+  it("lists the known integrations and their access requirements", () => {
+    const program = new Command();
+    registerIntegrationsCommand(program);
+    const integrations = program.commands.find((command) => command.name() === "integrations");
+    expect(integrations).toBeDefined();
+    expect(getIntegrations().map((item) => item.id)).toEqual(expect.arrayContaining([
+      "api", "cm-id", "upptime-core", "upptime-host", "websocket-monitor",
+      "mcraft-network", "mcraft-catalogs", "mcraft-realtime", "host", "wiki", "forum",
+    ]));
+    expect(getIntegrations().find((item) => item.id === "cm-id")?.access).toBe("oidc");
   });
 });

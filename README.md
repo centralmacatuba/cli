@@ -71,9 +71,15 @@ centralmacatuba language set en
 centralmacatuba --help
 centralmacatuba --version
 centralmacatuba doctor
+centralmacatuba doctor --fix
+centralmacatuba integrations
+centralmacatuba self-update
+centralmacatuba version
 
 # Configuração local
 centralmacatuba config path
+centralmacatuba config list
+centralmacatuba config validate
 centralmacatuba config get api.baseUrl
 centralmacatuba config set api.baseUrl https://publica.api.centralmacatuba.qzz.io
 
@@ -133,6 +139,8 @@ cm --json api services
 ```
 
 ## Configuração
+
+`config list` lista os valores do perfil ativo (ou todos com `--all-profiles`) e `config validate` valida o JSON, o perfil ativo e a estrutura sem alterar o arquivo. `doctor --fix` cria somente o arquivo de configuração padrão quando ele ainda não existe; não sobrescreve arquivos inválidos nem altera configurações existentes.
 
 A configuração é armazenada em:
 
@@ -208,6 +216,7 @@ cm --json status
 # Mcraft — diretório de proxies e catálogos
 cm mcraft network status
 cm mcraft network list --limit 20
+cm mcraft network search "paper survival" --limit 10
 cm mcraft network get <proxy-id>
 cm mcraft maps list
 cm mcraft maps search parkour
@@ -231,6 +240,7 @@ cm monitor status
 cm monitor services
 cm monitor incidents
 cm monitor history
+cm monitor verify
 
 # Recursos locais
 cm completion bash
@@ -246,16 +256,20 @@ cm update check
 - `centralmacatuba/status-host` — Upptime da homepage, dashboard e dependências públicas do HOST.
 - `centralmacatuba/websocket-monitor` — status observado por sondas de protocolo, histórico e incidentes dos relays.
 
-O comando `status` diferencia indisponibilidade de dados ausentes ou desatualizados. Os percentuais do WebSocket Monitor representam a proporção das verificações efetivamente executadas, não uptime contínuo. A página pública do WebSocket Monitor precisa estar publicada e acessível para fornecer seus dados.
+O comando `monitor verify` verifica a disponibilidade, a estrutura e a atualização dos documentos `status`, `history` e `incidents` do WebSocket Monitor. Ele retorna código de saída diferente de zero quando algum documento está ausente, inválido ou com mais de 45 minutos. O comando `status` diferencia indisponibilidade de dados ausentes ou desatualizados. Os percentuais do WebSocket Monitor representam a proporção das verificações efetivamente executadas, não uptime contínuo. A página pública do WebSocket Monitor precisa estar publicada e acessível para fornecer seus dados.
 
 ### Limites de segurança das integrações
 
-A CLI consome APIs públicas do Mcraft Network, catálogos Maps/Mods e páginas públicas Upptime. O Mcraft Voice Chat não é exposto: é um serviço interno.
+A CLI consome APIs públicas do Mcraft Network, catálogos Maps/Mods e páginas públicas Upptime. `mcraft network search <termo>` usa a pesquisa textual nativa do diretório (`q`) e aceita `--limit`, `--software`, `--available-only` e `--cursor`; `network list --q` permanece disponível. O Mcraft Voice Chat não é exposto: é um serviço interno.
 
 O grupo `host` começa com consultas públicas de status e saúde. As operações autenticadas de contas, domínios, bancos, e-mail, FTP e tickets dependem de um fluxo de autenticação nativo e de contratos próprios para a CLI. O PR #18 do HOST implementa login OIDC para o aplicativo web, não uma sessão nativa da CLI. O PR #19 implementa uma API Admin HMAC servidor-servidor; seu segredo não deve ser distribuído aos usuários da CLI. Essas operações serão adicionadas quando houver uma interface de usuário segura.
 
-O comando `update check` consulta o pacote publicado no npm. A instalação automática só funciona depois que `@centralmacatuba/cli` estiver publicado.
+O comando `update check` consulta o pacote publicado no npm. `update install` e o atalho `self-update` instalam a versão mais recente com npm ou pnpm; só funcionarão após a publicação de `@centralmacatuba/cli`. `version`, `-v` e `--version` exibem a versão instalada.
 
+
+## Integrações
+
+`cm integrations` lista as integrações registradas, seu modo de acesso e os requisitos de ativação. A listagem é local e não representa uma verificação de disponibilidade em tempo real; use os comandos `verify`, `status` ou `doctor` de cada integração para testar os endpoints.
 
 ## Wiki e Fórum
 
