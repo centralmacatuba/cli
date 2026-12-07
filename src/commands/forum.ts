@@ -17,7 +17,7 @@ function isObject(value: unknown): value is JsonObject {
 }
 
 function safeTerminalText(value: string): string {
-  return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u001B]/g, (character) =>
+  return value.replace(/[\u0000-\u0009\u000B-\u001F\u007F-\u009F\u001B]/g, (character) =>
     `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
   );
 }
@@ -124,10 +124,9 @@ function topicSummary(topic: JsonObject, categories: Map<number, string> = new M
   return `- ${title} (#${id})${category ? ` · ${category}` : ""} · ${replies} ${text("respostas", "replies")}\n  ${url}`;
 }
 
-function siteSettings(data: JsonObject): JsonObject {
-  if (isObject(data.site_settings)) return data.site_settings;
-  if (isObject(data.site)) return data.site;
-  throw new CliError(text("A resposta de status do Discourse não contém as configurações do site esperadas.", "Discourse status response is missing the expected site settings."), 1);
+function siteBasicInfo(data: JsonObject): JsonObject {
+  if (typeof data.title === "string" && data.title.trim()) return data;
+  throw new CliError(text("A resposta de informações básicas do Discourse está incompleta.", "Discourse basic site information is incomplete."), 1);
 }
 
 async function fetchCategoryTopics(slug: string, id: number, count: number): Promise<JsonObject[]> {
@@ -168,10 +167,10 @@ export function registerForumCommands(program: Command): void {
 
   forum.command("status").description(text("consultar informações públicas do Fórum", "show public Forum information"))
     .action(async function (this: Command) {
-      const data = await request("/site.json");
-      const settings = siteSettings(data);
-      const title = settings.title ?? settings.site_title ?? text("Fórum Central Macatuba", "Central Macatuba Forum");
-      const description = settings.site_description ?? settings.description ?? "";
+      const data = await request("/site/basic-info.json");
+      const settings = siteBasicInfo(data);
+      const title = settings.title;
+      const description = settings.description ?? "";
       const report = { available: true, title, description, version: data.version ?? null, url: BASE };
       output(this, report, `Forum: ${String(title)}\n${String(description)}\n${BASE}`);
     });
@@ -268,15 +267,15 @@ export function registerForumCommands(program: Command): void {
   forum.command("verify").description(text("verificar endpoints públicos do Discourse", "verify public Discourse endpoints"))
     .action(async function (this: Command) {
       const [site, categories, latest] = await Promise.all([
-        request("/site.json"), request("/categories.json", { include_subcategories: "true" }), request("/latest.json", { per_page: "1" }),
+        request("/site/basic-info.json"), request("/categories.json", { include_subcategories: "true" }), request("/latest.json", { per_page: "1" }),
       ]);
-      const settings = siteSettings(site);
+      const settings = siteBasicInfo(site);
       const categoryItems = categoriesFrom(categories);
-      const hasTitle = typeof (settings.title ?? settings.site_title) === "string";
+      const hasTitle = typeof settings.title === "string" && settings.title.trim().length > 0;
       const report = {
         available: hasTitle && Array.isArray(isObject(categories.category_list) ? categories.category_list.categories : undefined)
           && isObject(latest.topic_list) && Array.isArray(latest.topic_list.topics),
-        site: settings.title ?? settings.site_title ?? null,
+        site: settings.title,
         categoriesAvailable: Array.isArray(isObject(categories.category_list) ? categories.category_list.categories : undefined),
         categoriesCount: categoryItems.length,
         topicsAvailable: isObject(latest.topic_list) && Array.isArray(latest.topic_list.topics),
