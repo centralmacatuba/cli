@@ -155,8 +155,9 @@ async function fetchTopicPosts(data: JsonObject): Promise<{ posts: JsonObject[];
   const missing = wantedIds.filter((id) => !byId.has(id));
   for (let offset = 0; offset < missing.length; offset += 20) {
     const batch = missing.slice(offset, offset + 20).map(String);
-    const response = await request("/posts.json", { "post_ids[]": batch });
-    for (const post of objectArray(response.posts)) byId.set(Number(post.id), post);
+    const response = await request(`/t/${String(data.id)}\/posts.json`, { "post_ids[]": batch });
+    const postStream = isObject(response.post_stream) ? response.post_stream : {};
+    for (const post of objectArray(postStream.posts)) byId.set(Number(post.id), post);
   }
   const ordered = wantedIds.map((id) => byId.get(id)).filter((post): post is JsonObject => Boolean(post));
   return { posts: ordered, total: ids.length, truncated: ids.length > MAX_TOPIC_POSTS || ordered.length < wantedIds.length };
@@ -271,7 +272,6 @@ export function registerForumCommands(program: Command): void {
       ]);
       const settings = siteSettings(site);
       const categoryItems = categoriesFrom(categories);
-      const latestTopics = isObject(latest.topic_list) ? objectArray(latest.topic_list.topics) : [];
       const hasTitle = typeof (settings.title ?? settings.site_title) === "string";
       const report = {
         available: hasTitle && Array.isArray(isObject(categories.category_list) ? categories.category_list.categories : undefined)
