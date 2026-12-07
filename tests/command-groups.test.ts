@@ -101,6 +101,7 @@ describe("CLI update SemVer comparison", () => {
     expect(compareVersions("1.3.0", "1.2.9")).toBeGreaterThan(0);
     expect(compareVersions("1.2.4", "1.2.3")).toBeGreaterThan(0);
     expect(compareVersions("1.2.3", "1.2.3")).toBe(0);
+    expect(compareVersions("1.2.3+build.2", "1.2.3+build.1")).toBe(0);
   });
 
   it("orders prereleases below the corresponding stable release", () => {
