@@ -182,6 +182,21 @@ describe("monitor verification", () => {
     }, {}, now)[0]?.reason).toContain("overallStatus");
   });
 
+  it("rejects malformed final history tuples and out-of-range timestamps", () => {
+    const now = Date.now();
+    const generatedAt = new Date(now - 60_000).toISOString();
+    const checks = inspectMonitorDocuments({
+      history: {
+        generatedAt,
+        services: {
+          extra: [[now - 60_000, 12, "unexpected"]],
+          invalidDate: [[Number.MAX_SAFE_INTEGER, 12]],
+        },
+      },
+    }, {}, now);
+    expect(checks.find((check) => check.document === "history")?.valid).toBe(false);
+  });
+
   it("reports unavailable documents as failed checks", () => {
     const checks = inspectMonitorDocuments({}, { status: "HTTP 503" });
     expect(checks[0]).toMatchObject({ document: "status", valid: false, reason: "HTTP 503" });
