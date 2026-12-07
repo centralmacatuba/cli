@@ -20,9 +20,9 @@ async function request(path: string, params: Record<string, string> = {}): Promi
   } catch (error) {
     throw new CliError("Não foi possível acessar a API pública do Fórum Central Macatuba.", 1);
   }
-  if (!response.ok) throw new CliError(\`O Discourse respondeu HTTP \${response.status} em \${path}.\`, 1);
+  if (!response.ok) throw new CliError(`O Discourse respondeu HTTP ${response.status} em ${path}.`, 1);
   const data = await response.json() as JsonObject;
-  if (typeof data.error === "string") throw new CliError(\`Erro Discourse: \${data.error}\`, 1);
+  if (typeof data.error === "string") throw new CliError(`Erro Discourse: ${data.error}`, 1);
   return data;
 }
 
@@ -51,8 +51,8 @@ function topicSummary(topic: JsonObject): string {
   const slug = String(topic.slug ?? "");
   const category = String(topic.category_name ?? "Sem categoria");
   const replies = Number(topic.reply_count ?? 0);
-  const url = \`\${BASE}/t/\${encodeURIComponent(slug)}/\${id}\`;
-  return \`- \${title} (#\${id}) · \${category} · \${replies} respostas\\n  \${url}\`;
+  const url = `${BASE}/t/${encodeURIComponent(slug)}/${id}`;
+  return `- ${title} (#${id}) · ${category} · ${replies} respostas\n  ${url}`;
 }
 
 export function registerForumCommands(program: Command): void {
@@ -63,7 +63,7 @@ export function registerForumCommands(program: Command): void {
       const data = await request("/site.json");
       const info = data.site as JsonObject;
       const report = { available: true, title: info.title, description: info.description, version: data.version ?? null, url: BASE };
-      output(this, report, \`Fórum: \${String(info.title ?? "Central Macatuba")}\\n\${String(info.description ?? "")}\\n\${BASE}\`);
+      output(this, report, `Fórum: ${String(info.title ?? "Central Macatuba")}\n${String(info.description ?? "")}\n${BASE}`);
     });
 
   forum.command("categories").description("listar categorias públicas do Fórum")
@@ -74,9 +74,9 @@ export function registerForumCommands(program: Command): void {
       const items = categories.map((category) => ({
         id: category.id, name: category.name, slug: category.slug, description: category.description_text ?? category.description,
         topicCount: category.topic_count, postCount: category.post_count, readRestricted: category.read_restricted,
-        url: \`\${BASE}/c/\${encodeURIComponent(String(category.slug ?? ""))}/\${category.id}\`,
+        url: `${BASE}/c/${encodeURIComponent(String(category.slug ?? ""))}/${category.id}`,
       }));
-      output(command, { total: items.length, items }, items.map((item) => \`- \${item.name} (\${item.topicCount} tópicos) · \${item.url}\`).join("\\n") || "Nenhuma categoria pública encontrada.");
+      output(command, { total: items.length, items }, items.map((item) => `- ${item.name} (${item.topicCount} tópicos) · ${item.url}`).join("\n") || "Nenhuma categoria pública encontrada.");
     });
 
   forum.command("topics").description("listar tópicos recentes ou de uma categoria")
@@ -89,14 +89,14 @@ export function registerForumCommands(program: Command): void {
         const categoriesData = await request("/categories.json");
         const categories = ((categoriesData.category_list as JsonObject)?.categories ?? []) as JsonObject[];
         const category = categories.find((item) => item.slug === options.category);
-        if (!category) throw new CliError(\`Categoria não encontrada: \${options.category}\`, 2);
-        data = await request(\`/c/\${encodeURIComponent(String(category.slug))}/\${category.id}.json\`, { page: "0" });
+        if (!category) throw new CliError(`Categoria não encontrada: ${options.category}`, 2);
+        data = await request(`/c/${encodeURIComponent(String(category.slug))}/${category.id}.json`, { page: "0" });
       } else {
         data = await request("/latest.json", { per_page: count });
       }
       const topics = ((data.topic_list as JsonObject)?.topics ?? []) as JsonObject[];
       const items = topics.slice(0, Number(count));
-      output(command, { total: topics.length, items }, items.map(topicSummary).join("\\n") || "Nenhum tópico encontrado.");
+      output(command, { total: topics.length, items }, items.map(topicSummary).join("\n") || "Nenhum tópico encontrado.");
     });
 
   forum.command("search").description("pesquisar tópicos e publicações públicas")
@@ -110,12 +110,12 @@ export function registerForumCommands(program: Command): void {
       }));
       const topics = ((data.topics ?? []) as JsonObject[]).map((topic) => ({
         id: topic.id, title: topic.title, slug: topic.slug, category: topic.category_name,
-        url: \`\${BASE}/t/\${encodeURIComponent(String(topic.slug ?? ""))}/\${topic.id}\`,
+        url: `${BASE}/t/${encodeURIComponent(String(topic.slug ?? ""))}/${topic.id}`,
       }));
       const max = limit(options.limit);
       output(command, { query: term, posts: posts.slice(0, max), topics: topics.slice(0, max) },
-        [...topics.slice(0, max).map((item) => \`- [Tópico] \${item.title} · \${item.url}\`),
-          ...posts.slice(0, max).map((item) => \`- [Publicação] \${item.topicTitle} · \${item.username}\\n  \${item.excerpt}\\n  \${item.url}\`)].join("\\n") || "Nenhum resultado encontrado.");
+        [...topics.slice(0, max).map((item) => `- [Tópico] ${item.title} · ${item.url}`),
+          ...posts.slice(0, max).map((item) => `- [Publicação] ${item.topicTitle} · ${item.username}\n  ${item.excerpt}\n  ${item.url}`)].join("\n") || "Nenhum resultado encontrado.");
     });
 
   forum.command("topic").description("consultar um tópico e suas publicações")
@@ -124,7 +124,7 @@ export function registerForumCommands(program: Command): void {
       const match = identifier.match(/^(?:[^/]+\/)?(\d+)$/);
       if (!match) throw new CliError("Informe o ID do tópico ou slug/ID.", 2);
       const id = match[1]!;
-      const data = await request(\`/t/\${id}.json\`);
+      const data = await request(`/t/${id}.json`);
       const posts = ((data.post_stream as JsonObject)?.posts ?? []) as JsonObject[];
       const first = posts[0] ?? {};
       const items = posts.map((post) => ({
@@ -133,10 +133,10 @@ export function registerForumCommands(program: Command): void {
       }));
       const report = {
         id: data.id, title: data.title, slug: data.slug, category: data.category_name,
-        replyCount: data.reply_count, url: \`\${BASE}/t/\${encodeURIComponent(String(data.slug ?? ""))}/\${data.id}\`,
+        replyCount: data.reply_count, url: `${BASE}/t/${encodeURIComponent(String(data.slug ?? ""))}/${data.id}`,
         posts: items,
       };
-      output(command, report, \`\${String(data.title ?? "Tópico")}\\n\${report.url}\\nCategoria: \${String(data.category_name ?? "—")} · Respostas: \${String(data.reply_count ?? 0)}\\n\\n\${items.map((post) => \`\${post.username} · \${post.createdAt}\\n\${post.content}\`).join("\\n\\n") || htmlToText(String(first.cooked ?? ""))}\`);
+      output(command, report, `${String(data.title ?? "Tópico")}\n${report.url}\nCategoria: ${String(data.category_name ?? "—")} · Respostas: ${String(data.reply_count ?? 0)}\n\n${items.map((post) => `${post.username} · ${post.createdAt}\n${post.content}`).join("\n\n") || htmlToText(String(first.cooked ?? ""))}`);
     });
 
   forum.command("verify").description("verificar endpoints públicos do Discourse")
