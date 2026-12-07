@@ -139,13 +139,16 @@ function zsh(): string {
 }
 
 function fish(): string {
-  const transitions = Object.entries(SUBCOMMANDS).flatMap(([parent, values]) =>
+  const transitions = [
+    ...ROOT.map((value) => "      case ':" + value + "'; set path '" + value + "'"),
+    ...Object.entries(SUBCOMMANDS).flatMap(([parent, values]) =>
     values.filter((value) => !value.startsWith("-")).map((value) => {
       const key = (parent ? parent : "") + ":" + value;
       const next = parent ? parent + " " + value : value;
       return "      case '" + key + "'; set path '" + next + "'";
     }),
-  ).join("\n");
+  ),
+  ].join("\n");
   const entries = Object.entries(SUBCOMMANDS).map(([path, values]) =>
     "complete -c cm -c centralmacatuba -f -n '__cm_cli_path | string match -q \"" + path + "\"' -a '" + values.join(" ") + "'",
   );
