@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { Command } from "commander";
 import { generateCompletionScript, registerCompletionCommands } from "../src/commands/completion.js";
 import { registerHostCommands } from "../src/commands/host.js";
-import { buildNetworkQuery, registerMcraftCommands } from "../src/commands/mcraft.js";
+import { buildNetworkQuery, completeP2PRelayServices, registerMcraftCommands } from "../src/commands/mcraft.js";
 import { inspectMonitorDocuments, registerMonitorCommands } from "../src/commands/monitor.js";
 import { registerStatusCommands } from "../src/commands/status.js";
 import { compareVersions, registerUpdateCommands } from "../src/commands/update.js";
@@ -108,6 +108,17 @@ describe("CLI update SemVer comparison", () => {
     expect(compareVersions("1.2.3", "1.2.3-rc.1")).toBeGreaterThan(0);
     expect(compareVersions("1.2.3-rc.2", "1.2.3-rc.1")).toBeGreaterThan(0);
     expect(compareVersions("1.2.3-beta.1", "1.2.3")).toBeLessThan(0);
+  });
+});
+
+describe("Mcraft P2P relay verification", () => {
+  it("keeps missing expected relays unknown instead of silently passing", () => {
+    const result = completeP2PRelayServices([
+      { id: "mcraft-p2p", name: "Mcraft P2P", state: "operational", url: "wss://example.invalid", source: "test", checkedAt: new Date().toISOString(), responseTimeMs: 10 },
+    ], "relay ausente");
+    expect(result).toHaveLength(4);
+    expect(result.find((service) => service.id === "mcraft-p2p")?.state).toBe("operational");
+    expect(result.filter((service) => service.state === "unknown")).toHaveLength(3);
   });
 });
 
