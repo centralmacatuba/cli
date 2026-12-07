@@ -38,11 +38,18 @@ async function fetchNetworkProxies(options: NetworkQueryOptions): Promise<Record
   return getJson<Record<string, unknown>>(`${NETWORK_BASE}/v1/proxies?${buildNetworkQuery(options)}`);
 }
 
+function terminalSafe(value: unknown, fallback: string): string {
+  const text = typeof value === "string" ? value : value == null ? fallback : String(value);
+  return text.replace(/[\\u0000-\\u001F\\u007F-\\u009F]/g, (character) =>
+    `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
+}
+
 function networkProxySummary(result: Record<string, unknown>): string {
   const proxies = Array.isArray(result.proxies) ? result.proxies as Array<Record<string, unknown>> : [];
   return proxies.map((proxy) =>
-    `- ${proxy.name ?? "Proxy sem nome"} · ${proxy.endpoint ?? "endpoint indisponível"} · ${proxy.players ?? "?"}/${proxy.capacity ?? "?"} jogadores`,
-  ).join("\n") || "Nenhum proxy público encontrado.";
+    `- ${terminalSafe(proxy.name, "Proxy sem nome")} · ${terminalSafe(proxy.endpoint, "endpoint indisponível")} · ${terminalSafe(proxy.players, "?")}/${terminalSafe(proxy.capacity, "?")} jogadores`,
+  ).join("\\n") || "Nenhum proxy público encontrado.";
 }
 
 function languageText(pt: string, en: string): string {
