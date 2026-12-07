@@ -44,5 +44,5 @@ export function registerIntegrationsCommand(program: Command): void {
     .action((options: { filter?: string }) => { render(Boolean(integrations.optsWithGlobals().json), options.filter); });
   integrations.command("list").description("listar integrações registradas")
     .option("--filter <term>", "filtrar por nome, tipo ou comando")
-    .action((options: { filter?: string }) => render(Boolean(integrations.optsWithGlobals().json), options.filter));
+    .action((options: { filter?: string }) => { render(Boolean(integrations.optsWithGlobals().json), options.filter); });
 }
