@@ -63,7 +63,7 @@ async function readBoundedJson(response: Response, maxBytes: number): Promise<un
   return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
 }
 
-async function request(path: string, params: Record<string, QueryValue> = {}): Promise<JsonObject> {
+async function request(path: string, params: Record<string, QueryValue> = {}, signal?: AbortSignal): Promise<JsonObject> {
   const url = new URL(path, BASE);
   for (const [key, value] of Object.entries(params)) {
     if (Array.isArray(value)) for (const item of value) url.searchParams.append(key, item);
@@ -74,7 +74,7 @@ async function request(path: string, params: Record<string, QueryValue> = {}): P
     response = await fetch(url, {
       headers: { accept: "application/json" },
       redirect: "error",
-      signal: AbortSignal.timeout(12_000),
+      signal: signal ?? AbortSignal.timeout(12_000),
       cache: "no-store",
     });
   } catch {
@@ -173,26 +173,31 @@ async function fetchCategoryTopics(slug: string, id: number, count: number): Pro
 }
 
 async function fetchTopicPosts(data: JsonObject): Promise<{ posts: JsonObject[]; total: number; truncated: boolean }> {
+  const deadline = AbortSignal.timeout(30_000);
   const stream = isObject(data.post_stream) ? data.post_stream : {};
   const initial = objectArray(stream.posts);
   const streamIds = Array.isArray(stream.stream) ? stream.stream : Array.isArray(stream.post_ids) ? stream.post_ids : [];
   const ids = [...new Set(streamIds.map(Number).filter((id) => Number.isSafeInteger(id) && id > 0))];
   if (!ids.length) {
-    const declaredTotal = Number(data.posts_count ?? (Number(data.reply_count) + 1));
-    const knownTotal = Number.isSafeInteger(declaredTotal) && declaredTotal >= 0;
-    return { posts: initial, total: knownTotal ? declaredTotal : initial.length, truncated: !knownTotal || initial.length < declaredTotal };
+    const total = Number(data.posts_count ?? (Number(data.reply_count) + 1));
+    const known = Number.isSafeInteger(total) && total >= 0;
+    return { posts: initial, total: known ? total : initial.length, truncated: !known || initial.length < total };
   }
-  const wantedIds = ids.slice(0, MAX_TOPIC_POSTS);
+  const wanted = ids.slice(0, MAX_TOPIC_POSTS);
   const byId = new Map<number, JsonObject>(initial.map((post) => [Number(post.id), post] as const));
-  const missing = wantedIds.filter((id) => !byId.has(id));
-  for (let offset = 0; offset < missing.length; offset += 20) {
-    const batch = missing.slice(offset, offset + 20).map(String);
-    const response = await request(`/t/${String(data.id)}\/posts.json`, { "post_ids[]": batch });
-    const postStream = isObject(response.post_stream) ? response.post_stream : {};
-    for (const post of objectArray(postStream.posts)) byId.set(Number(post.id), post);
+  const missing = wanted.filter((id) => !byId.has(id));
+  const batches: string[][] = [];
+  for (let offset = 0; offset < missing.length; offset += 20) batches.push(missing.slice(offset, offset + 20).map(String));
+  for (let offset = 0; offset < batches.length; offset += 3) {
+    const pages = await Promise.all(batches.slice(offset, offset + 3).map(async (batch) => {
+      const response = await request(`/t/${String(data.id)}/posts.json`, { "post_ids[]": batch }, deadline);
+      const postStream = isObject(response.post_stream) ? response.post_stream : {};
+      return objectArray(postStream.posts);
+    }));
+    for (const posts of pages) for (const post of posts) byId.set(Number(post.id), post);
   }
-  const ordered = wantedIds.map((id) => byId.get(id)).filter((post): post is JsonObject => Boolean(post));
-  return { posts: ordered, total: ids.length, truncated: ids.length > MAX_TOPIC_POSTS || ordered.length < wantedIds.length };
+  const posts = wanted.map((id) => byId.get(id)).filter((post): post is JsonObject => Boolean(post));
+  return { posts, total: ids.length, truncated: ids.length > MAX_TOPIC_POSTS || posts.length < wanted.length };
 }
 
 export function registerForumCommands(program: Command): void {
