@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { ensureConfigFile, getConfigPath, readConfig, setConfigValue, validateConfigFile, writeConfig } from "../src/core/config.js";
+import { ensureConfigFile, getConfigPath, isSensitiveConfigKey, readConfig, setConfigValue, validateConfigFile, writeConfig } from "../src/core/config.js";
 import { normalizeLanguage } from "../src/core/i18n.js";
 
 const temporaryDirectories: string[] = [];
@@ -153,6 +153,12 @@ describe("CLI configuration", () => {
       }), "utf8"),
     );
     await expect(readConfig(path)).rejects.toThrow(/invalid structure/i);
+  });
+
+  it("recognizes common credential key variants for redaction", () => {
+    for (const key of ["authorization", "smtp.passphrase", "api.key", "access_token", "refreshToken"]) {
+      expect(isSensitiveConfigKey(key)).toBe(true);
+    }
   });
 
   it("rejects secret-like configuration keys regardless of casing", () => {
