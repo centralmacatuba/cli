@@ -29,25 +29,39 @@ export function inspectMonitorDocuments(
     if (now - timestamp > MONITOR_MAX_AGE_MS) return fail("documento desatualizado (mais de 45 minutos)", generatedAt);
     if (name === "status") {
       if (document.schemaVersion !== 1 || !Array.isArray(document.services)) return fail("schemaVersion ou services incompatível", generatedAt);
+      if (typeof document.overallStatus !== "string" || !["operational", "degraded", "down", "maintenance", "unknown"].includes(document.overallStatus)) {
+        return fail("overallStatus ausente ou inválido", generatedAt);
+      }
+      const ids = new Set<string>();
       const invalid = document.services.some((service) => {
         if (!service || typeof service !== "object" || Array.isArray(service)) return true;
         const item = service as Record<string, unknown>;
-        return typeof item.id !== "string" || !item.id.trim()
-          || typeof item.name !== "string" || !item.name.trim() || !["operational", "degraded", "down", "maintenance", "unknown"].includes(String(item.status));
+        if (typeof item.id !== "string" || !item.id.trim() || ids.has(item.id)) return true;
+        ids.add(item.id);
+        const checkedAt = item.lastCheckedAt;
+        const checkedTimestamp = typeof checkedAt === "string" ? Date.parse(checkedAt) : Number.NaN;
+        const latency = item.latencyMs;
+        return typeof item.name !== "string" || !item.name.trim()
+          || !["operational", "degraded", "down", "maintenance", "unknown"].includes(String(item.status))
+          || !Number.isFinite(checkedTimestamp) || !Number.isFinite(new Date(checkedTimestamp).getTime())
+          || !(latency === null || (typeof latency === "number" && Number.isFinite(latency) && latency >= 0));
       });
-      if (invalid) return fail("um ou mais serviços possuem estrutura inválida", generatedAt);
+      if (invalid) return fail("um ou mais serviços possuem estrutura inválida ou IDs duplicados", generatedAt);
     } else if (name === "history") {
       const series = document.services;
       if (!series || typeof series !== "object" || Array.isArray(series)) return fail("services não é um objeto", generatedAt);
       const invalid = Object.values(series as Record<string, unknown>).some((samples) =>
         !Array.isArray(samples) || samples.some((sample) =>
           !Array.isArray(sample) || sample.length < 2
-          || typeof sample[0] !== "number" || !Number.isFinite(sample[0])\n          || typeof sample[1] !== "number" || !Number.isFinite(sample[1]),
+          || typeof sample[0] !== "number" || !Number.isSafeInteger(sample[0]) || !Number.isFinite(new Date(sample[0]).getTime())
+          || typeof sample[1] !== "number" || !Number.isFinite(sample[1])
+          || (sample as unknown[])[0] !== undefined && false,
         ),
       );
       if (invalid) return fail("uma ou mais séries de histórico possuem amostras inválidas", generatedAt);
-    } else if (!Array.isArray(document.incidents)) {
-      return fail("incidents não é uma lista", generatedAt);
+     } else if (!Array.isArray(document.incidents)
+      || document.incidents.some((incident) => !incident || typeof incident !== "object" || Array.isArray(incident))) {
+      return fail("incidents deve ser uma lista de objetos", generatedAt);
     }
     return { document: name, valid: true, generatedAt };
   });
@@ -68,7 +82,9 @@ export function registerMonitorCommands(program: Command): void {
     const documents: Partial<Record<MonitorDocumentName, unknown>> = {};
     const errors: Partial<Record<MonitorDocumentName, string>> = {};
     await Promise.all(names.map(async (name) => {
-      try { documents[name] = await fetchMonitorDocument<unknown>(name); }
+      try { documents[name] = await fetchMonitorDocument<unknown>(name, (document) =>
+          inspectMonitorDocuments({ [name]: document }, {}, Date.now())[0]?.valid === true,
+        ); }
       catch (error) { errors[name] = error instanceof Error ? error.message : "request failed"; }
     }));
     const checks = inspectMonitorDocuments(documents, errors);
