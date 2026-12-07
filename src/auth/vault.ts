@@ -64,9 +64,11 @@ export function decryptTokens(envelope: EncryptedVault, passphrase: string): Sto
     throw new Error("Unsupported credential vault format.");
   }
   try {
+    const tag = Buffer.from(envelope.tag, "base64");
+    if (tag.length !== 16) throw new Error("Invalid AES-GCM authentication tag length.");
     const key = scryptSync(passphrase, Buffer.from(envelope.salt, "base64"), 32);
-    const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(envelope.iv, "base64"));
-    decipher.setAuthTag(Buffer.from(envelope.tag, "base64"));
+    const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(envelope.iv, "base64"), { authTagLength: 16 });
+    decipher.setAuthTag(tag);
     let plaintext: string;
     try {
       plaintext = Buffer.concat([
@@ -123,6 +125,8 @@ function validatePassphrase(passphrase: string): void {
 }
 
 export async function withVaultLock<T>(operation: () => Promise<T>, path = getVaultPath()): Promise<T> {
+  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+  if (process.platform !== "win32") await chmod(dirname(path), 0o700);
   const lockPath = `${path}.lock`;
   const deadline = Date.now() + 15 * 60_000;
   let acquired = false;
