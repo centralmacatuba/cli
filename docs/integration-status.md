@@ -77,3 +77,12 @@ O grupo HOST expõe apenas status e health checks nesta etapa. O login OIDC do P
 - A integração é anônima e somente de leitura; não cria tópicos, respostas ou categorias e não executa moderação.
 
 As integrações são independentes do CM ID. A CLI não transmite tokens de sessão para Miraheze ou Discourse.
+
+
+## Comandos de manutenção da CLI
+
+- `self-update` é um alias de alto nível para o fluxo já existente `update install`; ambos consultam a versão publicada antes de instalar e aceitam `--manager npm|pnpm`.
+- `integrations` lista as integrações conhecidas, os modos de acesso e requisitos de ativação. A listagem é um inventário local, não uma sonda de disponibilidade.
+- `doctor --fix` cria o arquivo de configuração padrão somente quando ele está ausente. Não sobrescreve JSON inválido, não apaga perfis e não tenta corrigir incompatibilidades do Node.js.
+- `config validate` valida o arquivo persistido sem aplicar o override temporário `CM_PROFILE`; `config list` lista configurações do perfil ativo ou de todos os perfis com `--all-profiles`, sempre redigindo chaves sensíveis.
+- `version`, `-v`, `-V` e `--version` exibem a versão do pacote instalado.
