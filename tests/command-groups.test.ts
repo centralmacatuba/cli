@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 import { Command } from "commander";
 import { registerCompletionCommands } from "../src/commands/completion.js";
 import { registerHostCommands } from "../src/commands/host.js";
-import { registerMcraftCommands } from "../src/commands/mcraft.js";
-import { registerMonitorCommands } from "../src/commands/monitor.js";
+import { buildNetworkQuery, registerMcraftCommands } from "../src/commands/mcraft.js";
+import { inspectMonitorDocuments, registerMonitorCommands } from "../src/commands/monitor.js";
 import { registerStatusCommands } from "../src/commands/status.js";
 import { registerUpdateCommands } from "../src/commands/update.js";
 import { registerWikiCommands } from "../src/commands/wiki.js";
 import { registerForumCommands } from "../src/commands/forum.js";
 import { getCompletionCandidates } from "../src/commands/completion.js";
-import { inspectMonitorDocuments } from "../src/commands/monitor.js";
+
 
 describe("ecosystem command groups", () => {
   it("registers the global operational commands", () => {
@@ -65,7 +65,7 @@ describe("Wiki and Forum command groups", () => {
   });
 });
 
-describe("monitor verification", () => {
+describe("Mcraft Network search", () => {\n  it("maps search terms and filters to the public directory query", () => {\n    const query = buildNetworkQuery({ limit: "250", q: "paper survival", software: "paper", availableOnly: true, cursor: "next-page" });\n    expect(query.get("q")).toBe("paper survival");\n    expect(query.get("limit")).toBe("100");\n    expect(query.get("software")).toBe("paper");\n    expect(query.get("available_only")).toBe("true");\n    expect(query.get("cursor")).toBe("next-page");\n  });\n\n  it("uses the default limit when the supplied value is invalid", () => {\n    expect(buildNetworkQuery({ limit: "invalid" }).get("limit")).toBe("20");\n  });\n});\n\ndescribe("monitor verification", () => {
   it("accepts fresh, structurally valid public documents", () => {
     const now = Date.now();
     const generatedAt = new Date(now - 60_000).toISOString();
