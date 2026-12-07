@@ -16,7 +16,7 @@ function isObject(value: unknown): value is JsonObject {
 }
 
 function safeTerminalText(value: string): string {
-  return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u001B]/g, (character) =>
+  return value.replace(/[\u0000-\u000D\u000E-\u001F\u007F-\u009F\u001B]/g, (character) =>
     `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
   );
 }
