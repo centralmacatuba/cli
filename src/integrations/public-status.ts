@@ -29,6 +29,7 @@ const MONITOR_URLS = [
 ];
 
 function scalar(document: string, key: string): string | undefined {
+  const escapedKey = key.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\function scalar(document: string, key: string): string | undefined {
   const match = document.match(new RegExp(`^${key.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\new RegExp(`^${key}:\\s*(.*?)\\s*$`, "m")")}:\\\\s*(.*?)\\\\s*export type ServiceState = "operational" | "degraded" | "down" | "maintenance" | "unknown";
 
 export interface PublicServiceStatus {
@@ -41,6 +42,39 @@ export interface PublicServiceStatus {
   responseTimeMs: number | null;
   uptimePercent?: number | null;
   reason?: string;
+}");
+  const match = document.match(new RegExp(`^${escapedKey}:\\s*(.*?)\\s*export type ServiceState = "operational" | "degraded" | "down" | "maintenance" | "unknown";
+
+export interface PublicServiceStatus {
+  id: string;
+  name: string;
+  state: ServiceState;
+  url: string;
+  source: string;
+  checkedAt: string | null;
+  responseTimeMs: number | null;
+  uptimePercent?: number | null;
+  reason?: string;
+}
+
+export interface UpptimeSite {
+  id: string;
+  name: string;
+  url: string;
+}
+
+const RAW_BASE = "https://raw.githubusercontent.com";
+const UPPTIME_REPOSITORIES = {
+  core: "centralmacatuba/status",
+  host: "centralmacatuba/status-host",
+} as const;
+const MONITOR_URLS = [
+  "https://websocket.centralmacatuba.qzz.io/data",
+  "https://centralmacatuba.github.io/websocket-monitor/data",
+];
+
+, "m"));
+  return match?.[1]?.replace(/^["']|["']$/g, "");
 }
 
 export interface UpptimeSite {
