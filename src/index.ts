@@ -3,6 +3,9 @@ import { Command } from "commander";
 import pc from "picocolors";
 import packageJson from "../package.json" with { type: "json" };
 import { runDoctor } from "./commands/doctor.js";
+import { listConfig, validateConfig } from "./commands/config.js";
+import { registerIntegrationsCommand } from "./commands/integrations.js";
+import { writeOutput } from "./core/output.js";
 import { apiCalendarGenerate, apiEndpoints, apiRequest, API_COMMANDS } from "./commands/api.js";
 import { getConfig, setConfig, showConfigPath } from "./commands/config.js";
 import { showLanguage, changeLanguage } from "./commands/language.js";
@@ -27,11 +30,17 @@ program
   .name("centralmacatuba")
   .description(t("cli.description"))
   .version(version, "-v, --version", t("cli.version"))
+  .option("-V", "show CLI version (uppercase alias)")
   .option("--json", t("option.json"))
   .option("--profile <name>", t("option.profile"))
   .option("--verbose", t("option.verbose"))
   .option("--quiet", t("option.quiet"))
   .option("--no-color", t("option.noColor"));
+
+program.on("option:V", () => { process.stdout.write(`${version}\\n`); process.exit(0); });
+
+program.command("version").description("mostrar a versão instalada da CLI")
+  .action(() => writeOutput(program.opts().json ? { name: packageJson.name, version } : version, { json: Boolean(program.opts().json) }));
 
 program.hook("preAction", (command) => {
   const options = command.optsWithGlobals();
@@ -164,7 +173,8 @@ services.command("search")
   .action(async (term: string, options: { param?: string[] }) => { await apiRequest("servicos", "pesquisar", { q: term, ...parseParams(options.param) }, program.opts().json); });
 
 program.command("doctor").description(t("doctor.description"))
-  .action(async () => runDoctor(program.opts().json));
+  .option("--fix", "aplicar reparos locais seguros (criar configuração ausente)")
+  .action(async (options: { fix?: boolean }) => runDoctor(Boolean(program.opts().json), options.fix === true));
 
 const config = program.command("config").description(t("config.description"));
 config.command("path").description(t("config.path"))
@@ -172,11 +182,17 @@ config.command("path").description(t("config.path"))
 config.command("get").description(t("config.get"))
   .argument("<key>", t("config.key"))
   .action(async (key: string) => getConfig(key, program.opts().json));
+config.command("list").description("listar configurações do perfil ativo sem revelar dados sensíveis")
+  .option("--all-profiles", "listar também os demais perfis")
+  .action(async (options: { allProfiles?: boolean }) => listConfig(Boolean(config.optsWithGlobals().json), options.allProfiles === true));
+config.command("validate").description("validar a estrutura e os perfis do arquivo de configuração")
+  .action(async () => validateConfig(Boolean(config.optsWithGlobals().json)));
 config.command("set").description(t("config.set"))
   .argument("<key>", "chave de configuração")
   .argument("<value>", t("config.value"))
   .action(async (key: string, value: string) => setConfig(key, value, program.opts().json));
 
+registerIntegrationsCommand(program);
 registerStatusCommands(program);
 registerMonitorCommands(program);
 registerMcraftCommands(program);
@@ -191,6 +207,10 @@ const helpAlias = t("examples.alias");
 program.addHelpText("after", `
 ${helpExamples}
   $ centralmacatuba doctor       # ${t("examples.doctor")}
+  $ centralmacatuba doctor --fix
+  $ centralmacatuba integrations
+  $ centralmacatuba self-update
+  $ centralmacatuba version
   $ centralmacatuba api endpoints # ${t("examples.apiEndpoints")}
   $ centralmacatuba api health verify # ${t("examples.apiHealth")}
   $ centralmacatuba api jornal search --param q=Macatuba # ${t("examples.journal")}
@@ -210,6 +230,8 @@ ${helpExamples}
   $ centralmacatuba completion bash
   $ centralmacatuba update check
   $ centralmacatuba config path  # ${t("examples.config")}
+  $ centralmacatuba config list
+  $ centralmacatuba config validate
   $ centralmacatuba language set en # change CLI language
 
 ${helpAlias}
