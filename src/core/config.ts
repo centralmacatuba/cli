@@ -1,6 +1,6 @@
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { mkdir, readFile, rename, writeFile, rmdir, stat } from "node:fs/promises";
+import { access, mkdir, readFile, rename, writeFile, rmdir, stat } from "node:fs/promises";
 
 export interface CliConfig {
   activeProfile: string;
@@ -21,6 +21,60 @@ const SECRET_KEY_PATTERN = /(token|secret|password|api[-_]?key|credential|privat
 export function getConfigPath(env: NodeJS.ProcessEnv = process.env): string {
   const root = env.XDG_CONFIG_HOME?.trim() || join(homedir(), ".config");
   return join(root, "centralmacatuba", "config.json");
+}
+
+
+export type ConfigValidationReport = {
+  path: string;
+  exists: boolean;
+  valid: boolean;
+  activeProfile?: string;
+  profileCount: number;
+  issues: string[];
+};
+
+/** Validate the stored file itself, without applying environment profile overrides. */
+export async function validateConfigFile(path = getConfigPath()): Promise<ConfigValidationReport> {
+  try {
+    const raw = await readFile(path, "utf8");
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return { path, exists: true, valid: false, profileCount: 0, issues: ["JSON inválido."] };
+    }
+    if (!isCliConfig(parsed)) {
+      return { path, exists: true, valid: false, profileCount: 0, issues: ["Estrutura inválida, perfil ativo inexistente ou chave sensível encontrada."] };
+    }
+    return {
+      path, exists: true, valid: true, activeProfile: parsed.activeProfile,
+      profileCount: Object.keys(parsed.profiles).length, issues: [],
+    };
+  } catch (error) {
+    if (isNodeError(error) && error.code === "ENOENT") {
+      return { path, exists: false, valid: true, activeProfile: "default", profileCount: 1, issues: [] };
+    }
+    return {
+      path, exists: true, valid: false, profileCount: 0,
+      issues: [error instanceof Error ? error.message : "Não foi possível ler o arquivo."],
+    };
+  }
+}
+
+/** Create the default config only when no file exists; never overwrite malformed/user data. */
+export async function ensureConfigFile(path = getConfigPath()): Promise<boolean> {
+  try {
+    await access(path);
+    return false;
+  } catch (error) {
+    if (!isNodeError(error) || error.code !== "ENOENT") throw error;
+  }
+  await writeConfig(structuredClone(DEFAULT_CONFIG), path, false);
+  return true;
+}
+
+export function isSensitiveConfigKey(key: string): boolean {
+  return SECRET_KEY_PATTERN.test(key);
 }
 
 export async function readConfig(path = getConfigPath()): Promise<CliConfig> {
