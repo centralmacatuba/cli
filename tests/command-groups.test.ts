@@ -10,6 +10,8 @@ import { registerWikiCommands } from "../src/commands/wiki.js";
 import { registerForumCommands } from "../src/commands/forum.js";
 import { registerIntegrationsCommand, getIntegrations } from "../src/commands/integrations.js";
 import { getCompletionCandidates } from "../src/commands/completion.js";
+import { forumHtmlToText, parseForumLimit } from "../src/commands/forum.js";
+import { parseWikiLimit, wikiHtmlToText } from "../src/commands/wiki.js";
 
 
 describe("ecosystem command groups", () => {
@@ -58,8 +60,14 @@ describe("Wiki and Forum command groups", () => {
   it("offers contextual completions for Wiki, Forum and nested commands", () => {
     expect(getCompletionCandidates([])).toContain("wiki");
     expect(getCompletionCandidates([])).toContain("forum");
-    expect(getCompletionCandidates(["wiki"])).toContain("search");
-    expect(getCompletionCandidates(["forum"])).toContain("topics");
+    expect(getCompletionCandidates(["wiki"])).toEqual(["status", "search", "page", "pages", "categories", "verify"]);
+    expect(getCompletionCandidates(["wiki", "pages"])).toEqual(["--prefix", "--limit", "--cursor"]);
+    expect(getCompletionCandidates(["forum"])).toEqual(["status", "categories", "topics", "search", "topic", "verify"]);
+    expect(getCompletionCandidates(["forum", "topics"])).toEqual(["--category", "--limit"]);
+    expect(getCompletionCandidates(["forum", "search", "Macatuba", "--limit", "10"])).toEqual(["--limit"]);
+    expect(getCompletionCandidates(["mcraft", "network", "list", "--q", "proxy"])).toEqual(["--limit", "--q", "--software", "--available-only", "--cursor"]);
+    expect(getCompletionCandidates(["wiki", "pages", "--prefix", "Central"])).not.toContain("forum");
+    expect(getCompletionCandidates(["forum", "topic", "central-macatuba/42"])).toEqual([]);
     expect(getCompletionCandidates(["mcraft", "network"])).toContain("verify");
     expect(getCompletionCandidates(["mcraft", "network"])).toContain("search");
     expect(getCompletionCandidates(["mcraft", "network", "search"])).toContain("--cursor");
@@ -150,5 +158,21 @@ describe("integration inventory", () => {
       "mcraft-network", "mcraft-catalogs", "mcraft-realtime", "host", "wiki", "forum",
     ]));
     expect(getIntegrations().find((item) => item.id === "cm-id")?.access).toBe("oidc");
+  });
+});
+
+describe("public Wiki and Forum input safety", () => {
+  it("decodes decimal and hexadecimal HTML entities without passing terminal controls", () => {
+    expect(wikiHtmlToText("Macatuba&#8217;s &#x1F30E;")).toBe("Macatuba’s 🌎");
+    expect(forumHtmlToText("Forum&#8217;s &#x1F30E;\\u001b[31m")).toBe("Forum’s 🌎\\\\u001b[31m");
+  });
+
+  it("rejects malformed limits instead of parsing numeric prefixes", () => {
+    for (const invalid of ["10abc", "1.5", "0", "-2", ""]) {
+      expect(() => parseForumLimit(invalid)).toThrow();
+      expect(() => parseWikiLimit(invalid)).toThrow();
+    }
+    expect(parseForumLimit("100")).toBe(50);
+    expect(parseWikiLimit("25")).toBe(25);
   });
 });
