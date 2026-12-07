@@ -88,7 +88,7 @@ export function registerMonitorCommands(program: Command): void {
     const errors: Partial<Record<MonitorDocumentName, string>> = {};
     await Promise.all(names.map(async (name) => {
       try { documents[name] = await fetchMonitorDocument<unknown>(name, (document) =>
-          inspectMonitorDocuments({ [name]: document }, {}, Date.now())[0]?.valid === true,
+          inspectMonitorDocuments({ [name]: document }, {}, Date.now()).find((check) => check.document === name)?.valid === true,
         ); }
       catch (error) { errors[name] = error instanceof Error ? error.message : "request failed"; }
     }));
