@@ -13,7 +13,7 @@ async function checkHostApiHealth(): Promise<{ healthy: boolean; status: number 
   const input = encodeURIComponent(JSON.stringify({ json: { timestamp: Date.now() } }));
   const endpoint = `${HOST_API}/api/trpc/system.health?input=${input}`;
   try {
-    const response = await fetch(endpoint, { headers: { accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(10_000), cache: "no-store" });
+    const response = await fetch(endpoint, { headers: { accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(10_000) });
     const body: unknown = await response.json().catch(() => null);
     const data = body && typeof body === "object" ? (body as { result?: { data?: { json?: { ok?: boolean }; ok?: boolean } } }).result?.data : undefined;
     const ok = data && typeof data === "object" ? (data.json?.ok === true || data.ok === true) : false;
