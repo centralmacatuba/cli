@@ -155,7 +155,7 @@ async function fetchTopicPosts(data: JsonObject): Promise<{ posts: JsonObject[];
   const ids = [...new Set(streamIds.map(Number).filter((id) => Number.isSafeInteger(id) && id > 0))];
   if (!ids.length) return { posts: initial, total: initial.length, truncated: false };
   const wantedIds = ids.slice(0, MAX_TOPIC_POSTS);
-  const byId = new Map<number, JsonObject>(initial.map((post) => [Number(post.id), post]));
+  const byId = new Map<number, JsonObject>(initial.map((post) => [Number(post.id), post] as const));
   const missing = wantedIds.filter((id) => !byId.has(id));
   for (let offset = 0; offset < missing.length; offset += 20) {
     const batch = missing.slice(offset, offset + 20).map(String);
@@ -232,7 +232,7 @@ export function registerForumCommands(program: Command): void {
       const rawPosts = objectArray(data.posts);
       const rawTopics = objectArray(data.topics);
       const categoriesData = await request("/site.json");
-      const categoryMap = new Map(categoriesFrom(categoriesData).map((item) => [Number(item.id), String(item.name ?? "")]));
+      const categoryMap = new Map<number, string>(categoriesFrom(categoriesData).map((item) => [Number(item.id), String(item.name ?? "")] as const));
       const topicById = new Map(rawTopics.map((topic) => [Number(topic.id), topic] as const));
       const posts = rawPosts.map((post) => {
         const relatedTopic = topicById.get(Number(post.topic_id));
