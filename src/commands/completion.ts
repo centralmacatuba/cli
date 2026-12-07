@@ -2,6 +2,7 @@ import { Command } from "commander";
 import { writeOutput } from "../core/output.js";
 
 const ROOT = ["language", "id", "api", "doctor", "config", "status", "monitor", "mcraft", "host", "wiki", "forum", "integrations", "completion", "update", "self-update", "version"];
+const VALUE_OPTIONS = ["--profile", "--group", "--filter", "--limit", "--q", "--software", "--cursor", "--category", "--prefix", "--tag", "--manager", "--output", "--param", "--format", "--year", "--service"];
 const SUBCOMMANDS: Record<string, string[]> = {
   id: ["login", "whoami", "logout", "status", "verify"],
   api: ["health", "status", "servicos", "services", "endpoints", "jornal", "mapa", "calendario", "sos"],
@@ -9,16 +10,36 @@ const SUBCOMMANDS: Record<string, string[]> = {
   monitor: ["status", "services", "incidents", "history", "verify"],
   "monitor history": ["--service"],
   mcraft: ["network", "maps", "mods", "signal", "p2p"],
-  "mcraft network": ["status", "list", "search", "get", "verify", "--limit", "--q", "--software", "--available-only", "--cursor"],
+  "mcraft network": ["status", "list", "search", "get", "verify"],
+  "mcraft network status": [],
+  "mcraft network list": ["--limit", "--q", "--software", "--available-only", "--cursor"],
   "mcraft network search": ["--limit", "--software", "--available-only", "--cursor"],
-  "mcraft maps": ["list", "search", "get", "verify", "--limit", "--category", "--tag"],
-  "mcraft mods": ["list", "search", "get", "verify", "--limit", "--category", "--tag"],
+  "mcraft network get": [],
+  "mcraft network verify": [],
+  "mcraft maps": ["list", "search", "get", "verify"],
+  "mcraft maps list": ["--limit", "--category", "--tag"],
+  "mcraft maps search": ["--limit", "--category", "--tag"],
+  "mcraft mods": ["list", "search", "get", "verify"],
+  "mcraft mods list": ["--limit", "--category", "--tag"],
+  "mcraft mods search": ["--limit", "--category", "--tag"],
   "mcraft signal": ["status", "verify"],
   "mcraft p2p": ["status", "verify"],
   host: ["status", "doctor", "api"],
   "host api": ["health"],
   wiki: ["status", "search", "page", "pages", "categories", "verify"],
+  "wiki status": [],
+  "wiki search": ["--limit"],
+  "wiki page": [],
+  "wiki pages": ["--prefix", "--limit", "--cursor"],
+  "wiki categories": ["--limit", "--cursor"],
+  "wiki verify": [],
   forum: ["status", "categories", "topics", "search", "topic", "verify"],
+  "forum status": [],
+  "forum categories": [],
+  "forum topics": ["--category", "--limit"],
+  "forum search": ["--limit"],
+  "forum topic": [],
+  "forum verify": [],
   completion: ["bash", "zsh", "fish", "powershell"],
   update: ["check", "install"],
   "update install": ["--manager"],
@@ -30,22 +51,60 @@ const SUBCOMMANDS: Record<string, string[]> = {
 };
 
 export function getCompletionCandidates(previousWords: string[]): string[] {
-  const path = previousWords.filter((word) => word && !word.startsWith("-")).join(" ");
+  let path = "";
+  let skipValue = false;
+  for (const word of previousWords) {
+    if (!word) continue;
+    if (skipValue) { skipValue = false; continue; }
+    const [flag, inlineValue] = word.split("=", 2);
+    if (VALUE_OPTIONS.includes(flag!)) {
+      if (inlineValue === undefined) skipValue = true;
+      continue;
+    }
+    if (word.startsWith("-")) continue;
+    if (!path) {
+      if (ROOT.includes(word)) path = word;
+      continue;
+    }
+    if ((SUBCOMMANDS[path] ?? []).includes(word)) path += " " + word;
+  }
   return SUBCOMMANDS[path] ?? ROOT;
 }
 
-function bash(): string {
-  const cases = Object.entries(SUBCOMMANDS).map(([path, values]) =>
-    '    "' + path + '") words="' + values.join(" ") + '" ;;',
+function transitionCases(shell: "bash" | "zsh" | "powershell"): string {
+  return Object.entries(SUBCOMMANDS).flatMap(([parent, values]) =>
+    values.filter((value) => !value.startsWith("-")).map((value) => {
+      const next = parent ? parent + " " + value : value;
+      const key = (parent ? parent : "") + ":" + value;
+      if (shell === "bash" || shell === "zsh") return '    "' + key + '") path="' + next + '" ;;';
+      return "    '" + key + "' { $path = '" + next + "' }";
+    }),
   ).join("\n");
+}
+
+function candidateCases(shell: "bash" | "zsh" | "powershell"): string {
+  return Object.entries(SUBCOMMANDS).map(([path, values]) => {
+    const joined = values.join(" ");
+    if (shell === "bash") return '    "' + path + '") words="' + joined + '" ;;';
+    if (shell === "zsh") return '    "' + path + '") _values command ' + joined + " ;;";
+    return "    '" + path + "' { @(" + values.map((value) => "'" + value + "'").join(", ") + ") }";
+  }).join("\n");
+}
+
+function bash(): string {
   return [
     "_cm_complete() {",
-    '  local cur="$' + '{COMP_WORDS[COMP_CWORD]}" path="" words="' + ROOT.join(" ") + '" i',
+    '  local cur="$' + '{COMP_WORDS[COMP_CWORD]}" path="" words="' + ROOT.join(" ") + '" i word skip=0',
     "  for ((i=1; i<COMP_CWORD; i++)); do",
-    '    [[ "$' + '{COMP_WORDS[i]}" == -* ]] || path="$' + '{path:+$path }$' + '{COMP_WORDS[i]}"',
+    '    word="$' + '{COMP_WORDS[i]}"',
+    '    if ((skip)); then skip=0; continue; fi',
+    "    case \"$word\" in " + VALUE_OPTIONS.join("|") + ") skip=1; continue ;; esac",
+    '    case "$path:$word" in',
+    transitionCases("bash"),
+    "    esac",
     "  done",
     '  case "$path" in',
-    cases,
+    candidateCases("bash"),
     "    *) ;;",
     "  esac",
     '  COMPREPLY=( $(compgen -W "$words" -- "$cur") )',
@@ -56,38 +115,86 @@ function bash(): string {
 }
 
 function zsh(): string {
-  const cases = Object.entries(SUBCOMMANDS).map(([path, values]) =>
-    '  "' + path + '") _values command ' + values.join(" ") + " ;;",
-  ).join("\n");
-  return "#compdef cm centralmacatuba\nlocal path\npath=\"$' + '{(j: :)words[2,CURRENT-1]}\"\ncase \"$path\" in\n" +
-    cases + "
-  *) _values command " + ROOT.join(" ") + " ;;\nesac\n";
+  return [
+    "#compdef cm centralmacatuba",
+    "local path='' word skip=0 i",
+    "for ((i=2; i<CURRENT; i++)); do",
+    "  word=$words[i]",
+    "  if ((skip)); then skip=0; continue; fi",
+    "  case $word in " + VALUE_OPTIONS.join("|") + ") skip=1; continue ;; esac",
+    '  case "$path:$word" in',
+    transitionCases("zsh"),
+    "  esac",
+    "done",
+    'case "$path" in',
+    candidateCases("zsh"),
+    "  *) _values command " + ROOT.join(" ") + " ;;",
+    "esac",
+    "",
+  ].join("\n");
 }
 
 function fish(): string {
-  const root = "complete -c cm -c centralmacatuba -f -n '__fish_use_subcommand' -a '" + ROOT.join(" ") + "'";
-  const nested = Object.entries(SUBCOMMANDS).map(([path, values]) => {
-    const conditions = path.split(" ").map((part) => "__fish_seen_subcommand_from " + part).join("; and ");
-    return "complete -c cm -c centralmacatuba -f -n '" + conditions + "' -a '" + values.join(" ") + "'";
-  });
-  return [root, ...nested].join("\n") + "\n";
+  const transitions = Object.entries(SUBCOMMANDS).flatMap(([parent, values]) =>
+    values.filter((value) => !value.startsWith("-")).map((value) => {
+      const key = (parent ? parent : "") + ":" + value;
+      const next = parent ? parent + " " + value : value;
+      return "      case '" + key + "'; set path '" + next + "'";
+    }),
+  ).join("\n");
+  const entries = Object.entries(SUBCOMMANDS).map(([path, values]) =>
+    "complete -c cm -c centralmacatuba -f -n '__cm_cli_path | string match -q \"" + path + "\"' -a '" + values.join(" ") + "'",
+  );
+  return [
+    "function __cm_cli_path",
+    "  set -l tokens (commandline -opc)",
+    "  set -l path ''",
+    "  set -l skip 0",
+    "  for word in $tokens[2..-1]",
+    "    if test $skip -eq 1; set skip 0; continue; end",
+    "    switch $word",
+    ...VALUE_OPTIONS.map((option) => "      case '" + option + "'; set skip 1; continue"),
+    "    end",
+    "    switch \"$path:$word\"",
+    transitions,
+    "    end",
+    "  end",
+    "  echo $path",
+    "end",
+    "complete -c cm -c centralmacatuba -f -n '__cm_cli_path | string match -q \"\"' -a '" + ROOT.join(" ") + "'",
+    ...entries,
+    "",
+  ].join("\n");
 }
 
 function powershell(): string {
   const root = ROOT.map((value) => "'" + value + "'").join(", ");
-  const cases = Object.entries(SUBCOMMANDS).map(([path, values]) =>
-    "    '" + path + "' { @(" + values.map((value) => "'" + value + "'").join(", ") + ") }",
-  ).join("\n");
-  return "Register-ArgumentCompleter -CommandName cm,centralmacatuba -ScriptBlock {\n" +
-    "  param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)\n" +
-    "  $elements = @($commandAst.CommandElements | ForEach-Object { $_.ToString() })\n" +
-    "  $path = @($elements | Select-Object -Skip 1 | Select-Object -SkipLast 1) -join ' '\n" +
-    "  $candidates = switch ($path) {\n" + cases + "
-    default { @(" + root + ") }
-  }\n" +
-    '  $candidates | Where-Object { $_ -like "$wordToComplete*" } |\n' +
-    "    ForEach-Object { [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_) }\n" +
-    "}\n";
+  return [
+    "Register-ArgumentCompleter -CommandName cm,centralmacatuba -ScriptBlock {",
+    "  param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)",
+    "  $elements = @($commandAst.CommandElements | ForEach-Object { $_.ToString() })",
+    "  $last = $elements.Count",
+    "  if ($wordToComplete -ne '' -and $last -gt 1) { $last-- }",
+    "  $path = ''",
+    "  $skip = $false",
+    "  for ($i = 1; $i -lt $last; $i++) {",
+    "    $word = $elements[$i]",
+    "    if ($skip) { $skip = $false; continue }",
+    "    $flag = $word.Split('=')[0]",
+    "    if (@(" + VALUE_OPTIONS.map((value) => "'" + value + "'").join(", ") + ") -contains $flag) { if (-not $word.Contains('=')) { $skip = $true }; continue }",
+    '    switch ($path + ":" + $word) {',
+    transitionCases("powershell"),
+    "    }",
+    "  }",
+    "  $candidates = switch ($path) {",
+    candidateCases("powershell"),
+    "    default { @(" + root + ") }",
+    "  }",
+    '  $candidates | Where-Object { $_ -like "$wordToComplete*" } |',
+    "    ForEach-Object { [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_) }",
+    "}",
+    "",
+  ].join("\n");
 }
 
 export function registerCompletionCommands(program: Command): void {
@@ -96,7 +203,7 @@ export function registerCompletionCommands(program: Command): void {
     .action((shell: string) => {
       const generators: Record<string, () => string> = { bash, zsh, fish, powershell };
       const generate = generators[shell.toLowerCase()];
-      if (!generate) throw new Error("Shell inválido. Use bash, zsh, fish ou powershell.");
+      if (!generate) throw new Error("Invalid shell. Use bash, zsh, fish or powershell.");
       writeOutput(generate(), { json: false });
     });
 }
