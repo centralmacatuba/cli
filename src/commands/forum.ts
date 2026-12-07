@@ -142,7 +142,11 @@ async function fetchCategoryTopics(slug: string, id: number, count: number): Pro
     const topicList = data.topic_list;
     const batch = objectArray(topicList.topics);
     if (!batch.length) break;
-    items.push(...batch);
+    const seen = new Set(items.map((topic) => Number(topic.id)));
+    for (const topic of batch) {
+      const topicId = Number(topic.id);
+      if (!Number.isSafeInteger(topicId) || !seen.has(topicId)) { items.push(topic); if (Number.isSafeInteger(topicId)) seen.add(topicId); }
+    }
     if (batch.length < pageSize || !topicList.more_topics_url) break;
   }
   return items.slice(0, count);
@@ -153,7 +157,11 @@ async function fetchTopicPosts(data: JsonObject): Promise<{ posts: JsonObject[];
   const initial = objectArray(stream.posts);
   const streamIds = Array.isArray(stream.stream) ? stream.stream : Array.isArray(stream.post_ids) ? stream.post_ids : [];
   const ids = [...new Set(streamIds.map(Number).filter((id) => Number.isSafeInteger(id) && id > 0))];
-  if (!ids.length) return { posts: initial, total: initial.length, truncated: false };
+  if (!ids.length) {
+    const declaredTotal = Number(data.posts_count ?? (Number(data.reply_count) + 1));
+    const knownTotal = Number.isSafeInteger(declaredTotal) && declaredTotal >= 0;
+    return { posts: initial, total: knownTotal ? declaredTotal : initial.length, truncated: !knownTotal || initial.length < declaredTotal };
+  }
   const wantedIds = ids.slice(0, MAX_TOPIC_POSTS);
   const byId = new Map<number, JsonObject>(initial.map((post) => [Number(post.id), post] as const));
   const missing = wantedIds.filter((id) => !byId.has(id));
@@ -247,10 +255,11 @@ export function registerForumCommands(program: Command): void {
         id: topic.id, title: topic.title, slug: topic.slug, category: categoryName(topic, categoryMap),
         url: `${BASE}/t/${encodeURIComponent(String(topic.slug ?? ""))}/${topic.id}`,
       }));
-      const selected = [
-        ...posts.map((item) => ({ kind: "post" as const, item })),
-        ...topics.map((item) => ({ kind: "topic" as const, item })),
-      ].slice(0, max);
+      const selected: Array<{ kind: "post"; item: typeof posts[number] } | { kind: "topic"; item: typeof topics[number] }> = [];
+      for (let index = 0; selected.length < max && (index < posts.length || index < topics.length); index++) {
+        if (index < topics.length && selected.length < max) selected.push({ kind: "topic", item: topics[index]! });
+        if (index < posts.length && selected.length < max) selected.push({ kind: "post", item: posts[index]! });
+      }
       const selectedPosts = selected.filter((entry): entry is { kind: "post"; item: typeof posts[number] } => entry.kind === "post").map((entry) => entry.item);
       const selectedTopics = selected.filter((entry): entry is { kind: "topic"; item: typeof topics[number] } => entry.kind === "topic").map((entry) => entry.item);
       const results = { query: term, total: selected.length, totalAvailable: posts.length + topics.length, posts: selectedPosts, topics: selectedTopics };
