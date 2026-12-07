@@ -2,7 +2,7 @@ import { Command } from "commander";
 import { writeOutput } from "../core/output.js";
 import { getCurrentLanguage } from "../core/i18n.js";
 import {
-  fetchMonitorServices, fetchUpptimeServices, overallServiceState, unknownP2PRelayServices, filterServices,
+  fetchMonitorServices, fetchUpptimeServices, overallServiceState, unknownP2PRelayServices, selectP2PRelayServices, filterServices,
   type PublicServiceStatus,
 } from "../integrations/public-status.js";
 
@@ -25,14 +25,13 @@ export async function collectStatus(group: StatusGroup): Promise<{ group: Status
 
   if (group === "all") {
     const [core, host, monitor] = await Promise.all([
-      fetchUpptimeServices("core"),
-      fetchUpptimeServices("host"),
+      fetchUpptimeServices("all"),
       fetchMonitorServices().catch((error) => {
         sources["centralmacatuba/websocket-monitor"] = error instanceof Error ? error.message : "indisponível";
-        return [] as PublicServiceStatus[];
+        return unknownP2PRelayServices(sources["centralmacatuba/websocket-monitor"] ?? "dados do monitor indisponíveis");
       }),
     ]);
-    services.push(...core, ...host, ...monitor);
+    services.push(...core, ...monitor);
     sources["centralmacatuba/status"] = "Upptime";
     sources["centralmacatuba/status-host"] = "Upptime";
     if (monitor.length) sources["centralmacatuba/websocket-monitor"] = "WebSocket Monitor status page";
@@ -47,7 +46,9 @@ export async function collectStatus(group: StatusGroup): Promise<{ group: Status
   } else {
     services.push(...await fetchUpptimeServices("mcraft"));
     try {
-      services.push(...await fetchMonitorServices());
+      const monitorServices = await fetchMonitorServices();
+      const relays = selectP2PRelayServices(monitorServices);
+      services.push(...(relays.length ? relays : unknownP2PRelayServices("nenhum relay P2P foi publicado pelo monitor")));
       sources["centralmacatuba/websocket-monitor"] = "WebSocket Monitor status page";
     } catch (error) {
       sources["centralmacatuba/websocket-monitor"] = error instanceof Error ? error.message : "indisponível";
