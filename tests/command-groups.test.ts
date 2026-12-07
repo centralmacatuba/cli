@@ -10,7 +10,7 @@ import { registerWikiCommands } from "../src/commands/wiki.js";
 import { registerForumCommands } from "../src/commands/forum.js";
 import { registerIntegrationsCommand, getIntegrations } from "../src/commands/integrations.js";
 import { getCompletionCandidates } from "../src/commands/completion.js";
-import { forumHtmlToText, parseForumLimit } from "../src/commands/forum.js";
+import { forumHtmlToText, forumSiteBasicInfo, parseForumLimit } from "../src/commands/forum.js";
 import { parseWikiLimit, wikiHtmlToText } from "../src/commands/wiki.js";
 
 
@@ -162,6 +162,13 @@ describe("integration inventory", () => {
 });
 
 describe("public Wiki and Forum input safety", () => {
+  it("reads the documented Discourse site/basic-info.json response shape", () => {
+    expect(forumSiteBasicInfo({ title: "Central Macatuba", description: "Public community" })).toMatchObject({
+      title: "Central Macatuba", description: "Public community",
+    });
+    expect(() => forumSiteBasicInfo({ site: { title: "Legacy wrapper" } })).toThrow();
+  });
+
   it("decodes decimal and hexadecimal HTML entities without passing terminal controls", () => {
     expect(wikiHtmlToText("Macatuba&#8217;s &#x1F30E;")).toBe("Macatuba’s 🌎");
     expect(forumHtmlToText("Forum&#8217;s &#x1F30E;\u001b[31m")).toBe("Forum’s 🌎\\u001b[31m");
