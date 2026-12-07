@@ -115,7 +115,7 @@ export function registerWikiCommands(program: Command): void {
       const general = query.general;
       const statistics = isObject(query.statistics) ? query.statistics : undefined;
       const report = { available: true, site: general, statistics, api: API };
-      result(this, report, `Wiki: ${String(general.sitename)}\\n${text("Versão", "Version")}: ${String(general.generator ?? text("desconhecida", "unknown"))}\\n${text("Artigos", "Articles")}: ${String(statistics?.articles ?? "—")}\\n${SITE}`);
+      result(this, report, `Wiki: ${String(general.sitename)}\n${text("Versão", "Version")}: ${String(general.generator ?? text("desconhecida", "unknown"))}\n${text("Artigos", "Articles")}: ${String(statistics?.articles ?? "—")}\n${SITE}`);
     });
 
   wiki.command("search").description(text("pesquisar páginas pelo título ou conteúdo", "search pages by title or content"))
@@ -132,7 +132,7 @@ export function registerWikiCommands(program: Command): void {
         url: `${SITE}/wiki/${encodeURIComponent(String(page.title ?? "").replace(/ /g, "_"))}`,
         timestamp: page.timestamp,
       }));
-      result(command, { query: term, total: items.length, items }, items.map((item) => `- ${item.title}\\n  ${item.snippet}\\n  ${item.url}`).join("\\n") || text("Nenhuma página encontrada.", "No pages found."));
+      result(command, { query: term, total: items.length, items }, items.map((item) => `- ${item.title}\n  ${item.snippet}\n  ${item.url}`).join("\n") || text("Nenhuma página encontrada.", "No pages found."));
     });
 
   wiki.command("page").description(text("consultar o conteúdo de uma página", "read a page"))
@@ -147,7 +147,7 @@ export function registerWikiCommands(program: Command): void {
       const url = `${SITE}/wiki/${encodeURIComponent(String(parsed.title ?? title).replace(/ /g, "_"))}`;
       const content = wikiHtmlToText(html);
       const report = { title: displayTitle, page: parsed.title ?? title, revisionId: parsed.revid, url, content };
-      result(this, report, `${displayTitle}\\n${url}\\n\\n${content}`);
+      result(this, report, `${displayTitle}\n${url}\n\n${content}`);
     });
 
   wiki.command("pages").description(text("listar páginas da Wiki", "list Wiki pages"))
@@ -166,7 +166,7 @@ export function registerWikiCommands(program: Command): void {
       const pages = query.allpages.filter(isObject);
       const items = pages.map((page) => ({ pageId: page.pageid, title: page.title, url: `${SITE}/wiki/${encodeURIComponent(String(page.title ?? "").replace(/ /g, "_"))}` }));
       const nextCursor = encodeCursor(data.continue);
-      result(command, { total: items.length, items, nextCursor }, items.map((item) => `- ${item.title} · ${item.url}`).join("\\n") || text("Nenhuma página encontrada.", "No pages found."));
+      result(command, { total: items.length, items, nextCursor }, items.map((item) => `- ${item.title} · ${item.url}`).join("\n") || text("Nenhuma página encontrada.", "No pages found."));
     });
 
   wiki.command("categories").description(text("listar categorias existentes na Wiki", "list Wiki categories"))
@@ -181,7 +181,7 @@ export function registerWikiCommands(program: Command): void {
       const categories = query.allcategories.filter(isObject);
       const items = categories.map((category) => ({ name: category.category ?? category["*"], size: category.size, pages: category.pages, files: category.files }));
       const nextCursor = encodeCursor(data.continue);
-      result(command, { total: items.length, items, nextCursor }, items.map((item) => `- ${item.name} (${item.pages ?? 0} ${text("páginas", "pages")})`).join("\\n") || text("Nenhuma categoria encontrada.", "No categories found."));
+      result(command, { total: items.length, items, nextCursor }, items.map((item) => `- ${item.name} (${item.pages ?? 0} ${text("páginas", "pages")})`).join("\n") || text("Nenhuma categoria encontrada.", "No categories found."));
     });
 
   wiki.command("verify").description(text("verificar a API pública da Wiki e a capacidade de pesquisa", "verify the public Wiki API and search capability"))
