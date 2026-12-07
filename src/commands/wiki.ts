@@ -127,11 +127,14 @@ export function registerWikiCommands(program: Command): void {
       const query = queryObject(data);
       if (!Array.isArray(query.search)) throw new CliError(text("A Wiki retornou resultados de pesquisa em formato inválido.", "The Wiki returned an invalid search result format."), 1);
       const pages = query.search.filter(isObject);
-      const items = pages.map((page) => ({
-        pageId: page.pageid, title: page.title, snippet: wikiHtmlToText(String(page.snippet ?? "")),
-        url: `${SITE}/wiki/${encodeURIComponent(String(page.title ?? "").replace(/ /g, "_"))}`,
+      const items = pages.map((page) => {
+        const title = typeof page.title === "string" ? page.title : text("Página sem título", "Untitled page");
+        return {
+        pageId: page.pageid, title, snippet: wikiHtmlToText(typeof page.snippet === "string" ? page.snippet : ""),
+        url: `${SITE}/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}`,
         timestamp: page.timestamp,
-      }));
+      };
+      });
       result(command, { query: term, total: items.length, items }, items.map((item) => `- ${item.title}\n  ${item.snippet}\n  ${item.url}`).join("\n") || text("Nenhuma página encontrada.", "No pages found."));
     });
 
@@ -175,11 +178,14 @@ export function registerWikiCommands(program: Command): void {
     .action(async function (options: { limit: string; cursor?: string }, command: Command) {
       const count = parseWikiLimit(options.limit);
       const continuation = decodeCursor(options.cursor, ["continue", "accontinue"]);
-      const data = await request({ action: "query", list: "allcategories", aclimit: String(count), ...continuation });
+      const data = await request({ action: "query", list: "allcategories", aclimit: String(count), acprop: "size", ...continuation });
       const query = queryObject(data);
       if (!Array.isArray(query.allcategories)) throw new CliError(text("A Wiki retornou uma listagem de categorias inválida.", "The Wiki returned an invalid category listing."), 1);
       const categories = query.allcategories.filter(isObject);
-      const items = categories.map((category) => ({ name: category.category ?? category["*"], size: category.size, pages: category.pages, files: category.files }));
+      const items = categories.map((category) => ({
+        name: typeof category.category === "string" ? category.category : typeof category["*"] === "string" ? category["*"] : text("Categoria sem nome", "Unnamed category"),
+        size: category.size, pages: typeof category.pages === "number" ? category.pages : typeof category.size === "number" ? category.size : 0, files: category.files,
+      }));
       const nextCursor = encodeCursor(data.continue);
       result(command, { total: items.length, items, nextCursor }, items.map((item) => `- ${item.name} (${item.pages ?? 0} ${text("páginas", "pages")})`).join("\n") || text("Nenhuma categoria encontrada.", "No categories found."));
     });
