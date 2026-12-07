@@ -42,7 +42,7 @@ export function inspectMonitorDocuments(
       const invalid = Object.values(series as Record<string, unknown>).some((samples) =>
         !Array.isArray(samples) || samples.some((sample) =>
           !Array.isArray(sample) || sample.length < 2
-          || !Number.isFinite(Number(sample[0])) || !Number.isFinite(Number(sample[1])),
+          || typeof sample[0] !== "number" || !Number.isFinite(sample[0])\n          || typeof sample[1] !== "number" || !Number.isFinite(sample[1]),
         ),
       );
       if (invalid) return fail("uma ou mais séries de histórico possuem amostras inválidas", generatedAt);
