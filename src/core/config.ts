@@ -17,7 +17,7 @@ const DEFAULT_CONFIG: CliConfig = {
   },
 };
 
-const SECRET_KEY_PATTERN = /(?:^|[._-])(token|jwt|secret|password|passphrase|authorization|authentication|auth|cookie|credential|api[._-]?key|access[._-]?key|private[._-]?key|signing[._-]?key)(?:$|[._-])|(?:api|access|private|signing)(?:key)/i;
+const SECRET_KEY_PATTERN = /(?:^|[._-])(token|refresh[._-]?token|access[._-]?token|id[._-]?token|jwt|secret|password|passphrase|authorization|authentication|auth|cookie|credential|api[._-]?key|access[._-]?key|private[._-]?key|signing[._-]?key)(?:$|[._-])|(?:api|access|private|signing)(?:key)/i;
 
 export function getConfigPath(env: NodeJS.ProcessEnv = process.env): string {
   const root = env.XDG_CONFIG_HOME?.trim() || join(homedir(), ".config");
