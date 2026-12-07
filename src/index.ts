@@ -38,7 +38,7 @@ program
 
 
 program.command("version").description("mostrar a versão instalada da CLI")
-  .action(() => writeOutput(program.opts().json ? { name: packageJson.name, version } : version, { json: Boolean(program.opts().json) }));
+  .action(() => { writeOutput(program.opts().json ? { name: packageJson.name, version } : version, { json: Boolean(program.opts().json) }); });
 
 program.hook("preAction", (command) => {
   const options = command.optsWithGlobals();
