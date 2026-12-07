@@ -90,7 +90,8 @@ function decodeCursor(value: string | undefined, allowedKeys: string[]): Record<
   let parsed: unknown;
   try { parsed = JSON.parse(Buffer.from(value, "base64url").toString("utf8")) as unknown; }
   catch { throw new CliError(text("Cursor inválido. Use o cursor retornado pela listagem anterior.", "Invalid cursor. Use the cursor returned by the previous listing."), 2); }
-  if (!isObject(parsed) || Object.keys(parsed).some((key) => !allowedKeys.includes(key))
+  const requiredKey = allowedKeys.includes("apcontinue") ? "apcontinue" : "accontinue";
+  if (!isObject(parsed) || !Object.hasOwn(parsed, requiredKey) || Object.keys(parsed).some((key) => !allowedKeys.includes(key))
     || Object.values(parsed).some((item) => typeof item !== "string")) {
     throw new CliError(text("Cursor incompatível com esta listagem.", "Cursor is not valid for this listing."), 2);
   }
@@ -109,10 +110,10 @@ export function registerWikiCommands(program: Command): void {
     .action(async function (this: Command) {
       const data = await request({ action: "query", meta: "siteinfo", siprop: "general|statistics" });
       const query = queryObject(data);
-      if (!isObject(query.general) || typeof query.general.sitename !== "string") {
+      const general = isObject(query.general) ? query.general : undefined;
+      if (!general || typeof general.sitename !== "string") {
         throw new CliError(text("A Wiki retornou informações de site incompletas.", "The Wiki returned incomplete site information."), 1);
       }
-      const general = query.general;
       const statistics = isObject(query.statistics) ? query.statistics : undefined;
       const report = { available: true, site: general, statistics, api: API };
       result(this, report, `Wiki: ${String(general.sitename)}\n${text("Versão", "Version")}: ${String(general.generator ?? text("desconhecida", "unknown"))}\n${text("Artigos", "Articles")}: ${String(statistics?.articles ?? "—")}\n${SITE}`);
