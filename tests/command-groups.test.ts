@@ -227,7 +227,7 @@ describe("monitor verification", () => {
 });
 
 describe("integration inventory", () => {
-  it("lists the known integrations and their access requirements", () => {
+  it("lists the known integrations and their access requirements", async () => {
     const program = new Command();
     registerIntegrationsCommand(program);
     const integrations = program.commands.find((command) => command.name() === "integrations");
