@@ -4,6 +4,8 @@ import { writeOutput } from "../core/output.js";
 const ROOT = ["language", "id", "api", "doctor", "config", "status", "monitor", "mcraft", "host", "wiki", "forum", "integrations", "completion", "update", "self-update", "version"];
 const VALUE_OPTIONS = ["--profile", "--group", "--filter", "--limit", "--q", "--software", "--cursor", "--category", "--prefix", "--tag", "--manager", "--output", "--param", "--format", "--year", "--service"];
 const SUBCOMMANDS: Record<string, string[]> = {
+  language: ["set"],
+  version: [],
   id: ["login", "whoami", "logout", "status", "verify"],
   api: ["health", "status", "servicos", "services", "endpoints", "jornal", "mapa", "calendario", "sos"],
   config: ["path", "get", "list", "validate", "set"],
@@ -68,7 +70,7 @@ export function getCompletionCandidates(previousWords: string[]): string[] {
     }
     if ((SUBCOMMANDS[path] ?? []).includes(word)) path += " " + word;
   }
-  return SUBCOMMANDS[path] ?? ROOT;
+  return Object.hasOwn(SUBCOMMANDS, path) ? SUBCOMMANDS[path]! : ROOT;
 }
 
 function transitionCases(shell: "bash" | "zsh" | "powershell"): string {
