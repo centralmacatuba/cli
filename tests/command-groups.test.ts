@@ -164,7 +164,7 @@ describe("integration inventory", () => {
 describe("public Wiki and Forum input safety", () => {
   it("decodes decimal and hexadecimal HTML entities without passing terminal controls", () => {
     expect(wikiHtmlToText("Macatuba&#8217;s &#x1F30E;")).toBe("Macatuba’s 🌎");
-    expect(forumHtmlToText("Forum&#8217;s &#x1F30E;\\u001b[31m")).toBe("Forum’s 🌎\\\\u001b[31m");
+    expect(forumHtmlToText("Forum&#8217;s &#x1F30E;\u001b[31m")).toBe("Forum’s 🌎\\u001b[31m");
   });
 
   it("rejects malformed limits instead of parsing numeric prefixes", () => {
