@@ -18,13 +18,13 @@ function isObject(value: unknown): value is JsonObject {
 
 function safeTerminalText(value: string): string {
   return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u001B]/g, (character) =>
-    `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
+    `\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
   );
 }
 
 function decodeHtmlEntities(value: string): string {
   return value
-    .replace(/&#(\\d+);/g, (_, digits: string) => decodeCodePoint(Number(digits)))
+    .replace(/&#(\d+);/g, (_, digits: string) => decodeCodePoint(Number(digits)))
     .replace(/&#x([0-9a-f]+);/gi, (_, digits: string) => decodeCodePoint(Number.parseInt(digits, 16)))
     .replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">").replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'");
@@ -37,10 +37,10 @@ function decodeCodePoint(point: number): string {
 
 export function forumHtmlToText(value: string): string {
   return safeTerminalText(decodeHtmlEntities(value
-    .replace(/<(script|style)\\b[^>]*>[\\s\\S]*?<\\/\\1>/gi, "")
-    .replace(/<(br|\\/p|\\/div|\\/li|\\/h[1-6])\\b[^>]*>/gi, "\\n")
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
+    .replace(/<(br|\/p|\/div|\/li|\/h[1-6])\b[^>]*>/gi, "\n")
     .replace(/<[^>]*>/g, "")
-  ).replace(/\\n{3,}/g, "\\n\\n").trim());
+  ).replace(/\n{3,}/g, "\n\n").trim());
 }
 
 async function request(path: string, params: Record<string, QueryValue> = {}): Promise<JsonObject> {
@@ -77,7 +77,7 @@ function output(command: Command, value: unknown, human: string): void {
 }
 
 export function parseForumLimit(value: string): number {
-  if (!/^\\d+$/.test(value)) throw new CliError(text("O limite deve ser um número inteiro positivo.", "Limit must be a positive integer."), 2);
+  if (!/^\d+$/.test(value)) throw new CliError(text("O limite deve ser um número inteiro positivo.", "Limit must be a positive integer."), 2);
   const parsed = Number(value);
   if (!Number.isSafeInteger(parsed) || parsed < 1) throw new CliError(text("O limite deve ser um número inteiro positivo.", "Limit must be a positive integer."), 2);
   return Math.min(parsed, 50);
@@ -121,7 +121,7 @@ function topicSummary(topic: JsonObject, categories: Map<number, string> = new M
   const category = categoryName(topic, categories);
   const replies = Number(topic.reply_count ?? 0);
   const url = `${BASE}/t/${encodeURIComponent(slug)}/${id}`;
-  return `- ${title} (#${id})${category ? ` · ${category}` : ""} · ${replies} ${text("respostas", "replies")}\\n  ${url}`;
+  return `- ${title} (#${id})${category ? ` · ${category}` : ""} · ${replies} ${text("respostas", "replies")}\n  ${url}`;
 }
 
 function siteSettings(data: JsonObject): JsonObject {
@@ -172,13 +172,12 @@ export function registerForumCommands(program: Command): void {
       const title = settings.title ?? settings.site_title ?? text("Fórum Central Macatuba", "Central Macatuba Forum");
       const description = settings.site_description ?? settings.description ?? "";
       const report = { available: true, title, description, version: data.version ?? null, url: BASE };
-      output(this, report, `Forum: ${String(title)}\\n${String(description)}\\n${BASE}`);
+      output(this, report, `Forum: ${String(title)}\n${String(description)}\n${BASE}`);
     });
 
-  forum.command("categories").description(text("listar categorias públicas do Fórum", "list public Forum categories"))
-    .option("--include-subcategories", text("incluir subcategorias", "include subcategories"))
-    .action(async function (options: { includeSubcategories?: boolean }, command: Command) {
-      const data = await request("/categories.json", { include_subcategories: options.includeSubcategories ? "true" : "true" });
+  forum.command("categories").description(text("listar categorias públicas do Fórum, incluindo subcategorias", "list public Forum categories, including subcategories"))
+    .action(async function (command: Command) {
+      const data = await request("/categories.json", { include_subcategories: "true" });
       const categories = categoriesFrom(data);
       const items = categories.map((category) => ({
         id: category.id, name: category.name, slug: category.slug, parentCategoryId: category.parent_category_id ?? null,
@@ -186,7 +185,7 @@ export function registerForumCommands(program: Command): void {
         postCount: category.post_count, readRestricted: category.read_restricted,
         url: `${BASE}/c/${encodeURIComponent(String(category.slug ?? ""))}/${category.id}`,
       }));
-      output(command, { total: items.length, items }, items.map((item) => `- ${item.name} (${item.topicCount} ${text("tópicos", "topics")}) · ${item.url}`).join("\\n") || text("Nenhuma categoria pública encontrada.", "No public categories found."));
+      output(command, { total: items.length, items }, items.map((item) => `- ${item.name} (${item.topicCount} ${text("tópicos", "topics")}) · ${item.url}`).join("\n") || text("Nenhuma categoria pública encontrada.", "No public categories found."));
     });
 
   forum.command("topics").description(text("listar tópicos recentes ou de uma categoria", "list recent topics or topics in a category"))
@@ -208,7 +207,7 @@ export function registerForumCommands(program: Command): void {
       const items = topics;
       const categoriesData = await request("/categories.json", { include_subcategories: "true" });
       const categoryMap = new Map(categoriesFrom(categoriesData).map((item) => [Number(item.id), String(item.name ?? "")]));
-      output(command, { total: items.length, items }, items.map((item) => topicSummary(item, categoryMap)).join("\\n") || text("Nenhum tópico encontrado.", "No topics found."));
+      output(command, { total: items.length, items }, items.map((item) => topicSummary(item, categoryMap)).join("\n") || text("Nenhum tópico encontrado.", "No topics found."));
     });
 
   forum.command("search").description(text("pesquisar tópicos e publicações públicas", "search public topics and posts"))
@@ -239,14 +238,14 @@ export function registerForumCommands(program: Command): void {
       const results = { query: term, total: selected.length, totalAvailable: posts.length + topics.length, posts: selectedPosts, topics: selectedTopics };
       output(command, results, [
         ...selectedTopics.map((item) => `- [${text("Tópico", "Topic")}] ${item.title} · ${item.url}`),
-        ...selectedPosts.map((item) => `- [${text("Publicação", "Post")}] ${item.topicTitle} · ${item.username}\\n  ${item.excerpt}\\n  ${item.url}`),
-      ].join("\\n") || text("Nenhum resultado encontrado.", "No results found."));
+        ...selectedPosts.map((item) => `- [${text("Publicação", "Post")}] ${item.topicTitle} · ${item.username}\n  ${item.excerpt}\n  ${item.url}`),
+      ].join("\n") || text("Nenhum resultado encontrado.", "No results found."));
     });
 
   forum.command("topic").description(text("consultar um tópico e suas publicações", "show a topic and its posts"))
     .argument("<topic>", text("ID ou slug/ID do tópico", "topic ID or slug/ID"))
     .action(async function (this: Command, identifier: string) {
-      const match = identifier.match(/^(?:[^/]+\\/)?(\\d+)$/);
+      const match = identifier.match(/^(?:[^/]+\/)?(\d+)$/);
       if (!match) throw new CliError(text("Informe o ID do tópico ou slug/ID.", "Provide a topic ID or slug/ID."), 2);
       const id = match[1]!;
       const data = await request(`/t/${id}.json`);
@@ -262,7 +261,7 @@ export function registerForumCommands(program: Command): void {
         replyCount: data.reply_count, totalPosts: fetched.total, truncated: fetched.truncated,
         url: `${BASE}/t/${encodeURIComponent(String(data.slug ?? ""))}/${data.id}`, posts: items,
       };
-      output(this, report, `${String(data.title ?? text("Tópico", "Topic"))}\\n${report.url}\\n${text("Categoria", "Category")}: ${report.category ?? "—"} · ${text("Respostas", "Replies")}: ${String(data.reply_count ?? 0)}\\n\\n${items.map((post) => `${post.username} · ${post.createdAt}\\n${post.content}`).join("\\n\\n")}${fetched.truncated ? `\\n\\n${text("Atenção: a saída foi limitada a 200 publicações.", "Note: output was limited to 200 posts.")}` : ""}`);
+      output(this, report, `${String(data.title ?? text("Tópico", "Topic"))}\n${report.url}\n${text("Categoria", "Category")}: ${report.category ?? "—"} · ${text("Respostas", "Replies")}: ${String(data.reply_count ?? 0)}\n\n${items.map((post) => `${post.username} · ${post.createdAt}\n${post.content}`).join("\n\n")}${fetched.truncated ? `\n\n${text("Atenção: a saída foi limitada a 200 publicações.", "Note: output was limited to 200 posts.")}` : ""}`);
     });
 
   forum.command("verify").description(text("verificar endpoints públicos do Discourse", "verify public Discourse endpoints"))
