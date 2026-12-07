@@ -30,7 +30,6 @@ program
   .name("centralmacatuba")
   .description(t("cli.description"))
   .version(version, "-v, --version", t("cli.version"))
-  .option("-V", "show CLI version (uppercase alias)")
   .option("--json", t("option.json"))
   .option("--profile <name>", t("option.profile"))
   .option("--verbose", t("option.verbose"))
