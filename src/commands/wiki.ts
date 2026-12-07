@@ -147,7 +147,7 @@ export function registerWikiCommands(program: Command): void {
       const parsed = data.parse;
       const htmlValue = parsed.text;
       const html = typeof htmlValue === "string" ? htmlValue : isObject(htmlValue) ? String(htmlValue["*"] ?? "") : "";
-      const displayTitle = String(parsed.displaytitle ?? parsed.title ?? title);
+      const displayTitle = wikiHtmlToText(String(parsed.displaytitle ?? parsed.title ?? title));
       const url = `${SITE}/wiki/${encodeURIComponent(String(parsed.title ?? title).replace(/ /g, "_"))}`;
       const content = wikiHtmlToText(html);
       const report = { title: displayTitle, page: parsed.title ?? title, revisionId: parsed.revid, url, content };
@@ -168,7 +168,10 @@ export function registerWikiCommands(program: Command): void {
       const query = queryObject(data);
       if (!Array.isArray(query.allpages)) throw new CliError(text("A Wiki retornou uma listagem de páginas inválida.", "The Wiki returned an invalid page listing."), 1);
       const pages = query.allpages.filter(isObject);
-      const items = pages.map((page) => ({ pageId: page.pageid, title: page.title, url: `${SITE}/wiki/${encodeURIComponent(String(page.title ?? "").replace(/ /g, "_"))}` }));
+      const items = pages.map((page) => {
+        const title = typeof page.title === "string" ? page.title : text("Página sem título", "Untitled page");
+        return { pageId: page.pageid, title, url: `${SITE}/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}` };
+      });
       const nextCursor = encodeCursor(data.continue);
       result(command, { total: items.length, items, nextCursor }, items.map((item) => `- ${item.title} · ${item.url}`).join("\n") || text("Nenhuma página encontrada.", "No pages found."));
     });
