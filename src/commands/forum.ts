@@ -177,7 +177,7 @@ export function registerForumCommands(program: Command): void {
       const title = settings.title;
       const description = settings.description ?? "";
       const report = { available: true, title, description, version: data.version ?? null, url: BASE };
-      output(this, report, `Forum: ${String(title)}\n${String(description)}\n${BASE}`);
+      output(this, report, `${text("Fórum", "Forum")}: ${String(title)}\n${String(description)}\n${BASE}`);
     });
 
   forum.command("categories").description(text("listar categorias públicas do Fórum, incluindo subcategorias", "list public Forum categories, including subcategories"))
@@ -214,9 +214,9 @@ export function registerForumCommands(program: Command): void {
         }
         topics = objectArray(data.topic_list.topics).slice(0, count);
       }
-      const items = topics;
       const categoriesData = await request("/site.json");
       const categoryMap = new Map<number, string>(categoriesFrom(categoriesData).map((item) => [Number(item.id), String(item.name ?? "")] as const));
+      const items = topics.map((topic) => ({ ...topic, category: categoryName(topic, categoryMap) ?? null }));
       output(command, { total: items.length, items }, items.map((item) => topicSummary(item, categoryMap)).join("\n") || text("Nenhum tópico encontrado.", "No topics found."));
     });
 
