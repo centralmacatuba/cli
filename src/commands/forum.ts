@@ -221,11 +221,16 @@ export function registerForumCommands(program: Command): void {
       const rawTopics = objectArray(data.topics);
       const categoriesData = await request("/site.json");
       const categoryMap = new Map(categoriesFrom(categoriesData).map((item) => [Number(item.id), String(item.name ?? "")]));
-      const posts = rawPosts.map((post) => ({
-        postId: post.id, topicId: post.topic_id, topicTitle: post.topic_title, username: post.username,
+      const topicById = new Map(rawTopics.map((topic) => [Number(topic.id), topic] as const));
+      const posts = rawPosts.map((post) => {
+        const relatedTopic = topicById.get(Number(post.topic_id));
+        const topicSlug = String(post.slug ?? relatedTopic?.slug ?? "");
+        return {
+        postId: post.id, topicId: post.topic_id, topicTitle: post.topic_title ?? relatedTopic?.title ?? text("Tópico", "Topic"), username: post.username,
         excerpt: forumHtmlToText(String(post.blurb ?? "")),
-        url: absoluteUrl(post.post_url ?? post.url, `${BASE}/t/${encodeURIComponent(String(post.slug ?? ""))}/${post.topic_id}`),
-      }));
+        url: absoluteUrl(post.post_url ?? post.url, `${BASE}/t/${encodeURIComponent(topicSlug)}/${post.topic_id}/${post.post_number ?? ""}`),
+        };
+      });
       const topics = rawTopics.map((topic) => ({
         id: topic.id, title: topic.title, slug: topic.slug, category: categoryName(topic, categoryMap),
         url: `${BASE}/t/${encodeURIComponent(String(topic.slug ?? ""))}/${topic.id}`,
@@ -248,7 +253,8 @@ export function registerForumCommands(program: Command): void {
     .action(async function (this: Command, identifier: string) {
       const match = identifier.match(/^(?:[^/]+\/)?(\d+)$/);
       if (!match) throw new CliError(text("Informe o ID do tópico ou slug/ID.", "Provide a topic ID or slug/ID."), 2);
-      const id = match[1]!;
+      const id = match?.[1];
+      if (!id) throw new CliError(text("ID de tópico inválido.", "Invalid topic ID."), 2);
       const data = await request(`/t/${id}.json`);
       if (!isObject(data.post_stream)) throw new CliError(text("O Discourse retornou um tópico em formato inválido.", "Discourse returned an invalid topic response."), 1);
       const fetched = await fetchTopicPosts(data);
