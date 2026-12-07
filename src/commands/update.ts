@@ -70,5 +70,5 @@ export function registerUpdateCommands(program: Command): void {
 
   program.command("self-update").description("atalho para instalar a versão mais recente da CLI")
     .option("--manager <manager>", "npm ou pnpm", "npm")
-    .action(async (options: { manager: string }) => installLatest(options.manager, Boolean(program.opts().json)));
+    .action(async (options: { manager: string }) => installLatest(options.manager, Boolean(program.optsWithGlobals().json)));
 }
