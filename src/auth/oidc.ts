@@ -358,6 +358,10 @@ export async function whoAmICmId(json = false): Promise<void> {
   return withVaultLock(() => whoAmICmIdLocked(json));
 }
 
+export function assertVaultMatchesProfile(stored: StoredTokens, issuer: string, clientId: string): void {
+  assertVaultMatchesProfile(stored, issuer, clientId);
+}
+
 async function logoutFromCmIdLocked(json = false): Promise<void> {
   const { issuer, clientId } = await getSettings();
   const passphrase = await resolveVaultPassphrase(false);
