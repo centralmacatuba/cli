@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Command } from "commander";
-import { registerCompletionCommands } from "../src/commands/completion.js";
+import { generateCompletionScript, registerCompletionCommands } from "../src/commands/completion.js";
 import { registerHostCommands } from "../src/commands/host.js";
 import { buildNetworkQuery, registerMcraftCommands } from "../src/commands/mcraft.js";
 import { inspectMonitorDocuments, registerMonitorCommands } from "../src/commands/monitor.js";
@@ -57,7 +57,21 @@ describe("Wiki and Forum command groups", () => {
     expect(forum.commands.map((command) => command.name())).toEqual(["status", "categories", "topics", "search", "topic", "verify"]);
   });
 
+  it("generates contextual completion scripts for all supported shells", () => {
+    for (const shell of ["bash", "zsh", "fish", "powershell"]) {
+      const script = generateCompletionScript(shell);
+      expect(script).toContain("wiki");
+      expect(script).toContain("forum");
+      expect(script).toContain("categories");
+      expect(script).toContain("verify");
+    }
+    expect(generateCompletionScript("bash")).toContain("wiki pages");
+    expect(generateCompletionScript("fish")).toContain("forum topics");
+  });
+
   it("offers contextual completions for Wiki, Forum and nested commands", () => {
+    expect(getCompletionCandidates(["language"])).toEqual(["set"]);
+    expect(getCompletionCandidates(["version"])).toEqual([]);
     expect(getCompletionCandidates([])).toContain("wiki");
     expect(getCompletionCandidates([])).toContain("forum");
     expect(getCompletionCandidates(["wiki"])).toEqual(["status", "search", "page", "pages", "categories", "verify"]);
