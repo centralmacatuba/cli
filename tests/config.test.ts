@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -112,8 +112,15 @@ describe("CLI configuration", () => {
     temporaryDirectories.push(directory);
     const path = join(directory, "config.json");
     expect(await ensureConfigFile(path)).toBe(true);
+    const userConfig = {
+      activeProfile: "default",
+      profiles: { default: { "api.baseUrl": "https://custom.example.invalid" } },
+    };
+    await writeFile(path, JSON.stringify(userConfig), "utf8");
+    const before = await readFile(path, "utf8");
     expect(await ensureConfigFile(path)).toBe(false);
-    expect((await readConfig(path)).activeProfile).toBe("default");
+    expect(await readFile(path, "utf8")).toBe(before);
+    expect((await readConfig(path)).profiles.default?.["api.baseUrl"]).toBe("https://custom.example.invalid");
   });
 
   it("reports malformed configuration files as invalid", async () => {
@@ -122,6 +129,16 @@ describe("CLI configuration", () => {
     const path = join(directory, "invalid.json");
     await import("node:fs/promises").then(({ writeFile }) => writeFile(path, "{ invalid", "utf8"));
     await expect(readConfig(path)).rejects.toThrow();
+    expect((await validateConfigFile(path)).valid).toBe(false);
+  });
+
+  it("rejects array-shaped profile maps and profile values", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "cm-cli-"));
+    temporaryDirectories.push(directory);
+    const path = join(directory, "config.json");
+    await writeFile(path, JSON.stringify({ activeProfile: "default", profiles: [] }), "utf8");
+    expect((await validateConfigFile(path)).valid).toBe(false);
+    await writeFile(path, JSON.stringify({ activeProfile: "default", profiles: { default: [] } }), "utf8");
     expect((await validateConfigFile(path)).valid).toBe(false);
   });
 
