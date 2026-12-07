@@ -1,5 +1,3 @@
-import { access } from "node:fs/promises";
-import { constants } from "node:fs";
 import { ensureConfigFile, getConfigPath, validateConfigFile } from "../core/config.js";
 import { writeOutput } from "../core/output.js";
 import { getCurrentLanguage } from "../core/i18n.js";
