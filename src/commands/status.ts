@@ -24,7 +24,7 @@ export async function collectStatus(group: StatusGroup): Promise<{ group: Status
   const sources: Record<string, string> = {};
 
   if (group === "all") {
-    const [core, host, monitor] = await Promise.all([
+    const [core, monitor] = await Promise.all([
       fetchUpptimeServices("all"),
       fetchMonitorServices().catch((error) => {
         sources["centralmacatuba/websocket-monitor"] = error instanceof Error ? error.message : "indisponível";
