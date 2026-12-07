@@ -136,7 +136,10 @@ async function fetchCategoryTopics(slug: string, id: number, count: number): Pro
   const pageSize = 30;
   for (let page = 0; page < 10 && items.length < count; page++) {
     const data = await request(`/c/${encodeURIComponent(slug)}/${id}.json`, { page: String(page), per_page: String(pageSize) });
-    const topicList = isObject(data.topic_list) ? data.topic_list : {};
+    if (!isObject(data.topic_list) || !Array.isArray(data.topic_list.topics)) {
+      throw new CliError(text("O Discourse retornou uma página de tópicos inválida.", "Discourse returned an invalid topic page."), 1);
+    }
+    const topicList = data.topic_list;
     const batch = objectArray(topicList.topics);
     if (!batch.length) break;
     items.push(...batch);
