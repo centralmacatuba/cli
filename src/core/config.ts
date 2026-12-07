@@ -16,7 +16,7 @@ const DEFAULT_CONFIG: CliConfig = {
   },
 };
 
-const SECRET_KEY_PATTERN = /(token|secret|password|api[-_]?key|credential|private[-_]?key|signing[-_]?key|privatekey|signingkey)/i;
+const SECRET_KEY_PATTERN = /(token|secret|password|passphrase|authorization|auth(?:entication)?|api[._-]?key|access[._-]?key|credential|private[._-]?key|signing[._-]?key|privatekey|signingkey)/i;
 
 export function getConfigPath(env: NodeJS.ProcessEnv = process.env): string {
   const root = env.XDG_CONFIG_HOME?.trim() || join(homedir(), ".config");
@@ -61,16 +61,51 @@ export async function validateConfigFile(path = getConfigPath()): Promise<Config
   }
 }
 
-/** Create the default config only when no file exists; never overwrite malformed/user data. */
+/** Create the default config only when no file exists; serialize with all config writers. */
 export async function ensureConfigFile(path = getConfigPath()): Promise<boolean> {
-  try {
-    await access(path);
-    return false;
-  } catch (error) {
-    if (!isNodeError(error) || error.code !== "ENOENT") throw error;
+  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+  const lockPath = `${path}.lock`;
+  const deadline = Date.now() + 10_000;
+  let acquired = false;
+  while (!acquired) {
+    try {
+      await mkdir(lockPath, { mode: 0o700 });
+      acquired = true;
+    } catch (error) {
+      if (!isNodeError(error) || error.code !== "EEXIST") throw error;
+      try {
+        const lock = await stat(lockPath);
+        if (Date.now() - lock.mtimeMs > 30_000) {
+          await rmdir(lockPath).catch(() => undefined);
+          continue;
+        }
+      } catch (statError) {
+        if (isNodeError(statError) && statError.code === "ENOENT") continue;
+        throw statError;
+      }
+      if (Date.now() >= deadline) throw new Error("Timed out waiting for the configuration lock.");
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
   }
-  await writeConfig(structuredClone(DEFAULT_CONFIG), path, false);
-  return true;
+  try {
+    try {
+      await access(path);
+      return false;
+    } catch (error) {
+      if (!isNodeError(error) || error.code !== "ENOENT") throw error;
+    }
+    try {
+      await writeFile(path, `${JSON.stringify(DEFAULT_CONFIG, null, 2)}\\n`, {
+        encoding: "utf8", mode: 0o600, flag: "wx",
+      });
+      return true;
+    } catch (error) {
+      if (isNodeError(error) && error.code === "EEXIST") return false;
+      throw error;
+    }
+  } finally {
+    await rmdir(lockPath).catch(() => undefined);
+  }
 }
 
 export function isSensitiveConfigKey(key: string): boolean {
@@ -178,14 +213,15 @@ export function setConfigValue(config: CliConfig, key: string, value: string): C
 }
 
 function isCliConfig(value: unknown): value is CliConfig {
-  if (!value || typeof value !== "object") return false;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const candidate = value as Partial<CliConfig>;
-  if (typeof candidate.activeProfile !== "string" || !candidate.profiles || typeof candidate.profiles !== "object") return false;
+  if (typeof candidate.activeProfile !== "string" || !candidate.profiles
+    || typeof candidate.profiles !== "object" || Array.isArray(candidate.profiles)) return false;
   if (candidate.language !== undefined && candidate.language !== "pt-BR" && candidate.language !== "en") return false;
   const profiles = candidate.profiles as Record<string, unknown>;
   return Object.values(profiles).every((profile) =>
     Boolean(profile) &&
-    typeof profile === "object" &&
+    typeof profile === "object" && !Array.isArray(profile) &&
     Object.entries(profile as Record<string, unknown>).every(([key, entry]) =>
       typeof entry === "string" && !SECRET_KEY_PATTERN.test(key),
     ),
