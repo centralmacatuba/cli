@@ -63,7 +63,7 @@ async function request(params: Record<string, string>): Promise<JsonObject> {
   try { parsed = await response.json() as unknown; }
   catch { throw new CliError(text("A Wiki retornou uma resposta JSON inválida.", "The Wiki returned an invalid JSON response."), 1); }
   if (!isObject(parsed)) throw new CliError(text("A Wiki retornou uma estrutura JSON inválida.", "The Wiki returned an invalid JSON structure."), 1);
-  if (isObject(parsed.error)) throw new CliError(text("A API MediaWiki rejeitou a solicitação.", "The MediaWiki API rejected the request."), 1);
+  if (parsed.error) throw new CliError(text("A API MediaWiki rejeitou a solicitação.", "The MediaWiki API rejected the request."), 1);
   return parsed;
 }
 
