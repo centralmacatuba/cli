@@ -174,7 +174,42 @@ export async function fetchUpptimeServices(group: "core" | "host" | "mcraft" | "
   return (await Promise.all(tasks)).flat();
 }
 
-export async function fetchMonitorDocument<T>(name: "status" | "history" | "incidents"): Promise<T> {
+const MONITOR_DOCUMENT_MAX_BYTES = 2 * 1024 * 1024;
+
+async function readMonitorJson(response: Response): Promise<unknown> {
+  const declaredLength = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declaredLength) && declaredLength > MONITOR_DOCUMENT_MAX_BYTES) {
+    throw new Error("documento excede o limite de 2 MiB");
+  }
+  if (!response.body) throw new Error("resposta sem corpo");
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MONITOR_DOCUMENT_MAX_BYTES) {
+        await reader.cancel();
+        throw new Error("documento excede o limite de 2 MiB");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  try { return JSON.parse(new TextDecoder().decode(bytes)) as unknown; }
+  catch { throw new Error("JSON inválido"); }
+}
+
+export async function fetchMonitorDocument<T>(
+  name: "status" | "history" | "incidents",
+  validate?: (document: unknown) => boolean,
+): Promise<T> {
   let lastError: unknown;
   for (const base of MONITOR_URLS) {
     try {
@@ -185,12 +220,14 @@ export async function fetchMonitorDocument<T>(name: "status" | "history" | "inci
         cache: "no-store",
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      return await response.json() as T;
+      const document = await readMonitorJson(response);
+      if (validate && !validate(document)) throw new Error("documento desatualizado ou incompatível com o schema");
+      return document as T;
     } catch (error) {
       lastError = error;
     }
   }
-  throw new Error(`WebSocket Monitor ainda não publicou os dados públicos (${lastError instanceof Error ? lastError.message : "sem resposta"}).`);
+  throw new Error(`WebSocket Monitor ainda não publicou dados públicos válidos (${lastError instanceof Error ? lastError.message : "sem resposta"}).`);
 }
 
 export interface MonitorService {
