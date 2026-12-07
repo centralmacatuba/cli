@@ -178,7 +178,7 @@ export function registerForumCommands(program: Command): void {
 
   forum.command("categories").description(text("listar categorias públicas do Fórum, incluindo subcategorias", "list public Forum categories, including subcategories"))
     .action(async function (command: Command) {
-      const data = await request("/categories.json", { include_subcategories: "true" });
+      const data = await request("/site.json");
       const categories = categoriesFrom(data);
       const items = categories.map((category) => ({
         id: category.id, name: category.name, slug: category.slug, parentCategoryId: category.parent_category_id ?? null,
@@ -196,7 +196,7 @@ export function registerForumCommands(program: Command): void {
       const count = parseForumLimit(options.limit);
       let topics: JsonObject[];
       if (options.category) {
-        const categoriesData = await request("/categories.json", { include_subcategories: "true" });
+        const categoriesData = await request("/site.json");
         const category = categoriesFrom(categoriesData).find((item) => item.slug === options.category);
         if (!category) throw new CliError(text(`Categoria não encontrada: ${options.category}`, `Category not found: ${options.category}`), 2);
         topics = await fetchCategoryTopics(String(category.slug), Number(category.id), count);
@@ -206,7 +206,7 @@ export function registerForumCommands(program: Command): void {
         topics = objectArray(topicList.topics).slice(0, count);
       }
       const items = topics;
-      const categoriesData = await request("/categories.json", { include_subcategories: "true" });
+      const categoriesData = await request("/site.json");
       const categoryMap = new Map<number, string>(categoriesFrom(categoriesData).map((item) => [Number(item.id), String(item.name ?? "")] as const));
       output(command, { total: items.length, items }, items.map((item) => topicSummary(item, categoryMap)).join("\n") || text("Nenhum tópico encontrado.", "No topics found."));
     });
@@ -219,7 +219,7 @@ export function registerForumCommands(program: Command): void {
       const data = await request("/search.json", { q: term });
       const rawPosts = objectArray(data.posts);
       const rawTopics = objectArray(data.topics);
-      const categoriesData = await request("/categories.json", { include_subcategories: "true" });
+      const categoriesData = await request("/site.json");
       const categoryMap = new Map(categoriesFrom(categoriesData).map((item) => [Number(item.id), String(item.name ?? "")]));
       const posts = rawPosts.map((post) => ({
         postId: post.id, topicId: post.topic_id, topicTitle: post.topic_title, username: post.username,
@@ -252,7 +252,7 @@ export function registerForumCommands(program: Command): void {
       const data = await request(`/t/${id}.json`);
       if (!isObject(data.post_stream)) throw new CliError(text("O Discourse retornou um tópico em formato inválido.", "Discourse returned an invalid topic response."), 1);
       const fetched = await fetchTopicPosts(data);
-      const categoriesData = await request("/categories.json", { include_subcategories: "true" });
+      const categoriesData = await request("/site.json");
       const categoryMap = new Map(categoriesFrom(categoriesData).map((item) => [Number(item.id), String(item.name ?? "")]));
       const items = fetched.posts.map((post) => ({
         id: post.id, postNumber: post.post_number, username: post.username, createdAt: post.created_at,
@@ -269,16 +269,18 @@ export function registerForumCommands(program: Command): void {
   forum.command("verify").description(text("verificar endpoints públicos do Discourse", "verify public Discourse endpoints"))
     .action(async function (this: Command) {
       const [site, categories, latest] = await Promise.all([
-        request("/site/basic-info.json"), request("/categories.json", { include_subcategories: "true" }), request("/latest.json", { per_page: "1" }),
+        request("/site/basic-info.json"), request("/site.json"), request("/latest.json", { per_page: "1" }),
       ]);
       const settings = siteBasicInfo(site);
       const categoryItems = categoriesFrom(categories);
       const hasTitle = typeof settings.title === "string" && settings.title.trim().length > 0;
+      const hasCategories = categoriesFrom(categories).length >= 0
+        && (Array.isArray(categories.categories) || Array.isArray(isObject(categories.category_list) ? categories.category_list.categories : undefined));
       const report = {
-        available: hasTitle && Array.isArray(isObject(categories.category_list) ? categories.category_list.categories : undefined)
+        available: hasTitle && hasCategories
           && isObject(latest.topic_list) && Array.isArray(latest.topic_list.topics),
         site: settings.title,
-        categoriesAvailable: Array.isArray(isObject(categories.category_list) ? categories.category_list.categories : undefined),
+        categoriesAvailable: hasCategories,
         categoriesCount: categoryItems.length,
         topicsAvailable: isObject(latest.topic_list) && Array.isArray(latest.topic_list.topics),
         url: BASE,
