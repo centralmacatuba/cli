@@ -30,6 +30,26 @@ async function checkLatest() {
   return { published: true, current: packageJson.version, latest: data.version, updateAvailable: compareVersions(data.version, packageJson.version) > 0 };
 }
 
+
+async function installLatest(manager: string, json: boolean): Promise<void> {
+  const report = await checkLatest();
+  if (!report.published) throw new CliError("O pacote ainda não está publicado no npm.", 2);
+  if (!["npm", "pnpm"].includes(manager)) throw new CliError("Use --manager npm ou --manager pnpm.", 2);
+  if (!report.updateAvailable) {
+    const result = { ...report, installed: false, message: "already up to date" };
+    writeOutput(json ? result : `A CLI já está na versão mais recente (${report.current}).`, { json });
+    return;
+  }
+  const args = manager === "npm"
+    ? ["install", "--global", `${PACKAGE}@latest`]
+    : ["add", "--global", `${PACKAGE}@latest`];
+  const result = spawnSync(manager, args, { stdio: "inherit", shell: false });
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new CliError(`O gerenciador ${manager} encerrou com código ${result.status}.`, 1);
+  const installed = { ...report, installed: true, manager };
+  writeOutput(json ? installed : `CLI atualizada para ${report.latest} usando ${manager}.`, { json });
+}
+
 export function registerUpdateCommands(program: Command): void {
   const update = program.command("update").description("verificar ou instalar atualizações da CLI");
   update.command("check").description("consultar a versão publicada no npm")
@@ -46,23 +66,9 @@ export function registerUpdateCommands(program: Command): void {
     });
   update.command("install").description("instalar a versão mais recente publicada")
     .option("--manager <manager>", "npm ou pnpm", "npm")
-    .action(async (options: { manager: string }) => {
-      const report = await checkLatest();
-      if (!report.published) throw new CliError("O pacote ainda não está publicado no npm.", 2);
-      const json = Boolean(update.optsWithGlobals().json);
-      if (!report.updateAvailable) {
-        const result = { ...report, installed: false, message: "already up to date" };
-        writeOutput(json ? result : `A CLI já está na versão mais recente (${report.current}).`, { json });
-        return;
-      }
-      if (!["npm", "pnpm"].includes(options.manager)) throw new CliError("Use --manager npm ou --manager pnpm.", 2);
-      const args = options.manager === "npm"
-        ? ["install", "--global", `${PACKAGE}@latest`]
-        : ["add", "--global", `${PACKAGE}@latest`];
-      const result = spawnSync(options.manager, args, { stdio: "inherit", shell: false });
-      if (result.error) throw result.error;
-      if (result.status !== 0) throw new CliError(`O gerenciador ${options.manager} encerrou com código ${result.status}.`, 1);
-      const installed = { ...report, installed: true, manager: options.manager };
-      writeOutput(json ? installed : `CLI atualizada para ${report.latest} usando ${options.manager}.`, { json });
-    });
+    .action(async (options: { manager: string }) => installLatest(options.manager, Boolean(update.optsWithGlobals().json)));
+
+  program.command("self-update").description("atalho para instalar a versão mais recente da CLI")
+    .option("--manager <manager>", "npm ou pnpm", "npm")
+    .action(async (options: { manager: string }) => installLatest(options.manager, Boolean(program.opts().json)));
 }
