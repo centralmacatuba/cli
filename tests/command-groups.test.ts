@@ -69,7 +69,22 @@ describe("Wiki and Forum command groups", () => {
   });
 });
 
-describe("Mcraft Network search", () => {\n  it("maps search terms and filters to the public directory query", () => {\n    const query = buildNetworkQuery({ limit: "250", q: "paper survival", software: "paper", availableOnly: true, cursor: "next-page" });\n    expect(query.get("q")).toBe("paper survival");\n    expect(query.get("limit")).toBe("100");\n    expect(query.get("software")).toBe("paper");\n    expect(query.get("available_only")).toBe("true");\n    expect(query.get("cursor")).toBe("next-page");\n  });\n\n  it("uses the default limit when the supplied value is invalid", () => {\n    expect(buildNetworkQuery({ limit: "invalid" }).get("limit")).toBe("20");\n  });\n});\n\ndescribe("monitor verification", () => {
+describe("Mcraft Network search", () => {
+  it("maps search terms and filters to the public directory query", () => {
+    const query = buildNetworkQuery({ limit: "250", q: "paper survival", software: "paper", availableOnly: true, cursor: "next-page" });
+    expect(query.get("q")).toBe("paper survival");
+    expect(query.get("limit")).toBe("100");
+    expect(query.get("software")).toBe("paper");
+    expect(query.get("available_only")).toBe("true");
+    expect(query.get("cursor")).toBe("next-page");
+  });
+
+  it("uses the default limit when the supplied value is invalid", () => {
+    expect(buildNetworkQuery({ limit: "invalid" }).get("limit")).toBe("20");
+  });
+});
+
+describe("monitor verification", () => {
   it("accepts fresh, structurally valid public documents", () => {
     const now = Date.now();
     const generatedAt = new Date(now - 60_000).toISOString();
