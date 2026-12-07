@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { resolveMethod } from "../src/commands/api.js";
 import { Command } from "commander";
 import { generateCompletionScript, registerCompletionCommands } from "../src/commands/completion.js";
 import { registerHostCommands } from "../src/commands/host.js";
@@ -119,6 +120,28 @@ describe("Mcraft P2P relay verification", () => {
     expect(result).toHaveLength(4);
     expect(result.find((service) => service.id === "mcraft-p2p")?.state).toBe("operational");
     expect(result.filter((service) => service.state === "unknown")).toHaveLength(3);
+  });
+});
+
+describe("public API SDK method resolution", () => {
+  it("resolves own namespace and method properties", () => {
+    const client = { jornal: { pesquisar: async () => ({ ok: true }) } };
+    expect(resolveMethod(client, "jornal", "pesquisar").callable).toBe(client.jornal.pesquisar);
+  });
+
+  it.each(["__proto__", "prototype", "constructor"])("rejects unsafe namespace segment %s", (segment) => {
+    expect(() => resolveMethod({}, segment, "toString")).toThrow(/Invalid API namespace/);
+    expect(() => resolveMethod({ safe: {} }, `safe.${segment}`, "run")).toThrow(/Invalid API namespace/);
+  });
+
+  it.each(["__proto__", "prototype", "constructor"])("rejects unsafe method segment %s", (method) => {
+    expect(() => resolveMethod({ safe: {} }, "safe", method)).toThrow(/Invalid API namespace/);
+  });
+
+  it("rejects inherited namespaces and inherited methods", () => {
+    const inherited = Object.create({ inherited: { run: async () => true } });
+    expect(() => resolveMethod(inherited, "inherited", "run")).toThrow(/Unknown API namespace/);
+    expect(() => resolveMethod({ safe: Object.create({ run: async () => true }) }, "safe", "run")).toThrow(/Unknown API namespace or method/);
   });
 });
 
