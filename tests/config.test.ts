@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { getConfigPath, readConfig, setConfigValue, writeConfig } from "../src/core/config.js";
+import { ensureConfigFile, getConfigPath, readConfig, setConfigValue, validateConfigFile, writeConfig } from "../src/core/config.js";
 import { normalizeLanguage } from "../src/core/i18n.js";
 
 const temporaryDirectories: string[] = [];
@@ -99,12 +99,12 @@ describe("CLI configuration", () => {
     }
   });
 
-  it("rejects malformed configuration files", async () => {
+  it("validates a missing file as valid defaults without creating it", async () => {\n    const directory = await mkdtemp(join(tmpdir(), "cm-cli-"));\n    temporaryDirectories.push(directory);\n    const path = join(directory, "config.json");\n    const report = await validateConfigFile(path);\n    expect(report).toMatchObject({ exists: false, valid: true, profileCount: 1 });\n  });\n\n  it("creates a missing default config but never overwrites an existing file", async () => {\n    const directory = await mkdtemp(join(tmpdir(), "cm-cli-"));\n    temporaryDirectories.push(directory);\n    const path = join(directory, "config.json");\n    expect(await ensureConfigFile(path)).toBe(true);\n    expect(await ensureConfigFile(path)).toBe(false);\n    expect((await readConfig(path)).activeProfile).toBe("default");\n  });\n\n  it("reports malformed configuration files as invalid", async () => {
     const directory = await mkdtemp(join(tmpdir(), "cm-cli-"));
     temporaryDirectories.push(directory);
     const path = join(directory, "invalid.json");
     await import("node:fs/promises").then(({ writeFile }) => writeFile(path, "{ invalid", "utf8"));
-    await expect(readConfig(path)).rejects.toThrow();
+    await expect(readConfig(path)).rejects.toThrow();\n    expect((await validateConfigFile(path)).valid).toBe(false);
   });
 
   it("rejects secret values found in manually edited configuration files", async () => {
