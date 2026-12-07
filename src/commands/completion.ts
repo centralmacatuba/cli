@@ -72,14 +72,18 @@ export function getCompletionCandidates(previousWords: string[]): string[] {
 }
 
 function transitionCases(shell: "bash" | "zsh" | "powershell"): string {
-  return Object.entries(SUBCOMMANDS).flatMap(([parent, values]) =>
+  const rootCases = ROOT.map((value) => {
+    if (shell === "powershell") return "    ':" + value + "' { $path = '" + value + "' }";
+    return '    ":' + value + '") path="' + value + '" ;;';
+  });
+  return [...rootCases, ...Object.entries(SUBCOMMANDS).flatMap(([parent, values]) =>
     values.filter((value) => !value.startsWith("-")).map((value) => {
       const next = parent ? parent + " " + value : value;
       const key = (parent ? parent : "") + ":" + value;
       if (shell === "bash" || shell === "zsh") return '    "' + key + '") path="' + next + '" ;;';
       return "    '" + key + "' { $path = '" + next + "' }";
     }),
-  ).join("\n");
+  )].join("\n");
 }
 
 function candidateCases(shell: "bash" | "zsh" | "powershell"): string {
