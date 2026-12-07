@@ -61,7 +61,7 @@ describe("Wiki and Forum command groups", () => {
     expect(getCompletionCandidates(["wiki"])).toContain("search");
     expect(getCompletionCandidates(["forum"])).toContain("topics");
     expect(getCompletionCandidates(["mcraft", "network"])).toContain("verify");
-    expect(getCompletionCandidates(["mcraft", "network"])).toContain("search");
+    expect(getCompletionCandidates(["mcraft", "network"])).toContain("search");\n    expect(getCompletionCandidates(["mcraft", "network", "search"])).toContain("--cursor");\n    expect(getCompletionCandidates(["integrations"])).toContain("--filter");\n    expect(getCompletionCandidates(["integrations", "list"])).toContain("--filter");
     expect(getCompletionCandidates(["monitor"])).toContain("verify");
     expect(getCompletionCandidates([])).toContain("integrations");
     expect(getCompletionCandidates([])).toContain("self-update");
@@ -90,11 +90,11 @@ describe("monitor verification", () => {
     const now = Date.now();
     const generatedAt = new Date(now - 60_000).toISOString();
     const checks = inspectMonitorDocuments({
-      status: { schemaVersion: 1, generatedAt, services: [{ id: "relay", name: "Relay", status: "operational" }] },
+      status: { schemaVersion: 1, generatedAt, overallStatus: "operational", services: [{ id: "relay", name: "Relay", status: "operational", lastCheckedAt: generatedAt, latencyMs: 42 }] },
       history: { generatedAt, services: { relay: [[now - 60_000, 42]] } },
       incidents: { generatedAt, incidents: [] },
     }, {}, now);
-    expect(checks.every((check) => check.valid)).toBe(true);
+    expect(checks).toHaveLength(3);\n    expect(checks.every((check) => check.valid)).toBe(true);
   });
 
   it("rejects stale or malformed monitor documents", () => {
@@ -104,7 +104,7 @@ describe("monitor verification", () => {
       history: { generatedAt: new Date(now).toISOString(), services: { relay: ["invalid"] } },
       incidents: { generatedAt: new Date(now).toISOString(), incidents: {} },
     }, {}, now);
-    expect(checks.every((check) => !check.valid)).toBe(true);
+    expect(checks).toHaveLength(3);\n    expect(checks.every((check) => !check.valid)).toBe(true);
   });
 
   it("reports unavailable documents as failed checks", () => {
