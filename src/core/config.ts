@@ -17,7 +17,7 @@ const DEFAULT_CONFIG: CliConfig = {
   },
 };
 
-const SECRET_KEY_PATTERN = /(token|secret|password|passphrase|authorization|auth(?:entication)?|api[._-]?key|access[._-]?key|credential|private[._-]?key|signing[._-]?key|privatekey|signingkey)/i;
+const SECRET_KEY_PATTERN = /(?:^|[._-])(token|jwt|secret|password|passphrase|authorization|authentication|auth|cookie|credential|api[._-]?key|access[._-]?key|private[._-]?key|signing[._-]?key)(?:$|[._-])|(?:api|access|private|signing)(?:key)/i;
 
 export function getConfigPath(env: NodeJS.ProcessEnv = process.env): string {
   const root = env.XDG_CONFIG_HOME?.trim() || join(homedir(), ".config");
@@ -76,9 +76,9 @@ export async function ensureConfigFile(path = getConfigPath()): Promise<boolean>
       if (!isNodeError(error) || error.code !== "EEXIST") throw error;
       try {
         const lock = await stat(lockPath);
-        if (Date.now() - lock.mtimeMs > 30_000) {
-          await rmdir(lockPath).catch(() => undefined);
-          continue;
+        // Avoid a stat/rmdir race that could remove a replacement owner's lock.
+        if (Date.now() - lock.mtimeMs > 30_000 && Date.now() >= deadline) {
+          throw new Error("The configuration lock is stale; remove it manually after confirming no CLI process is using it.");
         }
       } catch (statError) {
         if (isNodeError(statError) && statError.code === "ENOENT") continue;
@@ -170,9 +170,9 @@ export async function updateConfig(
       if (!isNodeError(error) || error.code !== "EEXIST") throw error;
       try {
         const lock = await stat(lockPath);
-        if (Date.now() - lock.mtimeMs > 30_000) {
-          await rmdir(lockPath).catch(() => undefined);
-          continue;
+        // Never steal stale locks: checking and removing are not atomic.
+        if (Date.now() - lock.mtimeMs > 30_000 && Date.now() >= deadline) {
+          throw new Error("The configuration lock is stale; remove it manually after confirming no CLI process is using it.");
         }
       } catch (statError) {
         if (isNodeError(statError) && statError.code === "ENOENT") continue;
