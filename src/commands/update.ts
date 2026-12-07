@@ -37,7 +37,7 @@ export function compareVersions(left: string, right: string): number {
 async function checkLatest() {
   const response = await fetch("https://registry.npmjs.org/@centralmacatuba%2fcli/latest", {
     headers: { accept: "application/json" }, redirect: "error",
-    signal: AbortSignal.timeout(10_000), cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
   });
   if (response.status === 404) return { published: false, current: packageJson.version, latest: null, updateAvailable: false };
   if (!response.ok) throw new CliError(`Não foi possível consultar o npm (HTTP ${response.status}).`, 1);
