@@ -43,6 +43,26 @@ export function forumHtmlToText(value: string): string {
   ).replace(/\n{3,}/g, "\n\n").trim());
 }
 
+async function readBoundedJson(response: Response, maxBytes: number): Promise<unknown> {
+  if (!response.body) throw new Error("Response body is unavailable.");
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) { await reader.cancel(); throw new RangeError("Response body too large."); }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+}
+
 async function request(path: string, params: Record<string, QueryValue> = {}): Promise<JsonObject> {
   const url = new URL(path, BASE);
   for (const [key, value] of Object.entries(params)) {
@@ -62,7 +82,7 @@ async function request(path: string, params: Record<string, QueryValue> = {}): P
   }
   if (!response.ok) throw new CliError(text(`O Discourse respondeu HTTP ${response.status}.`, `Discourse responded with HTTP ${response.status}.`), 1);
   let parsed: unknown;
-  try { parsed = await response.json() as unknown; }
+  try { parsed = await readBoundedJson(response, 5 * 1024 * 1024); }
   catch { throw new CliError(text("O Discourse retornou uma resposta JSON inválida.", "Discourse returned an invalid JSON response."), 1); }
   if (!isObject(parsed)) throw new CliError(text("O Discourse retornou uma estrutura JSON inválida.", "Discourse returned an invalid JSON structure."), 1);
   if (typeof parsed.error === "string" || (Array.isArray(parsed.errors) && parsed.errors.length > 0)) {
