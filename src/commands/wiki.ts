@@ -19,7 +19,7 @@ async function request(params: Record<string, string>): Promise<JsonObject> {
       cache: "no-store",
     });
   } catch (error) {
-    throw new CliError("Não foi possível acessar a API pública da Wiki Central Macatuba.", 1, { cause: error });
+    throw new CliError("Não foi possível acessar a API pública da Wiki Central Macatuba.", 1);
   }
   if (!response.ok) throw new CliError(\`A Wiki respondeu HTTP \${response.status}.\`, 1);
   const data = await response.json() as JsonObject;
