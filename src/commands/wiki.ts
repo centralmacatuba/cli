@@ -73,7 +73,6 @@ async function request(params: Record<string, string>): Promise<JsonObject> {
       headers: { accept: "application/json" },
       redirect: "error",
       signal: AbortSignal.timeout(12_000),
-      cache: "no-store",
     });
   } catch {
     throw new CliError(text("Não foi possível acessar a API pública da Wiki Central Macatuba.", "Could not reach the public Central Macatuba Wiki API."), 1);
