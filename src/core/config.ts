@@ -95,9 +95,9 @@ export async function ensureConfigFile(path = getConfigPath()): Promise<boolean>
     } catch (error) {
       if (!isNodeError(error) || error.code !== "ENOENT") throw error;
     }
-    const temporaryPath = \`${path}.\${process.pid}.\${randomUUID()}.init.tmp\`;
+    const temporaryPath = `${path}.${process.pid}.${randomUUID()}.init.tmp`;
     try {
-      await writeFile(temporaryPath, \`${JSON.stringify(DEFAULT_CONFIG, null, 2)}\n\`, {
+      await writeFile(temporaryPath, `${JSON.stringify(DEFAULT_CONFIG, null, 2)}\n`, {
         encoding: "utf8", mode: 0o600, flag: "wx",
       });
       try {
