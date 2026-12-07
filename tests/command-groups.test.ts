@@ -8,6 +8,7 @@ import { registerStatusCommands } from "../src/commands/status.js";
 import { registerUpdateCommands } from "../src/commands/update.js";
 import { registerWikiCommands } from "../src/commands/wiki.js";
 import { registerForumCommands } from "../src/commands/forum.js";
+import { registerIntegrationsCommand, getIntegrations } from "../src/commands/integrations.js";
 import { getCompletionCandidates } from "../src/commands/completion.js";
 
 
@@ -18,7 +19,7 @@ describe("ecosystem command groups", () => {
     registerMonitorCommands(program);
     registerCompletionCommands(program);
     registerUpdateCommands(program);
-    expect(program.commands.map((command) => command.name())).toEqual(["status", "monitor", "completion", "update"]);
+    expect(program.commands.map((command) => command.name())).toEqual(["status", "monitor", "completion", "update", "self-update"]);
   });
 
   it("registers Mcraft network, maps, mods and P2P without exposing Voice Chat", () => {
@@ -109,5 +110,19 @@ describe("monitor verification", () => {
   it("reports unavailable documents as failed checks", () => {
     const checks = inspectMonitorDocuments({}, { status: "HTTP 503" });
     expect(checks[0]).toMatchObject({ document: "status", valid: false, reason: "HTTP 503" });
+  });
+});
+
+describe("integration inventory", () => {
+  it("lists the known integrations and their access requirements", () => {
+    const program = new Command();
+    registerIntegrationsCommand(program);
+    const integrations = program.commands.find((command) => command.name() === "integrations");
+    expect(integrations).toBeDefined();
+    expect(getIntegrations().map((item) => item.id)).toEqual(expect.arrayContaining([
+      "api", "cm-id", "upptime-core", "upptime-host", "websocket-monitor",
+      "mcraft-network", "mcraft-catalogs", "mcraft-realtime", "host", "wiki", "forum",
+    ]));
+    expect(getIntegrations().find((item) => item.id === "cm-id")?.access).toBe("oidc");
   });
 });
