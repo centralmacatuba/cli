@@ -112,6 +112,27 @@ describe("monitor verification", () => {
     expect(checks.every((check) => !check.valid)).toBe(true);
   });
 
+  it("rejects incomplete status, duplicate services, malformed incidents and invalid history ordering", () => {
+    const now = Date.now();
+    const generatedAt = new Date(now - 60_000).toISOString();
+    const checks = inspectMonitorDocuments({
+      status: {
+        schemaVersion: 1, generatedAt, overallStatus: "operational",
+        services: [
+          { id: "relay", name: "Relay", status: "operational", lastCheckedAt: generatedAt, latencyMs: 10 },
+          { id: "relay", name: "Duplicate", status: "operational", lastCheckedAt: generatedAt, latencyMs: 10 },
+        ],
+      },
+      history: { generatedAt, services: { relay: [[now, 10], [now - 1_000, 11]] } },
+      incidents: { generatedAt, incidents: [null] },
+    }, {}, now);
+    expect(checks).toHaveLength(3);
+    expect(checks.every((check) => !check.valid)).toBe(true);
+    expect(inspectMonitorDocuments({
+      status: { schemaVersion: 1, generatedAt, services: [] },
+    }, {}, now)[0]?.reason).toContain("overallStatus");
+  });
+
   it("reports unavailable documents as failed checks", () => {
     const checks = inspectMonitorDocuments({}, { status: "HTTP 503" });
     expect(checks[0]).toMatchObject({ document: "status", valid: false, reason: "HTTP 503" });
