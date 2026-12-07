@@ -191,7 +191,7 @@ export function registerWikiCommands(program: Command): void {
         name: typeof category.category === "string" ? category.category : typeof category["*"] === "string" ? category["*"] : text("Categoria sem nome", "Unnamed category"),
         size: category.size, pages: typeof category.pages === "number" ? category.pages : typeof category.size === "number" ? category.size : 0, files: category.files,
       }));
-      const nextCursor = encodeCursor(data.continue);
+      const nextCursor = encodeWikiCursor(data.continue);
       result(command, { total: items.length, items, nextCursor }, items.map((item) => `- ${item.name} (${item.pages ?? 0} ${text("páginas", "pages")})`).join("\n") || text("Nenhuma categoria encontrada.", "No categories found."));
     });
 
