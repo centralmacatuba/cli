@@ -125,7 +125,8 @@ function topicSummary(topic: JsonObject, categories: Map<number, string> = new M
   return `- ${title} (#${id})${category ? ` · ${category}` : ""} · ${replies} ${text("respostas", "replies")}\n  ${url}`;
 }
 
-function siteBasicInfo(data: JsonObject): JsonObject {
+export function forumSiteBasicInfo(data: unknown): JsonObject {
+  if (!isObject(data)) throw new CliError(text("A resposta de informações básicas do Discourse está em formato inválido.", "Discourse basic site information has an invalid shape."), 1);
   if (typeof data.title === "string" && data.title.trim()) return data;
   throw new CliError(text("A resposta de informações básicas do Discourse está incompleta.", "Discourse basic site information is incomplete."), 1);
 }
@@ -169,7 +170,7 @@ export function registerForumCommands(program: Command): void {
   forum.command("status").description(text("consultar informações públicas do Fórum", "show public Forum information"))
     .action(async function (this: Command) {
       const data = await request("/site/basic-info.json");
-      const settings = siteBasicInfo(data);
+      const settings = forumSiteBasicInfo(data);
       const title = settings.title;
       const description = settings.description ?? "";
       const report = { available: true, title, description, version: data.version ?? null, url: BASE };
@@ -277,7 +278,7 @@ export function registerForumCommands(program: Command): void {
       const [site, categories, latest] = await Promise.all([
         request("/site/basic-info.json"), request("/site.json"), request("/latest.json", { per_page: "1" }),
       ]);
-      const settings = siteBasicInfo(site);
+      const settings = forumSiteBasicInfo(site);
       const categoryItems = categoriesFrom(categories);
       const hasTitle = typeof settings.title === "string" && settings.title.trim().length > 0;
       const hasCategories = Array.isArray(categories.categories)
