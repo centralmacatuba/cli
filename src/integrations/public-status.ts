@@ -79,7 +79,7 @@ export function parseUpptimeSites(document: string): UpptimeSite[] {
     }
     if (!current) continue;
     const field = line.match(/^\s{4}(slug|url):\s*(.*?)\s*$/);
-    if (field) current[field[1] as "slug" | "url"] = yamlScalar(field[2]);
+    if (field) current[field[1] as "slug" | "url"] = yamlScalar(field[2] ?? "");
   }
   saveCurrent();
   return sites;
