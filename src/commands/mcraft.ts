@@ -38,6 +38,14 @@ async function fetchNetworkProxies(options: NetworkQueryOptions): Promise<Record
   return getJson<Record<string, unknown>>(`${NETWORK_BASE}/v1/proxies?${buildNetworkQuery(options)}`);
 }
 
+const EXPECTED_P2P_RELAY_IDS = ["mcraft-p2p", "mcraft-p2p-peerjs", "eaglercraft-relay", "eaglercraft-wisp"] as const;
+
+function completeP2PRelayServices(services: ReturnType<typeof selectP2PRelayServices>, reason: string) {
+  const byId = new Map(services.map((service) => [service.id, service]));
+  const missing = unknownP2PRelayServices(reason);
+  return EXPECTED_P2P_RELAY_IDS.map((id) => byId.get(id) ?? missing.find((service) => service.id === id)!);
+}
+
 function terminalSafe(value: unknown, fallback: string): string {
   const text = typeof value === "string" ? value : value == null ? fallback : String(value);
   return text.replace(/[\u0000-\u001F\u007F-\u009F]/g, (character) =>
@@ -67,6 +75,10 @@ function normalize(value: string): string {
 async function loadCatalog(url: string, label: string): Promise<CatalogEntry[]> {
   const value = await getJson<unknown>(url);
   if (!Array.isArray(value)) throw new CliError(`O catálogo ${label} não retornou uma lista JSON.`, 1);
+  const invalid = value.findIndex((entry) => !entry || typeof entry !== "object" || Array.isArray(entry)
+    || typeof (entry as Record<string, unknown>).id !== "string" || !(entry as Record<string, unknown>).id
+    || typeof (entry as Record<string, unknown>).title !== "string" || !(entry as Record<string, unknown>).title);
+  if (invalid !== -1) throw new CliError(`O catálogo ${label} contém um item inválido na posição ${invalid + 1} (id e title são obrigatórios).`, 1);
   return value as CatalogEntry[];
 }
 
@@ -74,7 +86,7 @@ function catalogSummary(entries: CatalogEntry[], limit: number): string {
   return entries.slice(0, limit).map((entry) => {
     const category = typeof entry.category === "string" ? ` · ${entry.category}` : "";
     const version = typeof entry.version === "string" ? ` · ${entry.version}` : "";
-    return `- ${entry.title} (${entry.id})${category}${version}`;
+    return `- ${terminalSafe(entry.title, "Item sem título")} (${terminalSafe(entry.id, "sem id")})${category}${version}`;
   }).join("\n") || languageText("Nenhum item encontrado.", "No items found.");
 }
 
@@ -116,7 +128,7 @@ function registerCatalogCommands(parent: Command, kind: "maps" | "mods"): void {
     .argument("<id>", "identificador do item")
     .action(async (id: string) => {
       const entries = await loadCatalog(url, label);
-      const matches = entries.filter((item) => item?.id === id);
+      const matches = entries.filter((item) => item.id === id);
       if (matches.length === 0) throw new CliError(`Item não encontrado no catálogo: ${id}`, 2);
       if (matches.length > 1) throw new CliError(`Identificador ambíguo: ${id} (${matches.length} entradas duplicadas).`, 2);
       const entry = matches[0]!;
@@ -268,8 +280,7 @@ export function registerMcraftCommands(program: Command): void {
       let services;
       try { services = await fetchMonitorServices(); }
       catch (error) { services = unknownP2PRelayServices(error instanceof Error ? error.message : "monitor indisponível"); }
-      const selected = selectP2PRelayServices(services);
-      if (!selected.length) selected.push(...unknownP2PRelayServices("nenhum relay P2P foi publicado pelo monitor"));
+      const selected = completeP2PRelayServices(selectP2PRelayServices(services), "relay não publicado pelo monitor");
       const json = Boolean(p2p.optsWithGlobals().json);
       show({ services: selected }, json, selected.map((service) => `- ${service.name}: ${service.state}`).join("\n") || "Nenhum dado de relay P2P disponível.");
     });
@@ -278,8 +289,8 @@ export function registerMcraftCommands(program: Command): void {
       let services;
       try { services = await fetchMonitorServices(); }
       catch (error) { services = unknownP2PRelayServices(error instanceof Error ? error.message : "monitor indisponível"); }
-      const selected = selectP2PRelayServices(services);
-      const available = selected.length > 0 && selected.every((service) => service.state === "operational");
+      const selected = completeP2PRelayServices(selectP2PRelayServices(services), "relay esperado ausente no monitor");
+      const available = selected.length === EXPECTED_P2P_RELAY_IDS.length && selected.every((service) => service.state === "operational");
       const json = Boolean(p2p.optsWithGlobals().json);
       show({ available, services: selected }, json, available ? "Dados recentes dos relays P2P disponíveis." : "Dados do monitor ausentes ou desatualizados.");
       if (!available) process.exitCode = 1;
