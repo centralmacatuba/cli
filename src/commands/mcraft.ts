@@ -24,7 +24,7 @@ async function getJson<T>(url: string): Promise<T> {
 
 type NetworkQueryOptions = { limit: string; q?: string; software?: string; availableOnly?: boolean; cursor?: string };
 
-function buildNetworkQuery(options: NetworkQueryOptions): URLSearchParams {
+export function buildNetworkQuery(options: NetworkQueryOptions): URLSearchParams {
   const parsedLimit = Number.parseInt(options.limit, 10);
   const params = new URLSearchParams({ limit: String(Number.isFinite(parsedLimit) ? Math.max(1, Math.min(100, parsedLimit)) : 20) });
   if (options.q?.trim()) params.set("q", options.q.trim());
