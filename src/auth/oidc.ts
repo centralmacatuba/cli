@@ -460,14 +460,12 @@ async function probeOidcEndpoint(endpoint: string): Promise<{ reachable: boolean
       headers: { accept: "application/json" },
       redirect: "error",
       signal: AbortSignal.timeout(10_000),
-      cache: "no-store",
     });
     if (response.status === 405 || response.status === 501) {
       const fallback = await fetch(endpoint, {
         headers: { accept: "application/json" },
         redirect: "error",
         signal: AbortSignal.timeout(10_000),
-        cache: "no-store",
       });
       return { reachable: fallback.ok || [400, 401, 403, 405].includes(fallback.status), status: fallback.status };
     }
