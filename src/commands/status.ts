@@ -34,7 +34,7 @@ export async function collectStatus(group: StatusGroup): Promise<{ group: Status
     services.push(...core, ...monitor);
     sources["centralmacatuba/status"] = "Upptime";
     sources["centralmacatuba/status-host"] = "Upptime";
-    if (monitor.length) sources["centralmacatuba/websocket-monitor"] = "WebSocket Monitor status page";
+    if (monitor.length && !sources["centralmacatuba/websocket-monitor"]) sources["centralmacatuba/websocket-monitor"] = "WebSocket Monitor status page";
     else if (!sources["centralmacatuba/websocket-monitor"]) sources["centralmacatuba/websocket-monitor"] = "sem dados publicados";
   } else if (group === "core") {
     const core = await fetchUpptimeServices("core");
