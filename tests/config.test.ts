@@ -99,12 +99,30 @@ describe("CLI configuration", () => {
     }
   });
 
-  it("validates a missing file as valid defaults without creating it", async () => {\n    const directory = await mkdtemp(join(tmpdir(), "cm-cli-"));\n    temporaryDirectories.push(directory);\n    const path = join(directory, "config.json");\n    const report = await validateConfigFile(path);\n    expect(report).toMatchObject({ exists: false, valid: true, profileCount: 1 });\n  });\n\n  it("creates a missing default config but never overwrites an existing file", async () => {\n    const directory = await mkdtemp(join(tmpdir(), "cm-cli-"));\n    temporaryDirectories.push(directory);\n    const path = join(directory, "config.json");\n    expect(await ensureConfigFile(path)).toBe(true);\n    expect(await ensureConfigFile(path)).toBe(false);\n    expect((await readConfig(path)).activeProfile).toBe("default");\n  });\n\n  it("reports malformed configuration files as invalid", async () => {
+  it("validates a missing file as valid defaults without creating it", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "cm-cli-"));
+    temporaryDirectories.push(directory);
+    const path = join(directory, "config.json");
+    const report = await validateConfigFile(path);
+    expect(report).toMatchObject({ exists: false, valid: true, profileCount: 1 });
+  });
+
+  it("creates a missing default config but never overwrites an existing file", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "cm-cli-"));
+    temporaryDirectories.push(directory);
+    const path = join(directory, "config.json");
+    expect(await ensureConfigFile(path)).toBe(true);
+    expect(await ensureConfigFile(path)).toBe(false);
+    expect((await readConfig(path)).activeProfile).toBe("default");
+  });
+
+  it("reports malformed configuration files as invalid", async () => {
     const directory = await mkdtemp(join(tmpdir(), "cm-cli-"));
     temporaryDirectories.push(directory);
     const path = join(directory, "invalid.json");
     await import("node:fs/promises").then(({ writeFile }) => writeFile(path, "{ invalid", "utf8"));
-    await expect(readConfig(path)).rejects.toThrow();\n    expect((await validateConfigFile(path)).valid).toBe(false);
+    await expect(readConfig(path)).rejects.toThrow();
+    expect((await validateConfigFile(path)).valid).toBe(false);
   });
 
   it("rejects secret values found in manually edited configuration files", async () => {
