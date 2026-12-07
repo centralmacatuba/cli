@@ -5,7 +5,7 @@ import { registerHostCommands } from "../src/commands/host.js";
 import { buildNetworkQuery, registerMcraftCommands } from "../src/commands/mcraft.js";
 import { inspectMonitorDocuments, registerMonitorCommands } from "../src/commands/monitor.js";
 import { registerStatusCommands } from "../src/commands/status.js";
-import { registerUpdateCommands } from "../src/commands/update.js";
+import { compareVersions, registerUpdateCommands } from "../src/commands/update.js";
 import { registerWikiCommands } from "../src/commands/wiki.js";
 import { registerForumCommands } from "../src/commands/forum.js";
 import { registerIntegrationsCommand, getIntegrations } from "../src/commands/integrations.js";
@@ -92,6 +92,21 @@ describe("Wiki and Forum command groups", () => {
     expect(getCompletionCandidates([])).toContain("self-update");
     expect(getCompletionCandidates(["config"])).toContain("validate");
     expect(getCompletionCandidates(["config"])).toContain("list");
+  });
+});
+
+describe("CLI update SemVer comparison", () => {
+  it("detects major, minor and patch updates", () => {
+    expect(compareVersions("2.0.0", "1.9.9")).toBeGreaterThan(0);
+    expect(compareVersions("1.3.0", "1.2.9")).toBeGreaterThan(0);
+    expect(compareVersions("1.2.4", "1.2.3")).toBeGreaterThan(0);
+    expect(compareVersions("1.2.3", "1.2.3")).toBe(0);
+  });
+
+  it("orders prereleases below the corresponding stable release", () => {
+    expect(compareVersions("1.2.3", "1.2.3-rc.1")).toBeGreaterThan(0);
+    expect(compareVersions("1.2.3-rc.2", "1.2.3-rc.1")).toBeGreaterThan(0);
+    expect(compareVersions("1.2.3-beta.1", "1.2.3")).toBeLessThan(0);
   });
 });
 
