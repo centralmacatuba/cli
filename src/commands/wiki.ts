@@ -44,6 +44,26 @@ export function wikiHtmlToText(value: string): string {
     .replace(/\n[ \t]+/g, "\n").replace(/\n{3,}/g, "\n\n").trim());
 }
 
+async function readBoundedJson(response: Response, maxBytes: number): Promise<unknown> {
+  if (!response.body) throw new Error("Response body is unavailable.");
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) { await reader.cancel(); throw new RangeError("Response body too large."); }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+}
+
 async function request(params: Record<string, string>): Promise<JsonObject> {
   const url = new URL(API);
   for (const [key, value] of Object.entries({ ...params, format: "json", formatversion: "2" })) url.searchParams.set(key, value);
@@ -60,7 +80,7 @@ async function request(params: Record<string, string>): Promise<JsonObject> {
   }
   if (!response.ok) throw new CliError(text(`A Wiki respondeu HTTP ${response.status}.`, `The Wiki responded with HTTP ${response.status}.`), 1);
   let parsed: unknown;
-  try { parsed = await response.json() as unknown; }
+  try { parsed = await readBoundedJson(response, 5 * 1024 * 1024); }
   catch { throw new CliError(text("A Wiki retornou uma resposta JSON inválida.", "The Wiki returned an invalid JSON response."), 1); }
   if (!isObject(parsed)) throw new CliError(text("A Wiki retornou uma estrutura JSON inválida.", "The Wiki returned an invalid JSON structure."), 1);
   if (parsed.error) throw new CliError(text("A API MediaWiki rejeitou a solicitação.", "The MediaWiki API rejected the request."), 1);
