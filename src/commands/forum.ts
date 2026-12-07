@@ -100,6 +100,7 @@ function categoriesFrom(data: JsonObject): JsonObject[] {
   };
   visit(list.categories);
   visit(list.subcategory_list);
+  visit(data.categories);
   return found;
 }
 
@@ -206,7 +207,7 @@ export function registerForumCommands(program: Command): void {
       }
       const items = topics;
       const categoriesData = await request("/categories.json", { include_subcategories: "true" });
-      const categoryMap = new Map(categoriesFrom(categoriesData).map((item) => [Number(item.id), String(item.name ?? "")]));
+      const categoryMap = new Map<number, string>(categoriesFrom(categoriesData).map((item) => [Number(item.id), String(item.name ?? "")] as const));
       output(command, { total: items.length, items }, items.map((item) => topicSummary(item, categoryMap)).join("\n") || text("Nenhum tópico encontrado.", "No topics found."));
     });
 
@@ -249,6 +250,7 @@ export function registerForumCommands(program: Command): void {
       if (!match) throw new CliError(text("Informe o ID do tópico ou slug/ID.", "Provide a topic ID or slug/ID."), 2);
       const id = match[1]!;
       const data = await request(`/t/${id}.json`);
+      if (!isObject(data.post_stream)) throw new CliError(text("O Discourse retornou um tópico em formato inválido.", "Discourse returned an invalid topic response."), 1);
       const fetched = await fetchTopicPosts(data);
       const categoriesData = await request("/categories.json", { include_subcategories: "true" });
       const categoryMap = new Map(categoriesFrom(categoriesData).map((item) => [Number(item.id), String(item.name ?? "")]));
