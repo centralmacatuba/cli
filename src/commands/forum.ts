@@ -17,7 +17,7 @@ async function request(path: string, params: Record<string, string> = {}): Promi
       signal: AbortSignal.timeout(12_000),
       cache: "no-store",
     });
-  } catch (error) {
+  } catch {
     throw new CliError("Não foi possível acessar a API pública do Fórum Central Macatuba.", 1);
   }
   if (!response.ok) throw new CliError(`O Discourse respondeu HTTP ${response.status} em ${path}.`, 1);
@@ -136,7 +136,7 @@ export function registerForumCommands(program: Command): void {
         replyCount: data.reply_count, url: `${BASE}/t/${encodeURIComponent(String(data.slug ?? ""))}/${data.id}`,
         posts: items,
       };
-      output(command, report, `${String(data.title ?? "Tópico")}\n${report.url}\nCategoria: ${String(data.category_name ?? "—")} · Respostas: ${String(data.reply_count ?? 0)}\n\n${items.map((post) => `${post.username} · ${post.createdAt}\n${post.content}`).join("\n\n") || htmlToText(String(first.cooked ?? ""))}`);
+      output(this, report, `${String(data.title ?? "Tópico")}\n${report.url}\nCategoria: ${String(data.category_name ?? "—")} · Respostas: ${String(data.reply_count ?? 0)}\n\n${items.map((post) => `${post.username} · ${post.createdAt}\n${post.content}`).join("\n\n") || htmlToText(String(first.cooked ?? ""))}`);
     });
 
   forum.command("verify").description("verificar endpoints públicos do Discourse")
