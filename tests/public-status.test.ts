@@ -32,9 +32,9 @@ sites:
     url: https://mcraft.centralmacatuba.qzz.io
     slug: mcraft
 `);
-    expect(sites[0].url).toBe("URL definida por secret no Upptime");
-    expect(isMcraftUpptimeSite(sites[0])).toBe(false);
-    expect(isMcraftUpptimeSite(sites[1])).toBe(true);
+    expect(sites[0]!.url).toBe("URL definida por secret no Upptime");
+    expect(isMcraftUpptimeSite(sites[0]!)).toBe(false);
+    expect(isMcraftUpptimeSite(sites[1]!)).toBe(true);
   });
   it("parses Upptime history and preserves the last check timestamp", () => {
     const now = Date.parse("2026-12-06T12:00:00.000Z");
