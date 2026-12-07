@@ -37,7 +37,7 @@ program
   .option("--quiet", t("option.quiet"))
   .option("--no-color", t("option.noColor"));
 
-program.on("option:V", () => { process.stdout.write(`${version}\\n`); process.exit(0); });
+program.on("option:V", () => { process.stdout.write(`${version}\n`); process.exit(0); });
 
 program.command("version").description("mostrar a versão instalada da CLI")
   .action(() => writeOutput(program.opts().json ? { name: packageJson.name, version } : version, { json: Boolean(program.opts().json) }));
