@@ -401,7 +401,7 @@ export async function statusCmId(json = false): Promise<void> {
     const config = await readConfig();
     const profile = config.profiles[config.activeProfile] ?? {};
     const { issuer, clientId } = await getSettings();
-    const clientIdSource = profile["id.clientId"]?.trim() ? "custom" : "default";
+    const clientIdSource = profile["id.clientId"].trim() ? "custom" : "default";
     try {
       await access(getVaultPath(), constants.F_OK);
     } catch (error) {
