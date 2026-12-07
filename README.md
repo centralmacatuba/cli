@@ -71,9 +71,16 @@ centralmacatuba language set en
 centralmacatuba --help
 centralmacatuba --version
 centralmacatuba doctor
+centralmacatuba doctor --fix
+centralmacatuba integrations
+centralmacatuba self-update
+centralmacatuba version
+centralmacatuba -V
 
 # Configuração local
 centralmacatuba config path
+centralmacatuba config list
+centralmacatuba config validate
 centralmacatuba config get api.baseUrl
 centralmacatuba config set api.baseUrl https://publica.api.centralmacatuba.qzz.io
 
@@ -133,6 +140,8 @@ cm --json api services
 ```
 
 ## Configuração
+
+`config list` lista os valores do perfil ativo (ou todos com `--all-profiles`) e `config validate` valida o JSON, o perfil ativo e a estrutura sem alterar o arquivo. `doctor --fix` cria somente o arquivo de configuração padrão quando ele ainda não existe; não sobrescreve arquivos inválidos nem altera configurações existentes.
 
 A configuração é armazenada em:
 
@@ -254,8 +263,12 @@ A CLI consome APIs públicas do Mcraft Network, catálogos Maps/Mods e páginas 
 
 O grupo `host` começa com consultas públicas de status e saúde. As operações autenticadas de contas, domínios, bancos, e-mail, FTP e tickets dependem de um fluxo de autenticação nativo e de contratos próprios para a CLI. O PR #18 do HOST implementa login OIDC para o aplicativo web, não uma sessão nativa da CLI. O PR #19 implementa uma API Admin HMAC servidor-servidor; seu segredo não deve ser distribuído aos usuários da CLI. Essas operações serão adicionadas quando houver uma interface de usuário segura.
 
-O comando `update check` consulta o pacote publicado no npm. A instalação automática só funciona depois que `@centralmacatuba/cli` estiver publicado.
+O comando `update check` consulta o pacote publicado no npm. `update install` e o atalho `self-update` instalam a versão mais recente com npm ou pnpm; só funcionarão após a publicação de `@centralmacatuba/cli`. `version`, `-v`, `-V` e `--version` exibem a versão instalada.
 
+
+## Integrações
+
+`cm integrations` lista as integrações registradas, seu modo de acesso e os requisitos de ativação. A listagem é local e não representa uma verificação de disponibilidade em tempo real; use os comandos `verify`, `status` ou `doctor` de cada integração para testar os endpoints.
 
 ## Wiki e Fórum
 
