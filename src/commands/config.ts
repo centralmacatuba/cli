@@ -1,4 +1,4 @@
-import { getConfigPath, getConfigValue, readConfig, setConfigValue, updateConfig } from "../core/config.js";
+import { getConfigPath, getConfigValue, isSensitiveConfigKey, readConfig, setConfigValue, updateConfig, validateConfigFile } from "../core/config.js";
 import { writeOutput } from "../core/output.js";
 import { info } from "../core/logger.js";
 import { translateText } from "../core/i18n.js";
@@ -23,4 +23,36 @@ export async function setConfig(key: string, value: string, json = false): Promi
   const config = await updateConfig((latest) => setConfigValue(latest, key, value), key !== "profile");
   if (json) writeOutput({ key, value, profile: config.activeProfile }, { json: true });
   else info(`Updated ${key} in profile ${config.activeProfile}.`);
+}
+
+export async function listConfig(json = false, allProfiles = false): Promise<void> {
+  const config = await readConfig();
+  const profileNames = allProfiles ? Object.keys(config.profiles).sort() : [config.activeProfile];
+  const profiles = profileNames.map((name) => {
+    const values = Object.fromEntries(Object.entries(config.profiles[name] ?? {}).sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, value]) => [key, isSensitiveConfigKey(key) ? "[REDACTED]" : value]));
+    return { name, active: name === config.activeProfile, values };
+  });
+  const report = { path: getConfigPath(), activeProfile: config.activeProfile, language: config.language ?? "pt-BR", profiles };
+  writeOutput(json ? report : [
+    `Arquivo: ${report.path}`,
+    `Perfil ativo: ${report.activeProfile}`,
+    `Idioma: ${report.language}`,
+    ...profiles.flatMap((profile) => [
+      `[${profile.name}]${profile.active ? " (ativo)" : ""}`,
+      ...Object.entries(profile.values).map(([key, value]) => `  ${key} = ${value}`),
+    ]),
+  ].join("\n"), { json });
+}
+
+export async function validateConfig(json = false): Promise<void> {
+  const report = await validateConfigFile();
+  writeOutput(json ? report : [
+    `Configuração: ${report.valid ? "válida" : "inválida"}`,
+    `Arquivo: ${report.path}`,
+    `Existe: ${report.exists ? "sim" : "não (serão usados os padrões)" }`,
+    `Perfis: ${report.profileCount}`,
+    ...report.issues.map((issue) => `- ${issue}`),
+  ].join("\n"), { json });
+  if (!report.valid) process.exitCode = 1;
 }

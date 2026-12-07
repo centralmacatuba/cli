@@ -71,9 +71,15 @@ centralmacatuba language set en
 centralmacatuba --help
 centralmacatuba --version
 centralmacatuba doctor
+centralmacatuba doctor --fix
+centralmacatuba integrations
+centralmacatuba self-update
+centralmacatuba version
 
 # Configuração local
 centralmacatuba config path
+centralmacatuba config list
+centralmacatuba config validate
 centralmacatuba config get api.baseUrl
 centralmacatuba config set api.baseUrl https://publica.api.centralmacatuba.qzz.io
 
@@ -134,6 +140,8 @@ cm --json api services
 
 ## Configuração
 
+`config list` lista os valores do perfil ativo (ou todos com `--all-profiles`) e `config validate` valida o JSON, o perfil ativo e a estrutura sem alterar o arquivo. `doctor --fix` cria somente o arquivo de configuração padrão quando ele ainda não existe; não sobrescreve arquivos inválidos nem altera configurações existentes.
+
 A configuração é armazenada em:
 
 - `$XDG_CONFIG_HOME/centralmacatuba/config.json`, quando `XDG_CONFIG_HOME` estiver definido;
@@ -187,3 +195,115 @@ Em desenvolvimento ativo. O pacote npm ainda não está publicado. Integrações
 ## Licença
 
 MIT.
+
+
+## Integrações operacionais
+
+A CLI reúne consultas públicas dos serviços e catálogos do ecossistema:
+
+```sh
+# CM ID
+cm id status
+cm id verify
+
+# Visão consolidada (Upptime + WebSocket Monitor)
+cm status
+cm status --group core
+cm status --group host
+cm status --group mcraft
+cm --json status
+
+# Mcraft — diretório de proxies e catálogos
+cm mcraft network status
+cm mcraft network list --limit 20
+cm mcraft network search "paper survival" --limit 10
+cm mcraft network get <proxy-id>
+cm mcraft maps list
+cm mcraft maps search parkour
+cm mcraft maps get <map-id>
+cm mcraft maps verify
+cm mcraft mods list
+cm mcraft mods search interface
+cm mcraft mods get <mod-id>
+cm mcraft mods verify
+cm mcraft signal status
+cm mcraft signal verify
+cm mcraft p2p status
+
+# HOST — consultas públicas
+cm host status
+cm host api health
+cm host doctor
+
+# Monitor de relays
+cm monitor status
+cm monitor services
+cm monitor incidents
+cm monitor history
+cm monitor verify
+
+# Recursos locais
+cm completion bash
+cm completion zsh
+cm completion fish
+cm completion powershell
+cm update check
+```
+
+### Fontes de status
+
+- `centralmacatuba/status` — Upptime dos serviços gerais e componentes Mcraft.
+- `centralmacatuba/status-host` — Upptime da homepage, dashboard e dependências públicas do HOST.
+- `centralmacatuba/websocket-monitor` — status observado por sondas de protocolo, histórico e incidentes dos relays.
+
+O comando `monitor verify` verifica a disponibilidade, a estrutura e a atualização dos documentos `status`, `history` e `incidents` do WebSocket Monitor. Ele retorna código de saída diferente de zero quando algum documento está ausente, inválido ou com mais de 45 minutos. O comando `status` diferencia indisponibilidade de dados ausentes ou desatualizados. Os percentuais do WebSocket Monitor representam a proporção das verificações efetivamente executadas, não uptime contínuo. A página pública do WebSocket Monitor precisa estar publicada e acessível para fornecer seus dados.
+
+### Limites de segurança das integrações
+
+A CLI consome APIs públicas do Mcraft Network, catálogos Maps/Mods e páginas públicas Upptime. `mcraft network search <termo>` usa a pesquisa textual nativa do diretório (`q`) e aceita `--limit`, `--software`, `--available-only` e `--cursor`; `network list --q` permanece disponível. O Mcraft Voice Chat não é exposto: é um serviço interno.
+
+O grupo `host` começa com consultas públicas de status e saúde. As operações autenticadas de contas, domínios, bancos, e-mail, FTP e tickets dependem de um fluxo de autenticação nativo e de contratos próprios para a CLI. O PR #18 do HOST implementa login OIDC para o aplicativo web, não uma sessão nativa da CLI. O PR #19 implementa uma API Admin HMAC servidor-servidor; seu segredo não deve ser distribuído aos usuários da CLI. Essas operações serão adicionadas quando houver uma interface de usuário segura.
+
+O comando `update check` consulta o pacote publicado no npm. `update install` e o atalho `self-update` instalam a versão mais recente com npm ou pnpm; só funcionarão após a publicação de `@centralmacatuba/cli`. `version`, `-v` e `--version` exibem a versão instalada.
+
+
+## Integrações
+
+`cm integrations` lista as integrações registradas, seu modo de acesso e os requisitos de ativação. A listagem é local e não representa uma verificação de disponibilidade em tempo real; use os comandos `verify`, `status` ou `doctor` de cada integração para testar os endpoints.
+
+## Wiki e Fórum
+
+Os grupos `wiki` e `forum` consultam conteúdo público dos espaços de documentação e comunidade da Central Macatuba. As operações são somente de leitura e não exigem credenciais.
+
+### Wiki — MediaWiki / Miraheze
+
+A integração utiliza a Action API pública em `https://centralmacatuba.miraheze.org/w/api.php`.
+
+```sh
+cm wiki status
+cm wiki search "Central Macatuba"
+cm wiki page "Página inicial"
+cm wiki pages --prefix "Central" --limit 50
+cm wiki pages --cursor "<nextCursor>"
+cm wiki categories --limit 50
+cm wiki categories --cursor "<nextCursor>"
+cm wiki verify
+```
+
+### Fórum — Discourse
+
+A integração utiliza os endpoints JSON públicos do Discourse em `https://centralmacatuba.discourse.group`.
+
+```sh
+cm forum status
+cm forum categories  # inclui subcategorias públicas
+cm forum topics --limit 20
+cm forum topics --category avisos --limit 10
+cm forum search "Central Macatuba"
+cm forum topic 123
+cm forum verify
+```
+
+`wiki pages` e `wiki categories` retornam `nextCursor`; informe esse valor em `--cursor` para continuar a paginação da API MediaWiki. Os limites de listagem e pesquisa são validados e limitados a 50 resultados. `forum topics --category` percorre as páginas disponíveis até atingir o limite. `forum topic` recupera publicações adicionais do fluxo, com saída limitada a 200 publicações e indicação explícita quando truncada.
+
+Todas as consultas aceitam `--json` global para saída estruturada. A CLI não cria, edita ou modera páginas, tópicos, publicações ou categorias.
