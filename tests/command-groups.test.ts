@@ -6,6 +6,9 @@ import { registerMcraftCommands } from "../src/commands/mcraft.js";
 import { registerMonitorCommands } from "../src/commands/monitor.js";
 import { registerStatusCommands } from "../src/commands/status.js";
 import { registerUpdateCommands } from "../src/commands/update.js";
+import { registerWikiCommands } from "../src/commands/wiki.js";
+import { registerForumCommands } from "../src/commands/forum.js";
+import { getCompletionCandidates } from "../src/commands/completion.js";
 
 describe("ecosystem command groups", () => {
   it("registers the global operational commands", () => {
@@ -32,5 +35,29 @@ describe("ecosystem command groups", () => {
     const host = program.commands.find((command) => command.name() === "host")!;
     expect(host.commands.map((command) => command.name())).toEqual(["status", "doctor", "api"]);
     expect(host.commands.find((command) => command.name() === "api")?.commands.map((command) => command.name())).toEqual(["health"]);
+  });
+});
+
+describe("Wiki and Forum command groups", () => {
+  it("registers public read-only MediaWiki commands", () => {
+    const program = new Command().option("--json");
+    registerWikiCommands(program);
+    const wiki = program.commands.find((command) => command.name() === "wiki")!;
+    expect(wiki.commands.map((command) => command.name())).toEqual(["status", "search", "page", "pages", "categories", "verify"]);
+  });
+
+  it("registers public read-only Discourse commands", () => {
+    const program = new Command().option("--json");
+    registerForumCommands(program);
+    const forum = program.commands.find((command) => command.name() === "forum")!;
+    expect(forum.commands.map((command) => command.name())).toEqual(["status", "categories", "topics", "search", "topic", "verify"]);
+  });
+
+  it("offers contextual completions for Wiki, Forum and nested commands", () => {
+    expect(getCompletionCandidates([])).toContain("wiki");
+    expect(getCompletionCandidates([])).toContain("forum");
+    expect(getCompletionCandidates(["wiki"])).toContain("search");
+    expect(getCompletionCandidates(["forum"])).toContain("topics");
+    expect(getCompletionCandidates(["mcraft", "network"])).toContain("verify");
   });
 });
