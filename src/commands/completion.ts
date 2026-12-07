@@ -206,13 +206,17 @@ function powershell(): string {
   ].join("\n");
 }
 
+export function generateCompletionScript(shell: string): string {
+  const generators: Record<string, () => string> = { bash, zsh, fish, powershell };
+  const generate = generators[shell.toLowerCase()];
+  if (!generate) throw new Error("Invalid shell. Use bash, zsh, fish or powershell.");
+  return generate();
+}
+
 export function registerCompletionCommands(program: Command): void {
   program.command("completion").description("gerar autocompletar contextual para o shell")
     .argument("<shell>", "bash, zsh, fish ou powershell")
     .action((shell: string) => {
-      const generators: Record<string, () => string> = { bash, zsh, fish, powershell };
-      const generate = generators[shell.toLowerCase()];
-      if (!generate) throw new Error("Invalid shell. Use bash, zsh, fish or powershell.");
-      writeOutput(generate(), { json: false });
+      writeOutput(generateCompletionScript(shell), { json: false });
     });
 }
