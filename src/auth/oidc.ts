@@ -359,16 +359,16 @@ export async function whoAmICmId(json = false): Promise<void> {
 }
 
 export function assertVaultMatchesProfile(stored: StoredTokens, issuer: string, clientId: string): void {
-  assertVaultMatchesProfile(stored, issuer, clientId);
+  if (stored.issuer !== issuer || stored.client_id !== clientId) {
+    throw new CliError("The saved CM ID session belongs to a different issuer or client ID. Switch to the matching profile before logging out; the vault was preserved.", 2);
+  }
 }
 
 async function logoutFromCmIdLocked(json = false): Promise<void> {
   const { issuer, clientId } = await getSettings();
   const passphrase = await resolveVaultPassphrase(false);
   const stored = await readLocalSession(passphrase);
-  if (stored.issuer !== issuer || stored.client_id !== clientId) {
-    throw new CliError("The saved CM ID session belongs to a different issuer or client ID. Switch to the matching profile before logging out; the vault was preserved.", 2);
-  }
+  assertVaultMatchesProfile(stored, issuer, clientId);
 
   let remoteRevoked = false;
   try {
@@ -406,7 +406,7 @@ export async function statusCmId(json = false): Promise<void> {
     const config = await readConfig();
     const profile = config.profiles[config.activeProfile] ?? {};
     const { issuer, clientId } = await getSettings();
-    const clientIdSource = profile["id.clientId"].trim() ? "custom" : "default";
+    const clientIdSource = profile["id.clientId"]?.trim() ? "custom" : "default";
     try {
       await access(getVaultPath(), constants.F_OK);
     } catch (error) {
