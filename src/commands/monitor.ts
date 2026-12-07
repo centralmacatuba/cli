@@ -3,12 +3,84 @@ import { writeOutput } from "../core/output.js";
 import { getCurrentLanguage } from "../core/i18n.js";
 import { fetchMonitorDocument, fetchMonitorServices } from "../integrations/public-status.js";
 
+
+const MONITOR_MAX_AGE_MS = 45 * 60_000;
+type MonitorDocumentName = "status" | "history" | "incidents";
+type MonitorVerifyCheck = { document: MonitorDocumentName; valid: boolean; generatedAt: string | null; reason?: string };
+
+/** Validate public monitor documents without treating missing data as healthy. */
+export function inspectMonitorDocuments(
+  documents: Partial<Record<MonitorDocumentName, unknown>>,
+  errors: Partial<Record<MonitorDocumentName, string>> = {},
+  now = Date.now(),
+): MonitorVerifyCheck[] {
+  return (["status", "history", "incidents"] as const).map((name) => {
+    const fail = (reason: string, generatedAt: string | null = null): MonitorVerifyCheck =>
+      ({ document: name, valid: false, generatedAt, reason });
+    if (errors[name]) return fail(errors[name]!);
+    const value = documents[name];
+    if (!value || typeof value !== "object" || Array.isArray(value)) return fail("documento ausente ou inválido");
+    const document = value as Record<string, unknown>;
+    const generatedAt = typeof document.generatedAt === "string" ? document.generatedAt : null;
+    if (!generatedAt) return fail("campo generatedAt ausente");
+    const timestamp = Date.parse(generatedAt);
+    if (!Number.isFinite(timestamp)) return fail("generatedAt inválido", generatedAt);
+    if (timestamp > now) return fail("documento possui data futura", generatedAt);
+    if (now - timestamp > MONITOR_MAX_AGE_MS) return fail("documento desatualizado (mais de 45 minutos)", generatedAt);
+    if (name === "status") {
+      if (document.schemaVersion !== 1 || !Array.isArray(document.services)) return fail("schemaVersion ou services incompatível", generatedAt);
+      const invalid = document.services.some((service) => {
+        if (!service || typeof service !== "object" || Array.isArray(service)) return true;
+        const item = service as Record<string, unknown>;
+        return typeof item.id !== "string" || !item.id.trim()
+          || typeof item.name !== "string" || !item.name.trim() || typeof item.status !== "string";
+      });
+      if (invalid) return fail("um ou mais serviços possuem estrutura inválida", generatedAt);
+    } else if (name === "history") {
+      const series = document.services;
+      if (!series || typeof series !== "object" || Array.isArray(series)) return fail("services não é um objeto", generatedAt);
+      const invalid = Object.values(series as Record<string, unknown>).some((samples) =>
+        !Array.isArray(samples) || samples.some((sample) =>
+          !Array.isArray(sample) || sample.length < 2
+          || !Number.isFinite(Number(sample[0])) || !Number.isFinite(Number(sample[1])),
+        ),
+      );
+      if (invalid) return fail("uma ou mais séries de histórico possuem amostras inválidas", generatedAt);
+    } else if (!Array.isArray(document.incidents)) {
+      return fail("incidents não é uma lista", generatedAt);
+    }
+    return { document: name, valid: true, generatedAt };
+  });
+}
+
 function text(pt: string, en: string): string {
   return getCurrentLanguage() === "pt-BR" ? pt : en;
 }
 
 export function registerMonitorCommands(program: Command): void {
   const monitor = program.command("monitor").description(text("consultar o monitor de integridade dos relays WebSocket", "inspect WebSocket relay monitoring"));
+
+  monitor.command("verify").description(text(
+    "verificar disponibilidade, estrutura e atualização dos documentos públicos",
+    "verify availability, structure and freshness of public monitor documents",
+  )).action(async () => {
+    const names: MonitorDocumentName[] = ["status", "history", "incidents"];
+    const documents: Partial<Record<MonitorDocumentName, unknown>> = {};
+    const errors: Partial<Record<MonitorDocumentName, string>> = {};
+    await Promise.all(names.map(async (name) => {
+      try { documents[name] = await fetchMonitorDocument<unknown>(name); }
+      catch (error) { errors[name] = error instanceof Error ? error.message : "request failed"; }
+    }));
+    const checks = inspectMonitorDocuments(documents, errors);
+    const valid = checks.every((check) => check.valid);
+    const report = { service: "WebSocket Monitor", valid, checks };
+    const json = Boolean(monitor.optsWithGlobals().json);
+    writeOutput(json ? report : checks.map((check) =>
+      `- ${check.document}: ${check.valid ? "válido e atualizado" : check.reason ?? "inválido"}`,
+    ).join("\n"), { json });
+    if (!valid) process.exitCode = 1;
+  });
+
   monitor.command("status").description(text("consultar o estado geral do WebSocket Monitor", "read the WebSocket Monitor overall state"))
     .action(async () => {
       const document = await fetchMonitorDocument<{ generatedAt: string; overallStatus: string; services: unknown[] }>("status");
