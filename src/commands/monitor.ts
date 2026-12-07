@@ -33,7 +33,7 @@ export function inspectMonitorDocuments(
         if (!service || typeof service !== "object" || Array.isArray(service)) return true;
         const item = service as Record<string, unknown>;
         return typeof item.id !== "string" || !item.id.trim()
-          || typeof item.name !== "string" || !item.name.trim() || typeof item.status !== "string";
+          || typeof item.name !== "string" || !item.name.trim() || !["operational", "degraded", "down", "maintenance", "unknown"].includes(String(item.status));
       });
       if (invalid) return fail("um ou mais serviços possuem estrutura inválida", generatedAt);
     } else if (name === "history") {
