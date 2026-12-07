@@ -87,7 +87,7 @@ export function registerWikiCommands(program: Command): void {
 
   wiki.command("page").description("consultar o conteúdo de uma página")
     .argument("<title>", "título da página")
-    .action(async function (title: string, _options: unknown, command: Command) {
+    .action(async function (this: Command, title: string) {
       const data = await request({ action: "parse", page: title, prop: "displaytitle|text|revid" });
       const parsed = data.parse as JsonObject | undefined;
       if (!parsed) throw new CliError(\`Página não encontrada: \${title}\`, 2);
@@ -118,7 +118,7 @@ export function registerWikiCommands(program: Command): void {
     .action(async function (options: { limit: string }, command: Command) {
       const data = await request({ action: "query", list: "allcategories", aclimit: String(boundedLimit(options.limit)) });
       const categories = ((data.query as JsonObject)?.allcategories ?? []) as JsonObject[];
-      const items = categories.map((category) => ({ name: category["*"], size: category.size, pages: category.pages, files: category.files }));
+      const items = categories.map((category) => ({ name: category.category ?? category["*"], size: category.size, pages: category.pages, files: category.files }));
       result(command, { total: items.length, items, continuation: data.continue ?? null }, items.map((item) => \`- \${item.name} (\${item.pages ?? 0} páginas)\`).join("\\n") || "Nenhuma categoria encontrada.");
     });
 
