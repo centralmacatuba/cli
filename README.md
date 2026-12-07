@@ -246,11 +246,11 @@ cm update check
 - `centralmacatuba/status-host` — Upptime da homepage, dashboard e dependências públicas do HOST.
 - `centralmacatuba/websocket-monitor` — status observado por sondas de protocolo, histórico e incidentes dos relays.
 
-O comando `status` diferencia indisponibilidade de dados ausentes ou desatualizados. Os percentuais do WebSocket Monitor representam a proporção das verificações efetivamente executadas, não uptime contínuo. A página pública do WebSocket Monitor precisa estar publicada e acessível para fornecer seus dados.
+O comando `monitor verify` verifica a disponibilidade, a estrutura e a atualização dos documentos `status`, `history` e `incidents` do WebSocket Monitor. Ele retorna código de saída diferente de zero quando algum documento está ausente, inválido ou com mais de 45 minutos. O comando `status` diferencia indisponibilidade de dados ausentes ou desatualizados. Os percentuais do WebSocket Monitor representam a proporção das verificações efetivamente executadas, não uptime contínuo. A página pública do WebSocket Monitor precisa estar publicada e acessível para fornecer seus dados.
 
 ### Limites de segurança das integrações
 
-A CLI consome APIs públicas do Mcraft Network, catálogos Maps/Mods e páginas públicas Upptime. O Mcraft Voice Chat não é exposto: é um serviço interno.
+A CLI consome APIs públicas do Mcraft Network, catálogos Maps/Mods e páginas públicas Upptime. `mcraft network search <termo>` usa a pesquisa textual nativa do diretório (`q`) e aceita `--limit`, `--software`, `--available-only` e `--cursor`; `network list --q` permanece disponível. O Mcraft Voice Chat não é exposto: é um serviço interno.
 
 O grupo `host` começa com consultas públicas de status e saúde. As operações autenticadas de contas, domínios, bancos, e-mail, FTP e tickets dependem de um fluxo de autenticação nativo e de contratos próprios para a CLI. O PR #18 do HOST implementa login OIDC para o aplicativo web, não uma sessão nativa da CLI. O PR #19 implementa uma API Admin HMAC servidor-servidor; seu segredo não deve ser distribuído aos usuários da CLI. Essas operações serão adicionadas quando houver uma interface de usuário segura.
 
