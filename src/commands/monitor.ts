@@ -54,7 +54,7 @@ export function inspectMonitorDocuments(
         if (!Array.isArray(samples)) return true;
         let previous = Number.NEGATIVE_INFINITY;
         return samples.some((sample) => {
-          if (!Array.isArray(sample) || sample.length < 2
+          if (!Array.isArray(sample) || sample.length !== 2
             || typeof sample[0] !== "number" || !Number.isSafeInteger(sample[0])
             || !Number.isFinite(new Date(sample[0]).getTime())
             || typeof sample[1] !== "number" || !Number.isFinite(sample[1])
@@ -129,7 +129,12 @@ export function registerMonitorCommands(program: Command): void {
     .action(async (options: { service?: string }) => {
       const document = await fetchMonitorDocument<{ generatedAt: string; services: Record<string, number[][]> }>("history");
       const entries = Object.entries(document.services ?? {}).filter(([id]) => !options.service || id === options.service)
-        .map(([id, samples]) => ({ id, checks: samples.length, lastSampleAt: samples.length ? new Date(samples[samples.length - 1]![0]!).toISOString() : null }));
+        .map(([id, samples]) => {
+          const last = Array.isArray(samples) ? samples[samples.length - 1] : undefined;
+          const timestamp = Array.isArray(last) && typeof last[0] === "number" && Number.isSafeInteger(last[0])
+            && Number.isFinite(new Date(last[0]).getTime()) ? new Date(last[0]).toISOString() : null;
+          return { id, checks: Array.isArray(samples) ? samples.length : 0, lastSampleAt: timestamp };
+        });
       const json = Boolean(monitor.optsWithGlobals().json);
       writeOutput(json ? { generatedAt: document.generatedAt, services: entries } : entries.map((item) => `- ${item.id}: ${item.checks} amostras; última: ${item.lastSampleAt ?? "sem dados"}`).join("\n"), { json });
     });
