@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Command } from "commander";
 import { generateCompletionScript, registerCompletionCommands } from "../src/commands/completion.js";
 import { registerHostCommands } from "../src/commands/host.js";
@@ -172,6 +172,12 @@ describe("integration inventory", () => {
       "mcraft-network", "mcraft-catalogs", "mcraft-realtime", "host", "wiki", "forum",
     ]));
     expect(getIntegrations().find((item) => item.id === "cm-id")?.access).toBe("oidc");
+    const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    try {
+      await integrations!.parseAsync(["list"], { from: "user" });
+      expect(stdout.mock.calls.map((call) => String(call[0])).join("")).toContain("Wiki");
+      expect(stdout.mock.calls.map((call) => String(call[0])).join("")).toContain("Fórum");
+    } finally { stdout.mockRestore(); }
     expect(getIntegrations().find((item) => item.id === "wiki")?.capabilities).toContain("status");
     expect(getIntegrations().find((item) => item.id === "forum")?.capabilities).toContain("status");
     expect(getIntegrations().find((item) => item.id === "mcraft-realtime")?.capabilities).toContain("p2p verify");
@@ -192,9 +198,9 @@ describe("public Wiki and Forum input safety", () => {
   });
 
   it("round-trips MediaWiki continuation cursors and rejects cross-list cursors", () => {
-    const cursor = encodeWikiCursor({ continue: "||", apcontinue: "Central Macatuba" });
+    const cursor = encodeWikiCursor({ continue: "||", apcontinue: "Central Macatuba", prefix: "Central" });
     expect(cursor).toBeTruthy();
-    expect(decodeWikiCursor(cursor ?? undefined, "pages")).toEqual({ continue: "||", apcontinue: "Central Macatuba" });
+    expect(decodeWikiCursor(cursor ?? undefined, "pages")).toEqual({ continue: "||", apcontinue: "Central Macatuba", prefix: "Central" });
     expect(() => decodeWikiCursor(cursor ?? undefined, "categories")).toThrow();
   });
 
