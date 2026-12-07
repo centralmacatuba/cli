@@ -10,7 +10,7 @@ type RegistryVersion = { version?: string };
 
 function compareVersions(left: string, right: string): number {
   const parse = (value: string) => {
-    const match = value.trim().replace(/^v/, "").match(/^(\\d+)\\.(\\d+)\\.(\\d+)(?:-([0-9A-Za-z.-]+))?(?:\\+[0-9A-Za-z.-]+)?$/);
+    const match = value.trim().replace(/^v/, "").match(/^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\\+[0-9A-Za-z.-]+)?$/);
     if (!match) throw new CliError(`Versão SemVer inválida: ${value}`, 1);
     return { core: match.slice(1, 4).map(Number), prerelease: match[4]?.split(".") ?? null };
   };
@@ -26,7 +26,7 @@ function compareVersions(left: string, right: string): number {
     if (av === undefined) return -1;
     if (bv === undefined) return 1;
     if (av === bv) continue;
-    const an = /^\\d+$/.test(av), bn = /^\\d+$/.test(bv);
+    const an = /^\d+$/.test(av), bn = /^\d+$/.test(bv);
     if (an && bn) return Number(av) - Number(bv);
     if (an !== bn) return an ? -1 : 1;
     return av < bv ? -1 : 1;
