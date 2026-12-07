@@ -79,12 +79,13 @@ export function parseWikiLimit(value: string): number {
   return Math.min(parsed, 50);
 }
 
-function encodeCursor(value: unknown): string | null {
+export function encodeWikiCursor(value: unknown): string | null {
   if (!isObject(value) || Object.keys(value).length === 0) return null;
   return Buffer.from(JSON.stringify(value), "utf8").toString("base64url");
 }
 
-function decodeCursor(value: string | undefined, allowedKeys: string[]): Record<string, string> {
+export function decodeWikiCursor(value: string | undefined, kind: "pages" | "categories"): Record<string, string> {
+  const allowedKeys = kind === "pages" ? ["continue", "apcontinue"] : ["continue", "accontinue"];
   if (!value) return {};
   if (value.length > 4096) throw new CliError(text("Cursor inválido ou muito longo.", "Invalid or oversized cursor."), 2);
   let parsed: unknown;
@@ -160,7 +161,7 @@ export function registerWikiCommands(program: Command): void {
     .option("--cursor <cursor>", text("continuar uma listagem anterior", "continue a previous listing"))
     .action(async function (options: { prefix?: string; limit: string; cursor?: string }, command: Command) {
       const count = parseWikiLimit(options.limit);
-      const continuation = decodeCursor(options.cursor, ["continue", "apcontinue"]);
+      const continuation = decodeWikiCursor(options.cursor, "pages");
       const data = await request({
         action: "query", list: "allpages", aplimit: String(count),
         ...(options.prefix ? { apprefix: options.prefix } : {}), ...continuation,
@@ -172,7 +173,7 @@ export function registerWikiCommands(program: Command): void {
         const title = typeof page.title === "string" ? page.title : text("Página sem título", "Untitled page");
         return { pageId: page.pageid, title, url: `${SITE}/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}` };
       });
-      const nextCursor = encodeCursor(data.continue);
+      const nextCursor = encodeWikiCursor(data.continue);
       result(command, { total: items.length, items, nextCursor }, items.map((item) => `- ${item.title} · ${item.url}`).join("\n") || text("Nenhuma página encontrada.", "No pages found."));
     });
 
@@ -181,7 +182,7 @@ export function registerWikiCommands(program: Command): void {
     .option("--cursor <cursor>", text("continuar uma listagem anterior", "continue a previous listing"))
     .action(async function (options: { limit: string; cursor?: string }, command: Command) {
       const count = parseWikiLimit(options.limit);
-      const continuation = decodeCursor(options.cursor, ["continue", "accontinue"]);
+      const continuation = decodeWikiCursor(options.cursor, "categories");
       const data = await request({ action: "query", list: "allcategories", aclimit: String(count), acprop: "size", ...continuation });
       const query = queryObject(data);
       if (!Array.isArray(query.allcategories)) throw new CliError(text("A Wiki retornou uma listagem de categorias inválida.", "The Wiki returned an invalid category listing."), 1);
