@@ -95,7 +95,7 @@ export async function ensureConfigFile(path = getConfigPath()): Promise<boolean>
       if (!isNodeError(error) || error.code !== "ENOENT") throw error;
     }
     try {
-      await writeFile(path, `${JSON.stringify(DEFAULT_CONFIG, null, 2)}\\n`, {
+      await writeFile(path, `${JSON.stringify(DEFAULT_CONFIG, null, 2)}\n`, {
         encoding: "utf8", mode: 0o600, flag: "wx",
       });
       return true;
