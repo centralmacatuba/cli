@@ -41,9 +41,9 @@ async function installLatest(manager: string, json: boolean): Promise<void> {
     return;
   }
   const args = manager === "npm"
-    ? ["install", "--global", `${PACKAGE}@latest`]
+    ? ["install", "--global", `${PACKAGE}@${report.latest}`]
     : ["add", "--global", `${PACKAGE}@latest`];
-  const result = spawnSync(manager, args, { stdio: "inherit", shell: false });
+  const result = spawnSync(manager, args, { stdio: json ? ["ignore", "ignore", "inherit"] : "inherit", shell: false });
   if (result.error) throw result.error;
   if (result.status !== 0) throw new CliError(`O gerenciador ${manager} encerrou com código ${result.status}.`, 1);
   const installed = { ...report, installed: true, manager };
