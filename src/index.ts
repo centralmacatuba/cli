@@ -15,6 +15,8 @@ import { registerMcraftCommands } from "./commands/mcraft.js";
 import { registerHostCommands } from "./commands/host.js";
 import { registerCompletionCommands } from "./commands/completion.js";
 import { registerUpdateCommands } from "./commands/update.js";
+import { registerWikiCommands } from "./commands/wiki.js";
+import { registerForumCommands } from "./commands/forum.js";
 
 try { await loadLanguage(); } catch (error) { reportError(error); }
 
@@ -181,6 +183,8 @@ registerMcraftCommands(program);
 registerHostCommands(program);
 registerCompletionCommands(program);
 registerUpdateCommands(program);
+registerWikiCommands(program);
+registerForumCommands(program);
 
 const helpExamples = t("examples.title");
 const helpAlias = t("examples.alias");
