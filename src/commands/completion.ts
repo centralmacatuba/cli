@@ -150,7 +150,7 @@ function fish(): string {
   ),
   ].join("\n");
   const entries = Object.entries(SUBCOMMANDS).map(([path, values]) =>
-    "complete -c cm -c centralmacatuba -f -n '__cm_cli_path | string match -q \"" + path + "\"' -a '" + values.join(" ") + "'",
+    "complete -c cm -c centralmacatuba -f -n 'test (__cm_cli_path) = \"" + path + "\"' -a '" + values.join(" ") + "'",
   );
   return [
     "function __cm_cli_path",
@@ -168,7 +168,7 @@ function fish(): string {
     "  end",
     "  echo $path",
     "end",
-    "complete -c cm -c centralmacatuba -f -n '__cm_cli_path | string match -q \"\"' -a '" + ROOT.join(" ") + "'",
+    "complete -c cm -c centralmacatuba -f -n 'test -z (__cm_cli_path)' -a '" + ROOT.join(" ") + "'",
     ...entries,
     "",
   ].join("\n");
