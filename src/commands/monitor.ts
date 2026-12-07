@@ -43,7 +43,7 @@ export function inspectMonitorDocuments(
         const latency = item.latencyMs;
         return typeof item.name !== "string" || !item.name.trim()
           || !["operational", "degraded", "down", "maintenance", "unknown"].includes(String(item.status))
-          || !Number.isFinite(checkedTimestamp) || !Number.isFinite(new Date(checkedTimestamp).getTime())
+          || !(checkedAt === null || (typeof checkedAt === "string" && Number.isFinite(checkedTimestamp) && Number.isFinite(new Date(checkedTimestamp).getTime())))
           || !(latency === null || (typeof latency === "number" && Number.isFinite(latency) && latency >= 0));
       });
       if (invalid) return fail("um ou mais serviços possuem estrutura inválida ou IDs duplicados", generatedAt);
