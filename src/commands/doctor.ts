@@ -1,17 +1,15 @@
 import { access } from "node:fs/promises";
 import { constants } from "node:fs";
-import { getConfigPath } from "../core/config.js";
+import { ensureConfigFile, getConfigPath, validateConfigFile } from "../core/config.js";
 import { writeOutput } from "../core/output.js";
 import { getCurrentLanguage } from "../core/i18n.js";
 
-export async function runDoctor(json = false): Promise<void> {
+export async function runDoctor(json = false, fix = false): Promise<void> {
   const configPath = getConfigPath();
-  let configFileExists = true;
-  try {
-    await access(configPath, constants.F_OK);
-  } catch {
-    configFileExists = false;
-  }
+  let fixed = false;
+  if (fix) fixed = await ensureConfigFile(configPath);
+  const configValidation = await validateConfigFile(configPath);
+  const configFileExists = configValidation.exists;
 
   const report = {
     cli: "Central Macatuba CLI",
@@ -24,6 +22,9 @@ export async function runDoctor(json = false): Promise<void> {
     config: {
       path: configPath,
       exists: configFileExists,
+      valid: configValidation.valid,
+      issues: configValidation.issues,
+      fixed,
     },
   };
 
@@ -33,7 +34,10 @@ export async function runDoctor(json = false): Promise<void> {
     `Node.js: ${report.node.version} (${report.node.supported ? (pt ? "compatível" : "supported") : (pt ? "incompatível — é necessário Node.js 22.22.2+" : "unsupported — Node.js 22+ is required")})`,
     `${pt ? "Plataforma" : "Platform"}: ${report.platform}/${report.architecture}`,
     `${pt ? "Configuração" : "Config"}: ${report.config.path} (${report.config.exists ? (pt ? "presente" : "present") : (pt ? "ainda não criada" : "not created yet")})`,
+    `${pt ? "Validação" : "Validation"}: ${report.config.valid ? (pt ? "válida" : "valid") : (pt ? "inválida" : "invalid")}`,
+    ...(fixed ? [pt ? "Arquivo de configuração padrão criado." : "Default configuration file created."] : []),
+    ...report.config.issues,
   ].join("\n"), { json });
 
-  if (!report.node.supported) process.exitCode = 1;
+  if (!report.node.supported || !report.config.valid) process.exitCode = 1;
 }
