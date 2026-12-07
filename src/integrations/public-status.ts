@@ -114,7 +114,6 @@ async function fetchText(url: string): Promise<string> {
     headers: { accept: "text/plain, application/json" },
     redirect: "error",
     signal: AbortSignal.timeout(10_000),
-    cache: "no-store",
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.text();
@@ -220,7 +219,6 @@ export async function fetchMonitorDocument<T>(
         headers: { accept: "application/json" },
         redirect: "error",
         signal: AbortSignal.timeout(10_000),
-        cache: "no-store",
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const document = await readMonitorJson(response);
