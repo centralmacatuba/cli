@@ -180,6 +180,9 @@ export function registerForumCommands(program: Command): void {
   forum.command("categories").description(text("listar categorias públicas do Fórum, incluindo subcategorias", "list public Forum categories, including subcategories"))
     .action(async function (command: Command) {
       const data = await request("/site.json");
+      if (!Array.isArray(data.categories) && !(isObject(data.category_list) && Array.isArray(data.category_list.categories))) {
+        throw new CliError(text("O Discourse retornou uma lista de categorias inválida.", "Discourse returned an invalid category list."), 1);
+      }
       const categories = categoriesFrom(data);
       const items = categories.map((category) => ({
         id: category.id, name: category.name, slug: category.slug, parentCategoryId: category.parent_category_id ?? null,
@@ -203,8 +206,10 @@ export function registerForumCommands(program: Command): void {
         topics = await fetchCategoryTopics(String(category.slug), Number(category.id), count);
       } else {
         const data = await request("/latest.json", { per_page: String(count) });
-        const topicList = isObject(data.topic_list) ? data.topic_list : {};
-        topics = objectArray(topicList.topics).slice(0, count);
+        if (!isObject(data.topic_list) || !Array.isArray(data.topic_list.topics)) {
+          throw new CliError(text("O Discourse retornou uma lista de tópicos inválida.", "Discourse returned an invalid topic list."), 1);
+        }
+        topics = objectArray(data.topic_list.topics).slice(0, count);
       }
       const items = topics;
       const categoriesData = await request("/site.json");
@@ -218,6 +223,9 @@ export function registerForumCommands(program: Command): void {
     .action(async function (term: string, options: { limit: string }, command: Command) {
       const max = parseForumLimit(options.limit);
       const data = await request("/search.json", { q: term });
+      if (!Array.isArray(data.posts) || !Array.isArray(data.topics)) {
+        throw new CliError(text("O Discourse retornou resultados de pesquisa em formato inválido.", "Discourse returned an invalid search result format."), 1);
+      }
       const rawPosts = objectArray(data.posts);
       const rawTopics = objectArray(data.topics);
       const categoriesData = await request("/site.json");
@@ -257,7 +265,7 @@ export function registerForumCommands(program: Command): void {
       const id = match?.[1];
       if (!id) throw new CliError(text("ID de tópico inválido.", "Invalid topic ID."), 2);
       const data = await request(`/t/${id}.json`);
-      if (!isObject(data.post_stream)) throw new CliError(text("O Discourse retornou um tópico em formato inválido.", "Discourse returned an invalid topic response."), 1);
+      if (!isObject(data.post_stream) || !Array.isArray(data.post_stream.posts)) throw new CliError(text("O Discourse retornou um tópico em formato inválido.", "Discourse returned an invalid topic response."), 1);
       const fetched = await fetchTopicPosts(data);
       const categoriesData = await request("/site.json");
       const categoryMap = new Map(categoriesFrom(categoriesData).map((item) => [Number(item.id), String(item.name ?? "")]));
