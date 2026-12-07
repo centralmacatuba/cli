@@ -283,8 +283,10 @@ A integração utiliza a Action API pública em `https://centralmacatuba.mirahez
 cm wiki status
 cm wiki search "Central Macatuba"
 cm wiki page "Página inicial"
-cm wiki pages --prefix "Central"
-cm wiki categories
+cm wiki pages --prefix "Central" --limit 50
+cm wiki pages --cursor "<nextCursor>"
+cm wiki categories --limit 50
+cm wiki categories --cursor "<nextCursor>"
 cm wiki verify
 ```
 
@@ -294,12 +296,14 @@ A integração utiliza os endpoints JSON públicos do Discourse em `https://cent
 
 ```sh
 cm forum status
-cm forum categories
+cm forum categories  # inclui subcategorias públicas
 cm forum topics --limit 20
 cm forum topics --category avisos --limit 10
 cm forum search "Central Macatuba"
 cm forum topic 123
 cm forum verify
 ```
+
+`wiki pages` e `wiki categories` retornam `nextCursor`; informe esse valor em `--cursor` para continuar a paginação da API MediaWiki. Os limites de listagem e pesquisa são validados e limitados a 50 resultados. `forum topics --category` percorre as páginas disponíveis até atingir o limite. `forum topic` recupera publicações adicionais do fluxo, com saída limitada a 200 publicações e indicação explícita quando truncada.
 
 Todas as consultas aceitam `--json` global para saída estruturada. A CLI não cria, edita ou modera páginas, tópicos, publicações ou categorias.
