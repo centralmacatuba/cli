@@ -15,7 +15,6 @@ async function getJson<T>(url: string): Promise<T> {
     headers: { accept: "application/json" },
     redirect: "error",
     signal: AbortSignal.timeout(15_000),
-    cache: "no-store",
   });
   if (!response.ok) throw new CliError(`A integração Mcraft respondeu HTTP ${response.status} (${new URL(url).hostname}).`, 1);
   return await response.json() as T;
