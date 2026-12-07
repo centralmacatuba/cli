@@ -112,6 +112,9 @@ describe("CLI configuration", () => {
     temporaryDirectories.push(directory);
     const path = join(directory, "config.json");
     expect(await ensureConfigFile(path)).toBe(true);
+    const created = JSON.parse(await readFile(path, "utf8")) as { activeProfile: string; language?: string; profiles: Record<string, Record<string, string>> };
+    expect(created).toMatchObject({ activeProfile: "default", language: "pt-BR", profiles: { default: {} } });
+    expect((await validateConfigFile(path)).valid).toBe(true);
     const userConfig = {
       activeProfile: "default",
       profiles: { default: { "api.baseUrl": "https://custom.example.invalid" } },
@@ -156,7 +159,7 @@ describe("CLI configuration", () => {
   });
 
   it("recognizes common credential key variants for redaction", () => {
-    for (const key of ["authorization", "smtp.passphrase", "api.key", "access_token", "refreshToken"]) {
+    for (const key of ["authorization", "smtp.passphrase", "api.key", "access_token", "refreshToken", "jwt", "cookie", "session.cookie"]) {
       expect(isSensitiveConfigKey(key)).toBe(true);
     }
   });
@@ -165,6 +168,9 @@ describe("CLI configuration", () => {
     const config = { activeProfile: "default", profiles: { default: {} } };
     expect(() => setConfigValue(config, "oauth.refreshToken", "secret")).toThrow(/Secrets cannot be stored/);
     expect(() => setConfigValue(config, "SERVICE_CREDENTIAL", "secret")).toThrow(/Secrets cannot be stored/);
+    expect(() => setConfigValue(config, "session.jwt", "secret")).toThrow(/Secrets cannot be stored/);
+    expect(() => setConfigValue(config, "http.cookie", "secret")).toThrow(/Secrets cannot be stored/);
+    expect(() => setConfigValue(config, "oauth.issuer", "https://issuer.example.invalid")).not.toThrow();
   });
 
   it("switches to a named profile", () => {
