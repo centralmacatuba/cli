@@ -73,7 +73,7 @@ api.command("status").description(t("api.status"))
   .action(async () => { await apiRequest("health", "verificar", {}, program.opts().json); });
 const servicosAlias = ensureCommand(api, "servicos").description(t("api.services"));
 servicosAlias.action(async () => { await apiRequest("servicos", "verificar", { funcao: "tudo" }, program.opts().json); });
-api.command("endpoints").description(t("api.endpoints")).action(() => apiEndpoints(true));
+api.command("endpoints").description(t("api.endpoints")).action(() => apiEndpoints(program.opts().json));
 
 function ensureCommand(parent: Command, name: string): Command {
   const existing = parent.commands.find((candidate) => candidate.name() === name);
