@@ -90,7 +90,7 @@ function candidateCases(shell: "bash" | "zsh" | "powershell"): string {
   return Object.entries(SUBCOMMANDS).map(([path, values]) => {
     const joined = values.join(" ");
     if (shell === "bash") return '    "' + path + '") words="' + joined + '" ;;';
-    if (shell === "zsh") return '    "' + path + '") _values command ' + joined + " ;;";
+    if (shell === "zsh") return values.length ? '    "' + path + '") _values command ' + joined + " ;;" : '    "' + path + '") return 0 ;;';
     return "    '" + path + "' { @(" + values.map((value) => "'" + value + "'").join(", ") + ") }";
   }).join("\n");
 }
