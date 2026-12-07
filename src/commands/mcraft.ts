@@ -40,7 +40,7 @@ async function fetchNetworkProxies(options: NetworkQueryOptions): Promise<Record
 
 function terminalSafe(value: unknown, fallback: string): string {
   const text = typeof value === "string" ? value : value == null ? fallback : String(value);
-  return text.replace(/[\\u0000-\\u001F\\u007F-\\u009F]/g, (character) =>
+  return text.replace(/[\u0000-\u001F\u007F-\u009F]/g, (character) =>
     `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
   );
 }
