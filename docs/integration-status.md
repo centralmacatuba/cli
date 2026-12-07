@@ -60,3 +60,20 @@ A CLI agora oferece consultas públicas a:
 Os grupos `core`, `host` e `mcraft` são derivados da lista de monitores dos dois repositórios (os serviços Mcraft são identificados pelo slug/nome/URL). Os estados Upptime são considerados desconhecidos quando a última amostra tem mais de 45 minutos. O WebSocket Monitor também é avaliado pelo seu próprio limite de frescor. Falta de dados nunca é interpretada como disponibilidade nem como indisponibilidade.
 
 O grupo HOST expõe apenas status e health checks nesta etapa. O login OIDC do PR #18 é destinado ao aplicativo web e não fornece uma sessão nativa para CLI. A API Admin HMAC do PR #19 é uma integração servidor-servidor; seu segredo não deve ser distribuído aos usuários. Operações de conta e hospedagem aguardam um contrato de autenticação apropriado para clientes nativos.
+
+
+## Wiki — MediaWiki / Miraheze
+
+- Espaço: `https://centralmacatuba.miraheze.org`.
+- API: Action API pública em `/w/api.php`.
+- Consultas implementadas: informações do site, pesquisa de páginas, leitura de página, listagem de páginas e categorias, verificação da API.
+- A integração é anônima e somente de leitura; nenhuma credencial ou token de edição é solicitado.
+
+## Fórum — Discourse
+
+- Espaço: `https://centralmacatuba.discourse.group`.
+- API: endpoints JSON públicos do Discourse.
+- Consultas implementadas: informações do site, categorias, tópicos recentes ou por categoria, pesquisa e leitura de tópico/publicações, verificação dos endpoints públicos.
+- A integração é anônima e somente de leitura; não cria tópicos, respostas ou categorias e não executa moderação.
+
+As integrações são independentes do CM ID. A CLI não transmite tokens de sessão para Miraheze ou Discourse.
