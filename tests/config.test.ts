@@ -1,8 +1,8 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { getConfigPath, readConfig, setConfigValue, writeConfig } from "../src/core/config.js";
+import { ensureConfigFile, getConfigPath, isSensitiveConfigKey, readConfig, setConfigValue, validateConfigFile, writeConfig } from "../src/core/config.js";
 import { normalizeLanguage } from "../src/core/i18n.js";
 
 const temporaryDirectories: string[] = [];
@@ -99,12 +99,50 @@ describe("CLI configuration", () => {
     }
   });
 
-  it("rejects malformed configuration files", async () => {
+  it("validates a missing file as valid defaults without creating it", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "cm-cli-"));
+    temporaryDirectories.push(directory);
+    const path = join(directory, "config.json");
+    const report = await validateConfigFile(path);
+    expect(report).toMatchObject({ exists: false, valid: true, profileCount: 1 });
+  });
+
+  it("creates a missing default config but never overwrites an existing file", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "cm-cli-"));
+    temporaryDirectories.push(directory);
+    const path = join(directory, "config.json");
+    expect(await ensureConfigFile(path)).toBe(true);
+    const created = JSON.parse(await readFile(path, "utf8")) as { activeProfile: string; language?: string; profiles: Record<string, Record<string, string>> };
+    expect(created).toMatchObject({ activeProfile: "default", language: "pt-BR", profiles: { default: {} } });
+    expect((await validateConfigFile(path)).valid).toBe(true);
+    const userConfig = {
+      activeProfile: "default",
+      profiles: { default: { "api.baseUrl": "https://custom.example.invalid" } },
+    };
+    await writeFile(path, JSON.stringify(userConfig), "utf8");
+    const before = await readFile(path, "utf8");
+    expect(await ensureConfigFile(path)).toBe(false);
+    expect(await readFile(path, "utf8")).toBe(before);
+    expect((await readConfig(path)).profiles.default?.["api.baseUrl"]).toBe("https://custom.example.invalid");
+  });
+
+  it("reports malformed configuration files as invalid", async () => {
     const directory = await mkdtemp(join(tmpdir(), "cm-cli-"));
     temporaryDirectories.push(directory);
     const path = join(directory, "invalid.json");
     await import("node:fs/promises").then(({ writeFile }) => writeFile(path, "{ invalid", "utf8"));
     await expect(readConfig(path)).rejects.toThrow();
+    expect((await validateConfigFile(path)).valid).toBe(false);
+  });
+
+  it("rejects array-shaped profile maps and profile values", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "cm-cli-"));
+    temporaryDirectories.push(directory);
+    const path = join(directory, "config.json");
+    await writeFile(path, JSON.stringify({ activeProfile: "default", profiles: [] }), "utf8");
+    expect((await validateConfigFile(path)).valid).toBe(false);
+    await writeFile(path, JSON.stringify({ activeProfile: "default", profiles: { default: [] } }), "utf8");
+    expect((await validateConfigFile(path)).valid).toBe(false);
   });
 
   it("rejects secret values found in manually edited configuration files", async () => {
@@ -120,10 +158,19 @@ describe("CLI configuration", () => {
     await expect(readConfig(path)).rejects.toThrow(/invalid structure/i);
   });
 
+  it("recognizes common credential key variants for redaction", () => {
+    for (const key of ["authorization", "smtp.passphrase", "api.key", "access_token", "refreshToken", "jwt", "cookie", "session.cookie"]) {
+      expect(isSensitiveConfigKey(key)).toBe(true);
+    }
+  });
+
   it("rejects secret-like configuration keys regardless of casing", () => {
     const config = { activeProfile: "default", profiles: { default: {} } };
     expect(() => setConfigValue(config, "oauth.refreshToken", "secret")).toThrow(/Secrets cannot be stored/);
     expect(() => setConfigValue(config, "SERVICE_CREDENTIAL", "secret")).toThrow(/Secrets cannot be stored/);
+    expect(() => setConfigValue(config, "session.jwt", "secret")).toThrow(/Secrets cannot be stored/);
+    expect(() => setConfigValue(config, "http.cookie", "secret")).toThrow(/Secrets cannot be stored/);
+    expect(() => setConfigValue(config, "oauth.issuer", "https://issuer.example.invalid")).not.toThrow();
   });
 
   it("switches to a named profile", () => {

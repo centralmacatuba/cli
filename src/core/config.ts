@@ -1,6 +1,7 @@
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { mkdir, readFile, rename, writeFile, rmdir, stat } from "node:fs/promises";
+import { access, link, mkdir, readFile, rename, writeFile, unlink, rmdir, stat } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 
 export interface CliConfig {
   activeProfile: string;
@@ -16,11 +17,106 @@ const DEFAULT_CONFIG: CliConfig = {
   },
 };
 
-const SECRET_KEY_PATTERN = /(token|secret|password|api[-_]?key|credential|private[-_]?key|signing[-_]?key|privatekey|signingkey)/i;
+const SECRET_KEY_PATTERN = /(?:^|[._-])(token|jwt|secret|password|passphrase|authorization|authentication|auth|cookie|credential|api[._-]?key|access[._-]?key|private[._-]?key|signing[._-]?key)(?:$|[._-])|(?:api|access|private|signing)(?:key)/i;
 
 export function getConfigPath(env: NodeJS.ProcessEnv = process.env): string {
   const root = env.XDG_CONFIG_HOME?.trim() || join(homedir(), ".config");
   return join(root, "centralmacatuba", "config.json");
+}
+
+
+export type ConfigValidationReport = {
+  path: string;
+  exists: boolean;
+  valid: boolean;
+  activeProfile?: string;
+  profileCount: number;
+  issues: string[];
+};
+
+/** Validate the stored file itself, without applying environment profile overrides. */
+export async function validateConfigFile(path = getConfigPath()): Promise<ConfigValidationReport> {
+  try {
+    const raw = await readFile(path, "utf8");
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return { path, exists: true, valid: false, profileCount: 0, issues: ["JSON inválido."] };
+    }
+    if (!isCliConfig(parsed)) {
+      return { path, exists: true, valid: false, profileCount: 0, issues: ["Estrutura inválida, perfil ativo inexistente ou chave sensível encontrada."] };
+    }
+    return {
+      path, exists: true, valid: true, activeProfile: parsed.activeProfile,
+      profileCount: Object.keys(parsed.profiles).length, issues: [],
+    };
+  } catch (error) {
+    if (isNodeError(error) && error.code === "ENOENT") {
+      return { path, exists: false, valid: true, activeProfile: "default", profileCount: 1, issues: [] };
+    }
+    return {
+      path, exists: true, valid: false, profileCount: 0,
+      issues: [error instanceof Error ? error.message : "Não foi possível ler o arquivo."],
+    };
+  }
+}
+
+/** Create the default config only when no file exists; serialize with all config writers. */
+export async function ensureConfigFile(path = getConfigPath()): Promise<boolean> {
+  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+  const lockPath = `${path}.lock`;
+  const deadline = Date.now() + 10_000;
+  let acquired = false;
+  while (!acquired) {
+    try {
+      await mkdir(lockPath, { mode: 0o700 });
+      acquired = true;
+    } catch (error) {
+      if (!isNodeError(error) || error.code !== "EEXIST") throw error;
+      try {
+        const lock = await stat(lockPath);
+        // Avoid a stat/rmdir race that could remove a replacement owner's lock.
+        if (Date.now() - lock.mtimeMs > 30_000 && Date.now() >= deadline) {
+          throw new Error("The configuration lock is stale; remove it manually after confirming no CLI process is using it.");
+        }
+      } catch (statError) {
+        if (isNodeError(statError) && statError.code === "ENOENT") continue;
+        throw statError;
+      }
+      if (Date.now() >= deadline) throw new Error("Timed out waiting for the configuration lock.");
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
+  try {
+    try {
+      await access(path);
+      return false;
+    } catch (error) {
+      if (!isNodeError(error) || error.code !== "ENOENT") throw error;
+    }
+    const temporaryPath = `${path}.${process.pid}.${randomUUID()}.init.tmp`;
+    try {
+      await writeFile(temporaryPath, `${JSON.stringify(DEFAULT_CONFIG, null, 2)}\n`, {
+        encoding: "utf8", mode: 0o600, flag: "wx",
+      });
+      try {
+        await link(temporaryPath, path);
+        return true;
+      } catch (error) {
+        if (isNodeError(error) && error.code === "EEXIST") return false;
+        throw error;
+      }
+    } finally {
+      await unlink(temporaryPath).catch(() => undefined);
+    }
+  } finally {
+    await rmdir(lockPath).catch(() => undefined);
+  }
+}
+
+export function isSensitiveConfigKey(key: string): boolean {
+  return SECRET_KEY_PATTERN.test(key);
 }
 
 export async function readConfig(path = getConfigPath()): Promise<CliConfig> {
@@ -74,9 +170,9 @@ export async function updateConfig(
       if (!isNodeError(error) || error.code !== "EEXIST") throw error;
       try {
         const lock = await stat(lockPath);
-        if (Date.now() - lock.mtimeMs > 30_000) {
-          await rmdir(lockPath).catch(() => undefined);
-          continue;
+        // Never steal stale locks: checking and removing are not atomic.
+        if (Date.now() - lock.mtimeMs > 30_000 && Date.now() >= deadline) {
+          throw new Error("The configuration lock is stale; remove it manually after confirming no CLI process is using it.");
         }
       } catch (statError) {
         if (isNodeError(statError) && statError.code === "ENOENT") continue;
@@ -124,14 +220,15 @@ export function setConfigValue(config: CliConfig, key: string, value: string): C
 }
 
 function isCliConfig(value: unknown): value is CliConfig {
-  if (!value || typeof value !== "object") return false;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const candidate = value as Partial<CliConfig>;
-  if (typeof candidate.activeProfile !== "string" || !candidate.profiles || typeof candidate.profiles !== "object") return false;
+  if (typeof candidate.activeProfile !== "string" || !candidate.profiles
+    || typeof candidate.profiles !== "object" || Array.isArray(candidate.profiles)) return false;
   if (candidate.language !== undefined && candidate.language !== "pt-BR" && candidate.language !== "en") return false;
   const profiles = candidate.profiles as Record<string, unknown>;
   return Object.values(profiles).every((profile) =>
     Boolean(profile) &&
-    typeof profile === "object" &&
+    typeof profile === "object" && !Array.isArray(profile) &&
     Object.entries(profile as Record<string, unknown>).every(([key, entry]) =>
       typeof entry === "string" && !SECRET_KEY_PATTERN.test(key),
     ),

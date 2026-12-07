@@ -21,6 +21,37 @@ async function getJson<T>(url: string): Promise<T> {
   return await response.json() as T;
 }
 
+
+type NetworkQueryOptions = { limit: string; q?: string; software?: string; availableOnly?: boolean; cursor?: string };
+
+export function buildNetworkQuery(options: NetworkQueryOptions): URLSearchParams {
+  const parsedLimit = Number.parseInt(options.limit, 10);
+  const params = new URLSearchParams({ limit: String(Number.isFinite(parsedLimit) ? Math.max(1, Math.min(100, parsedLimit)) : 20) });
+  if (options.q?.trim()) params.set("q", options.q.trim());
+  if (options.software) params.set("software", options.software);
+  if (options.availableOnly) params.set("available_only", "true");
+  if (options.cursor) params.set("cursor", options.cursor);
+  return params;
+}
+
+async function fetchNetworkProxies(options: NetworkQueryOptions): Promise<Record<string, unknown>> {
+  return getJson<Record<string, unknown>>(`${NETWORK_BASE}/v1/proxies?${buildNetworkQuery(options)}`);
+}
+
+function terminalSafe(value: unknown, fallback: string): string {
+  const text = typeof value === "string" ? value : value == null ? fallback : String(value);
+  return text.replace(/[\u0000-\u001F\u007F-\u009F]/g, (character) =>
+    `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
+}
+
+function networkProxySummary(result: Record<string, unknown>): string {
+  const proxies = Array.isArray(result.proxies) ? result.proxies as Array<Record<string, unknown>> : [];
+  return proxies.map((proxy) =>
+    `- ${terminalSafe(proxy.name, "Proxy sem nome")} · ${terminalSafe(proxy.endpoint, "endpoint indisponível")} · ${terminalSafe(proxy.players, "?")}/${terminalSafe(proxy.capacity, "?")} jogadores`,
+  ).join("\n") || "Nenhum proxy público encontrado.";
+}
+
 function languageText(pt: string, en: string): string {
   return getCurrentLanguage() === "pt-BR" ? pt : en;
 }
@@ -153,16 +184,25 @@ export function registerMcraftCommands(program: Command): void {
     .option("--available-only", "mostrar somente proxies com vagas")
     .option("--cursor <cursor>", "cursor da próxima página")
     .action(async (options: { limit: string; q?: string; software?: string; availableOnly?: boolean; cursor?: string }) => {
-      const params = new URLSearchParams({ limit: String(Math.max(1, Math.min(100, Number.parseInt(options.limit, 10) || 20))) });
-      if (options.q) params.set("q", options.q);
-      if (options.software) params.set("software", options.software);
-      if (options.availableOnly) params.set("available_only", "true");
-      if (options.cursor) params.set("cursor", options.cursor);
-      const result = await getJson<Record<string, unknown>>(`${NETWORK_BASE}/v1/proxies?${params}`);
-      const proxies = Array.isArray(result.proxies) ? result.proxies as Array<Record<string, unknown>> : [];
+      const result = await fetchNetworkProxies(options);
       const json = Boolean(network.optsWithGlobals().json);
-      show(result, json, proxies.map((proxy) => `- ${proxy.name} · ${proxy.endpoint} · ${proxy.players ?? "?"}/${proxy.capacity ?? "?"} jogadores`).join("\n") || "Nenhum proxy público encontrado.");
+      show(result, json, networkProxySummary(result));
     });
+
+  network.command("search").description("pesquisar proxies no diretório público")
+    .argument("<term>", "termo para pesquisar por nome, descrição ou domínio")
+    .option("--limit <number>", "itens por página (1–100)", "20")
+    .option("--software <name>", "filtrar por software")
+    .option("--available-only", "mostrar somente proxies com vagas")
+    .option("--cursor <cursor>", "cursor da próxima página")
+    .action(async (term: string, options: { limit: string; software?: string; availableOnly?: boolean; cursor?: string }) => {
+      const query = term.trim();
+      if (!query) throw new CliError("O termo de pesquisa não pode ficar vazio.", 2);
+      const result = await fetchNetworkProxies({ ...options, q: query });
+      const json = Boolean(network.optsWithGlobals().json);
+      show({ ...result, query }, json, networkProxySummary(result));
+    });
+
   network.command("get").description("consultar um proxy público")
     .argument("<id>", "UUID do proxy")
     .action(async (id: string) => {
