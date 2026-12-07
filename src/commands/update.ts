@@ -8,7 +8,7 @@ import { CliError } from "../core/errors.js";
 const PACKAGE = "@centralmacatuba/cli";
 type RegistryVersion = { version?: string };
 
-function compareVersions(left: string, right: string): number {
+export function compareVersions(left: string, right: string): number {
   const parse = (value: string) => {
     const match = value.trim().replace(/^v/, "").match(/^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\\+[0-9A-Za-z.-]+)?$/);
     if (!match) throw new CliError(`Versão SemVer inválida: ${value}`, 1);
