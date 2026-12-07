@@ -1,14 +1,54 @@
 import { Command } from "commander";
 import { CliError } from "../core/errors.js";
+import { getCurrentLanguage } from "../core/i18n.js";
 import { writeOutput } from "../core/output.js";
 
 const BASE = "https://centralmacatuba.discourse.group";
-
+const MAX_TOPIC_POSTS = 200;
 type JsonObject = Record<string, unknown>;
+type QueryValue = string | string[];
 
-async function request(path: string, params: Record<string, string> = {}): Promise<JsonObject> {
+function text(pt: string, en: string): string {
+  return getCurrentLanguage() === "pt-BR" ? pt : en;
+}
+
+function isObject(value: unknown): value is JsonObject {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function safeTerminalText(value: string): string {
+  return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u001B]/g, (character) =>
+    `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
+}
+
+function decodeHtmlEntities(value: string): string {
+  return value
+    .replace(/&#(\\d+);/g, (_, digits: string) => decodeCodePoint(Number(digits)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, digits: string) => decodeCodePoint(Number.parseInt(digits, 16)))
+    .replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">").replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'");
+}
+
+function decodeCodePoint(point: number): string {
+  return Number.isInteger(point) && point >= 0 && point <= 0x10ffff && !(point >= 0xd800 && point <= 0xdfff)
+    ? String.fromCodePoint(point) : "";
+}
+
+export function forumHtmlToText(value: string): string {
+  return safeTerminalText(decodeHtmlEntities(value
+    .replace(/<(script|style)\\b[^>]*>[\\s\\S]*?<\\/\\1>/gi, "")
+    .replace(/<(br|\\/p|\\/div|\\/li|\\/h[1-6])\\b[^>]*>/gi, "\\n")
+    .replace(/<[^>]*>/g, "")
+  ).replace(/\\n{3,}/g, "\\n\\n").trim());
+}
+
+async function request(path: string, params: Record<string, QueryValue> = {}): Promise<JsonObject> {
   const url = new URL(path, BASE);
-  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+  for (const [key, value] of Object.entries(params)) {
+    if (Array.isArray(value)) for (const item of value) url.searchParams.append(key, item);
+    else url.searchParams.set(key, value);
+  }
   let response: Response;
   try {
     response = await fetch(url, {
@@ -18,139 +58,232 @@ async function request(path: string, params: Record<string, string> = {}): Promi
       cache: "no-store",
     });
   } catch {
-    throw new CliError("Não foi possível acessar a API pública do Fórum Central Macatuba.", 1);
+    throw new CliError(text("Não foi possível acessar a API pública do Fórum Central Macatuba.", "Could not reach the public Central Macatuba Forum API."), 1);
   }
-  if (!response.ok) throw new CliError(`O Discourse respondeu HTTP ${response.status} em ${path}.`, 1);
-  const data = await response.json() as JsonObject;
-  if (typeof data.error === "string") throw new CliError(`Erro Discourse: ${data.error}`, 1);
-  return data;
-}
-
-function htmlToText(value: string): string {
-  return value.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
-    .replace(/<(br|\/p|\/div|\/li|\/h[1-6])\b[^>]*>/gi, "\n")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">").replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
-    .replace(/\n{3,}/g, "\n\n").trim();
+  if (!response.ok) throw new CliError(text(`O Discourse respondeu HTTP ${response.status}.`, `Discourse responded with HTTP ${response.status}.`), 1);
+  let parsed: unknown;
+  try { parsed = await response.json() as unknown; }
+  catch { throw new CliError(text("O Discourse retornou uma resposta JSON inválida.", "Discourse returned an invalid JSON response."), 1); }
+  if (!isObject(parsed)) throw new CliError(text("O Discourse retornou uma estrutura JSON inválida.", "Discourse returned an invalid JSON structure."), 1);
+  if (typeof parsed.error === "string" || (Array.isArray(parsed.errors) && parsed.errors.length > 0)) {
+    throw new CliError(text("O Discourse rejeitou a solicitação.", "Discourse rejected the request."), 1);
+  }
+  return parsed;
 }
 
 function output(command: Command, value: unknown, human: string): void {
-  writeOutput(command.optsWithGlobals().json ? value : human, { json: Boolean(command.optsWithGlobals().json) });
+  const json = Boolean(command.optsWithGlobals().json);
+  writeOutput(json ? value : safeTerminalText(human), { json });
 }
 
-function limit(value: string): number {
-  const parsed = Number.parseInt(value, 10);
-  if (!Number.isFinite(parsed) || parsed < 1) throw new CliError("O limite deve ser um número positivo.", 2);
+export function parseForumLimit(value: string): number {
+  if (!/^\\d+$/.test(value)) throw new CliError(text("O limite deve ser um número inteiro positivo.", "Limit must be a positive integer."), 2);
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < 1) throw new CliError(text("O limite deve ser um número inteiro positivo.", "Limit must be a positive integer."), 2);
   return Math.min(parsed, 50);
 }
 
-function topicSummary(topic: JsonObject): string {
-  const title = String(topic.title ?? "Tópico");
+function objectArray(value: unknown): JsonObject[] {
+  return Array.isArray(value) ? value.filter(isObject) : [];
+}
+
+function categoriesFrom(data: JsonObject): JsonObject[] {
+  const list = isObject(data.category_list) ? data.category_list : {};
+  const found: JsonObject[] = [];
+  const seen = new Set<number>();
+  const visit = (value: unknown): void => {
+    for (const item of objectArray(value)) {
+      const id = Number(item.id);
+      if (Number.isSafeInteger(id) && !seen.has(id)) { seen.add(id); found.push(item); }
+      visit(item.subcategory_list);
+    }
+  };
+  visit(list.categories);
+  visit(list.subcategory_list);
+  return found;
+}
+
+function categoryName(topic: JsonObject, categories: Map<number, string> = new Map()): string | undefined {
+  if (typeof topic.category_name === "string" && topic.category_name.trim()) return topic.category_name;
+  const id = Number(topic.category_id);
+  return Number.isSafeInteger(id) ? categories.get(id) : undefined;
+}
+
+function absoluteUrl(value: unknown, fallback: string): string {
+  if (typeof value !== "string" || !value.trim()) return fallback;
+  try { return new URL(value, BASE).toString(); } catch { return fallback; }
+}
+
+function topicSummary(topic: JsonObject, categories: Map<number, string> = new Map()): string {
+  const title = String(topic.title ?? text("Tópico", "Topic"));
   const id = String(topic.id ?? "");
   const slug = String(topic.slug ?? "");
-  const category = String(topic.category_name ?? "Sem categoria");
+  const category = categoryName(topic, categories);
   const replies = Number(topic.reply_count ?? 0);
   const url = `${BASE}/t/${encodeURIComponent(slug)}/${id}`;
-  return `- ${title} (#${id}) · ${category} · ${replies} respostas\n  ${url}`;
+  return `- ${title} (#${id})${category ? ` · ${category}` : ""} · ${replies} ${text("respostas", "replies")}\\n  ${url}`;
+}
+
+function siteSettings(data: JsonObject): JsonObject {
+  if (isObject(data.site_settings)) return data.site_settings;
+  if (isObject(data.site)) return data.site;
+  throw new CliError(text("A resposta de status do Discourse não contém as configurações do site esperadas.", "Discourse status response is missing the expected site settings."), 1);
+}
+
+async function fetchCategoryTopics(slug: string, id: number, count: number): Promise<JsonObject[]> {
+  const items: JsonObject[] = [];
+  const pageSize = 30;
+  for (let page = 0; page < 10 && items.length < count; page++) {
+    const data = await request(`/c/${encodeURIComponent(slug)}/${id}.json`, { page: String(page), per_page: String(pageSize) });
+    const topicList = isObject(data.topic_list) ? data.topic_list : {};
+    const batch = objectArray(topicList.topics);
+    if (!batch.length) break;
+    items.push(...batch);
+    if (batch.length < pageSize || !topicList.more_topics_url) break;
+  }
+  return items.slice(0, count);
+}
+
+async function fetchTopicPosts(data: JsonObject): Promise<{ posts: JsonObject[]; total: number; truncated: boolean }> {
+  const stream = isObject(data.post_stream) ? data.post_stream : {};
+  const initial = objectArray(stream.posts);
+  const streamIds = Array.isArray(stream.stream) ? stream.stream : Array.isArray(stream.post_ids) ? stream.post_ids : [];
+  const ids = streamIds.map(Number).filter((id) => Number.isSafeInteger(id) && id > 0);
+  if (!ids.length) return { posts: initial, total: initial.length, truncated: false };
+  const wantedIds = ids.slice(0, MAX_TOPIC_POSTS);
+  const byId = new Map<number, JsonObject>(initial.map((post) => [Number(post.id), post]));
+  const missing = wantedIds.filter((id) => !byId.has(id));
+  for (let offset = 0; offset < missing.length; offset += 20) {
+    const batch = missing.slice(offset, offset + 20).map(String);
+    const response = await request("/posts.json", { "post_ids[]": batch });
+    for (const post of objectArray(response.posts)) byId.set(Number(post.id), post);
+  }
+  const ordered = wantedIds.map((id) => byId.get(id)).filter((post): post is JsonObject => Boolean(post));
+  return { posts: ordered, total: ids.length, truncated: ids.length > MAX_TOPIC_POSTS || ordered.length < wantedIds.length };
 }
 
 export function registerForumCommands(program: Command): void {
-  const forum = program.command("forum").description("consultar categorias, tópicos e discussões públicas do Discourse");
+  const forum = program.command("forum").description(text("consultar categorias, tópicos e discussões públicas do Discourse", "browse public Discourse categories, topics and discussions"));
 
-  forum.command("status").description("consultar informações públicas do Fórum")
+  forum.command("status").description(text("consultar informações públicas do Fórum", "show public Forum information"))
     .action(async function (this: Command) {
       const data = await request("/site.json");
-      const info = data.site as JsonObject;
-      const report = { available: true, title: info.title, description: info.description, version: data.version ?? null, url: BASE };
-      output(this, report, `Fórum: ${String(info.title ?? "Central Macatuba")}\n${String(info.description ?? "")}\n${BASE}`);
+      const settings = siteSettings(data);
+      const title = settings.title ?? settings.site_title ?? text("Fórum Central Macatuba", "Central Macatuba Forum");
+      const description = settings.site_description ?? settings.description ?? "";
+      const report = { available: true, title, description, version: data.version ?? null, url: BASE };
+      output(this, report, `Forum: ${String(title)}\\n${String(description)}\\n${BASE}`);
     });
 
-  forum.command("categories").description("listar categorias públicas do Fórum")
-    .option("--include-subcategories", "incluir subcategorias")
+  forum.command("categories").description(text("listar categorias públicas do Fórum", "list public Forum categories"))
+    .option("--include-subcategories", text("incluir subcategorias", "include subcategories"))
     .action(async function (options: { includeSubcategories?: boolean }, command: Command) {
-      const data = await request("/categories.json", options.includeSubcategories ? { include_subcategories: "true" } : {});
-      const categories = ((data.category_list as JsonObject)?.categories ?? []) as JsonObject[];
+      const data = await request("/categories.json", { include_subcategories: options.includeSubcategories ? "true" : "true" });
+      const categories = categoriesFrom(data);
       const items = categories.map((category) => ({
-        id: category.id, name: category.name, slug: category.slug, description: category.description_text ?? category.description,
-        topicCount: category.topic_count, postCount: category.post_count, readRestricted: category.read_restricted,
+        id: category.id, name: category.name, slug: category.slug, parentCategoryId: category.parent_category_id ?? null,
+        description: category.description_text ?? category.description, topicCount: category.topic_count,
+        postCount: category.post_count, readRestricted: category.read_restricted,
         url: `${BASE}/c/${encodeURIComponent(String(category.slug ?? ""))}/${category.id}`,
       }));
-      output(command, { total: items.length, items }, items.map((item) => `- ${item.name} (${item.topicCount} tópicos) · ${item.url}`).join("\n") || "Nenhuma categoria pública encontrada.");
+      output(command, { total: items.length, items }, items.map((item) => `- ${item.name} (${item.topicCount} ${text("tópicos", "topics")}) · ${item.url}`).join("\\n") || text("Nenhuma categoria pública encontrada.", "No public categories found."));
     });
 
-  forum.command("topics").description("listar tópicos recentes ou de uma categoria")
-    .option("--category <slug>", "filtrar por slug da categoria")
-    .option("--limit <number>", "quantidade máxima de resultados", "20")
+  forum.command("topics").description(text("listar tópicos recentes ou de uma categoria", "list recent topics or topics in a category"))
+    .option("--category <slug>", text("filtrar pelo slug da categoria", "filter by category slug"))
+    .option("--limit <number>", text("quantidade máxima de resultados", "maximum number of results"), "20")
     .action(async function (options: { category?: string; limit: string }, command: Command) {
-      const count = String(limit(options.limit));
-      let data: JsonObject;
+      const count = parseForumLimit(options.limit);
+      let topics: JsonObject[];
       if (options.category) {
-        const categoriesData = await request("/categories.json");
-        const categories = ((categoriesData.category_list as JsonObject)?.categories ?? []) as JsonObject[];
-        const category = categories.find((item) => item.slug === options.category);
-        if (!category) throw new CliError(`Categoria não encontrada: ${options.category}`, 2);
-        data = await request(`/c/${encodeURIComponent(String(category.slug))}/${category.id}.json`, { page: "0" });
+        const categoriesData = await request("/categories.json", { include_subcategories: "true" });
+        const category = categoriesFrom(categoriesData).find((item) => item.slug === options.category);
+        if (!category) throw new CliError(text(`Categoria não encontrada: ${options.category}`, `Category not found: ${options.category}`), 2);
+        topics = await fetchCategoryTopics(String(category.slug), Number(category.id), count);
       } else {
-        data = await request("/latest.json", { per_page: count });
+        const data = await request("/latest.json", { per_page: String(count) });
+        const topicList = isObject(data.topic_list) ? data.topic_list : {};
+        topics = objectArray(topicList.topics).slice(0, count);
       }
-      const topics = ((data.topic_list as JsonObject)?.topics ?? []) as JsonObject[];
-      const items = topics.slice(0, Number(count));
-      output(command, { total: topics.length, items }, items.map(topicSummary).join("\n") || "Nenhum tópico encontrado.");
+      const items = topics;
+      const categoriesData = await request("/categories.json", { include_subcategories: "true" });
+      const categoryMap = new Map(categoriesFrom(categoriesData).map((item) => [Number(item.id), String(item.name ?? "")]));
+      output(command, { total: items.length, items }, items.map((item) => topicSummary(item, categoryMap)).join("\\n") || text("Nenhum tópico encontrado.", "No topics found."));
     });
 
-  forum.command("search").description("pesquisar tópicos e publicações públicas")
-    .argument("<term>", "termo de pesquisa")
-    .option("--limit <number>", "quantidade máxima de resultados", "20")
+  forum.command("search").description(text("pesquisar tópicos e publicações públicas", "search public topics and posts"))
+    .argument("<term>", text("termo de pesquisa", "search term"))
+    .option("--limit <number>", text("quantidade máxima combinada de resultados", "maximum combined result count"), "20")
     .action(async function (term: string, options: { limit: string }, command: Command) {
+      const max = parseForumLimit(options.limit);
       const data = await request("/search.json", { q: term });
-      const posts = ((data.posts ?? []) as JsonObject[]).map((post) => ({
+      const rawPosts = objectArray(data.posts);
+      const rawTopics = objectArray(data.topics);
+      const categoriesData = await request("/categories.json", { include_subcategories: "true" });
+      const categoryMap = new Map(categoriesFrom(categoriesData).map((item) => [Number(item.id), String(item.name ?? "")]));
+      const posts = rawPosts.map((post) => ({
         postId: post.id, topicId: post.topic_id, topicTitle: post.topic_title, username: post.username,
-        excerpt: htmlToText(String(post.blurb ?? "")), url: post.url,
+        excerpt: forumHtmlToText(String(post.blurb ?? "")),
+        url: absoluteUrl(post.post_url ?? post.url, `${BASE}/t/${encodeURIComponent(String(post.slug ?? ""))}/${post.topic_id}`),
       }));
-      const topics = ((data.topics ?? []) as JsonObject[]).map((topic) => ({
-        id: topic.id, title: topic.title, slug: topic.slug, category: topic.category_name,
+      const topics = rawTopics.map((topic) => ({
+        id: topic.id, title: topic.title, slug: topic.slug, category: categoryName(topic, categoryMap),
         url: `${BASE}/t/${encodeURIComponent(String(topic.slug ?? ""))}/${topic.id}`,
       }));
-      const max = limit(options.limit);
-      output(command, { query: term, posts: posts.slice(0, max), topics: topics.slice(0, max) },
-        [...topics.slice(0, max).map((item) => `- [Tópico] ${item.title} · ${item.url}`),
-          ...posts.slice(0, max).map((item) => `- [Publicação] ${item.topicTitle} · ${item.username}\n  ${item.excerpt}\n  ${item.url}`)].join("\n") || "Nenhum resultado encontrado.");
+      const selected = [
+        ...posts.map((item) => ({ kind: "post" as const, item })),
+        ...topics.map((item) => ({ kind: "topic" as const, item })),
+      ].slice(0, max);
+      const selectedPosts = selected.filter((entry): entry is { kind: "post"; item: typeof posts[number] } => entry.kind === "post").map((entry) => entry.item);
+      const selectedTopics = selected.filter((entry): entry is { kind: "topic"; item: typeof topics[number] } => entry.kind === "topic").map((entry) => entry.item);
+      const results = { query: term, total: selected.length, totalAvailable: posts.length + topics.length, posts: selectedPosts, topics: selectedTopics };
+      output(command, results, [
+        ...selectedTopics.map((item) => `- [${text("Tópico", "Topic")}] ${item.title} · ${item.url}`),
+        ...selectedPosts.map((item) => `- [${text("Publicação", "Post")}] ${item.topicTitle} · ${item.username}\\n  ${item.excerpt}\\n  ${item.url}`),
+      ].join("\\n") || text("Nenhum resultado encontrado.", "No results found."));
     });
 
-  forum.command("topic").description("consultar um tópico e suas publicações")
-    .argument("<topic>", "ID ou slug/ID do tópico")
+  forum.command("topic").description(text("consultar um tópico e suas publicações", "show a topic and its posts"))
+    .argument("<topic>", text("ID ou slug/ID do tópico", "topic ID or slug/ID"))
     .action(async function (this: Command, identifier: string) {
-      const match = identifier.match(/^(?:[^/]+\/)?(\d+)$/);
-      if (!match) throw new CliError("Informe o ID do tópico ou slug/ID.", 2);
+      const match = identifier.match(/^(?:[^/]+\\/)?(\\d+)$/);
+      if (!match) throw new CliError(text("Informe o ID do tópico ou slug/ID.", "Provide a topic ID or slug/ID."), 2);
       const id = match[1]!;
       const data = await request(`/t/${id}.json`);
-      const posts = ((data.post_stream as JsonObject)?.posts ?? []) as JsonObject[];
-      const first = posts[0] ?? {};
-      const items = posts.map((post) => ({
+      const fetched = await fetchTopicPosts(data);
+      const categoriesData = await request("/categories.json", { include_subcategories: "true" });
+      const categoryMap = new Map(categoriesFrom(categoriesData).map((item) => [Number(item.id), String(item.name ?? "")]));
+      const items = fetched.posts.map((post) => ({
         id: post.id, postNumber: post.post_number, username: post.username, createdAt: post.created_at,
-        content: htmlToText(String(post.cooked ?? "")),
+        content: forumHtmlToText(String(post.cooked ?? "")),
       }));
       const report = {
-        id: data.id, title: data.title, slug: data.slug, category: data.category_name,
-        replyCount: data.reply_count, url: `${BASE}/t/${encodeURIComponent(String(data.slug ?? ""))}/${data.id}`,
-        posts: items,
+        id: data.id, title: data.title, slug: data.slug, category: categoryName(data, categoryMap) ?? null,
+        replyCount: data.reply_count, totalPosts: fetched.total, truncated: fetched.truncated,
+        url: `${BASE}/t/${encodeURIComponent(String(data.slug ?? ""))}/${data.id}`, posts: items,
       };
-      output(this, report, `${String(data.title ?? "Tópico")}\n${report.url}\nCategoria: ${String(data.category_name ?? "—")} · Respostas: ${String(data.reply_count ?? 0)}\n\n${items.map((post) => `${post.username} · ${post.createdAt}\n${post.content}`).join("\n\n") || htmlToText(String(first.cooked ?? ""))}`);
+      output(this, report, `${String(data.title ?? text("Tópico", "Topic"))}\\n${report.url}\\n${text("Categoria", "Category")}: ${report.category ?? "—"} · ${text("Respostas", "Replies")}: ${String(data.reply_count ?? 0)}\\n\\n${items.map((post) => `${post.username} · ${post.createdAt}\\n${post.content}`).join("\\n\\n")}${fetched.truncated ? `\\n\\n${text("Atenção: a saída foi limitada a 200 publicações.", "Note: output was limited to 200 posts.")}` : ""}`);
     });
 
-  forum.command("verify").description("verificar endpoints públicos do Discourse")
+  forum.command("verify").description(text("verificar endpoints públicos do Discourse", "verify public Discourse endpoints"))
     .action(async function (this: Command) {
       const [site, categories, latest] = await Promise.all([
-        request("/site.json"), request("/categories.json"), request("/latest.json", { per_page: "1" }),
+        request("/site.json"), request("/categories.json", { include_subcategories: "true" }), request("/latest.json", { per_page: "1" }),
       ]);
+      const settings = siteSettings(site);
+      const categoryItems = categoriesFrom(categories);
+      const latestTopics = isObject(latest.topic_list) ? objectArray(latest.topic_list.topics) : [];
+      const hasTitle = typeof (settings.title ?? settings.site_title) === "string";
       const report = {
-        available: true,
-        site: (site.site as JsonObject)?.title ?? null,
-        categoriesAvailable: Array.isArray((categories.category_list as JsonObject)?.categories),
-        topicsAvailable: Array.isArray((latest.topic_list as JsonObject)?.topics),
+        available: hasTitle && Array.isArray(isObject(categories.category_list) ? categories.category_list.categories : undefined)
+          && isObject(latest.topic_list) && Array.isArray(latest.topic_list.topics),
+        site: settings.title ?? settings.site_title ?? null,
+        categoriesAvailable: Array.isArray(isObject(categories.category_list) ? categories.category_list.categories : undefined),
+        categoriesCount: categoryItems.length,
+        topicsAvailable: isObject(latest.topic_list) && Array.isArray(latest.topic_list.topics),
         url: BASE,
       };
-      output(this, report, "Site, categorias e tópicos públicos do Discourse estão acessíveis.");
+      if (!report.available) throw new CliError(text("A verificação do Fórum falhou: uma ou mais respostas estão incompletas.", "Forum verification failed: one or more responses are incomplete."), 1);
+      output(this, report, text("Site, categorias e tópicos públicos do Discourse estão acessíveis.", "Discourse site, categories and public topics are accessible."));
     });
 }
