@@ -148,7 +148,7 @@ async function fetchTopicPosts(data: JsonObject): Promise<{ posts: JsonObject[];
   const stream = isObject(data.post_stream) ? data.post_stream : {};
   const initial = objectArray(stream.posts);
   const streamIds = Array.isArray(stream.stream) ? stream.stream : Array.isArray(stream.post_ids) ? stream.post_ids : [];
-  const ids = streamIds.map(Number).filter((id) => Number.isSafeInteger(id) && id > 0);
+  const ids = [...new Set(streamIds.map(Number).filter((id) => Number.isSafeInteger(id) && id > 0))];
   if (!ids.length) return { posts: initial, total: initial.length, truncated: false };
   const wantedIds = ids.slice(0, MAX_TOPIC_POSTS);
   const byId = new Map<number, JsonObject>(initial.map((post) => [Number(post.id), post]));
@@ -228,7 +228,7 @@ export function registerForumCommands(program: Command): void {
         return {
         postId: post.id, topicId: post.topic_id, topicTitle: post.topic_title ?? relatedTopic?.title ?? text("Tópico", "Topic"), username: post.username,
         excerpt: forumHtmlToText(String(post.blurb ?? "")),
-        url: absoluteUrl(post.post_url ?? post.url, `${BASE}/t/${encodeURIComponent(topicSlug)}/${post.topic_id}/${post.post_number ?? ""}`),
+        url: absoluteUrl(post.post_url ?? post.url, `${BASE}/t/${encodeURIComponent(topicSlug)}/${post.topic_id}${Number.isSafeInteger(Number(post.post_number)) ? `/${Number(post.post_number)}` : ""}`),
         };
       });
       const topics = rawTopics.map((topic) => ({
