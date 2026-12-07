@@ -18,7 +18,7 @@ async function request(path: string, params: Record<string, string> = {}): Promi
       cache: "no-store",
     });
   } catch (error) {
-    throw new CliError("Não foi possível acessar a API pública do Fórum Central Macatuba.", 1, { cause: error });
+    throw new CliError("Não foi possível acessar a API pública do Fórum Central Macatuba.", 1);
   }
   if (!response.ok) throw new CliError(\`O Discourse respondeu HTTP \${response.status} em \${path}.\`, 1);
   const data = await response.json() as JsonObject;
