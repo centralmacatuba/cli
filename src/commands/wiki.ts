@@ -1,11 +1,48 @@
 import { Command } from "commander";
 import { CliError } from "../core/errors.js";
+import { getCurrentLanguage } from "../core/i18n.js";
 import { writeOutput } from "../core/output.js";
 
 const API = "https://centralmacatuba.miraheze.org/w/api.php";
 const SITE = "https://centralmacatuba.miraheze.org";
-
 type JsonObject = Record<string, unknown>;
+
+function text(pt: string, en: string): string {
+  return getCurrentLanguage() === "pt-BR" ? pt : en;
+}
+
+function isObject(value: unknown): value is JsonObject {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function safeTerminalText(value: string): string {
+  return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u001B]/g, (character) =>
+    `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
+}
+
+function decodeCodePoint(point: number): string {
+  return Number.isInteger(point) && point >= 0 && point <= 0x10ffff && !(point >= 0xd800 && point <= 0xdfff)
+    ? String.fromCodePoint(point) : "";
+}
+
+function decodeHtmlEntities(value: string): string {
+  return value
+    .replace(/&#(\d+);/g, (_, digits: string) => decodeCodePoint(Number(digits)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, digits: string) => decodeCodePoint(Number.parseInt(digits, 16)))
+    .replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">").replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'");
+}
+
+export function wikiHtmlToText(value: string): string {
+  const plain = value
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<(br|\/p|\/div|\/li|\/h[1-6]|\/tr)\b[^>]*>/gi, "\n")
+    .replace(/<[^>]*>/g, "");
+  return safeTerminalText(decodeHtmlEntities(plain)
+    .replace(/\n[ \t]+/g, "\n").replace(/\n{3,}/g, "\n\n").trim());
+}
 
 async function request(params: Record<string, string>): Promise<JsonObject> {
   const url = new URL(API);
@@ -19,116 +56,145 @@ async function request(params: Record<string, string>): Promise<JsonObject> {
       cache: "no-store",
     });
   } catch {
-    throw new CliError("Não foi possível acessar a API pública da Wiki Central Macatuba.", 1);
+    throw new CliError(text("Não foi possível acessar a API pública da Wiki Central Macatuba.", "Could not reach the public Central Macatuba Wiki API."), 1);
   }
-  if (!response.ok) throw new CliError(`A Wiki respondeu HTTP ${response.status}.`, 1);
-  const data = await response.json() as JsonObject;
-  if (data.error && typeof data.error === "object") {
-    const info = data.error as JsonObject;
-    throw new CliError(`Erro MediaWiki ${String(info.code ?? "")}: ${String(info.info ?? "solicitação recusada")}`, 1);
-  }
-  return data;
-}
-
-function htmlToText(value: string): string {
-  return value
-    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<(br|\/p|\/div|\/li|\/h[1-6]|\/tr)\b[^>]*>/gi, "\n")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&#(\\d+);/g, (_, code: string) => { const point = Number(code); return Number.isInteger(point) && point >= 0 && point <= 0x10ffff ? String.fromCodePoint(point) : ""; })
-    .replace(/\n[ \t]+/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+  if (!response.ok) throw new CliError(text(`A Wiki respondeu HTTP ${response.status}.`, `The Wiki responded with HTTP ${response.status}.`), 1);
+  let parsed: unknown;
+  try { parsed = await response.json() as unknown; }
+  catch { throw new CliError(text("A Wiki retornou uma resposta JSON inválida.", "The Wiki returned an invalid JSON response."), 1); }
+  if (!isObject(parsed)) throw new CliError(text("A Wiki retornou uma estrutura JSON inválida.", "The Wiki returned an invalid JSON structure."), 1);
+  if (isObject(parsed.error)) throw new CliError(text("A API MediaWiki rejeitou a solicitação.", "The MediaWiki API rejected the request."), 1);
+  return parsed;
 }
 
 function result(command: Command, value: unknown, human: string): void {
-  writeOutput(command.optsWithGlobals().json ? value : human, { json: Boolean(command.optsWithGlobals().json) });
+  const json = Boolean(command.optsWithGlobals().json);
+  writeOutput(json ? value : safeTerminalText(human), { json });
 }
 
-function boundedLimit(value: string): number {
-  const parsed = Number.parseInt(value, 10);
-  if (!Number.isFinite(parsed) || parsed < 1) throw new CliError("O limite deve ser um número positivo.", 2);
+export function parseWikiLimit(value: string): number {
+  if (!/^\d+$/.test(value)) throw new CliError(text("O limite deve ser um número inteiro positivo.", "Limit must be a positive integer."), 2);
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < 1) throw new CliError(text("O limite deve ser um número inteiro positivo.", "Limit must be a positive integer."), 2);
   return Math.min(parsed, 50);
 }
 
-export function registerWikiCommands(program: Command): void {
-  const wiki = program.command("wiki").description("consultar a documentação pública da Central Macatuba no MediaWiki");
+function encodeCursor(value: unknown): string | null {
+  if (!isObject(value) || Object.keys(value).length === 0) return null;
+  return Buffer.from(JSON.stringify(value), "utf8").toString("base64url");
+}
 
-  wiki.command("status").description("consultar informações e disponibilidade da Wiki")
+function decodeCursor(value: string | undefined, allowedKeys: string[]): Record<string, string> {
+  if (!value) return {};
+  if (value.length > 4096) throw new CliError(text("Cursor inválido ou muito longo.", "Invalid or oversized cursor."), 2);
+  let parsed: unknown;
+  try { parsed = JSON.parse(Buffer.from(value, "base64url").toString("utf8")) as unknown; }
+  catch { throw new CliError(text("Cursor inválido. Use o cursor retornado pela listagem anterior.", "Invalid cursor. Use the cursor returned by the previous listing."), 2); }
+  if (!isObject(parsed) || Object.keys(parsed).some((key) => !allowedKeys.includes(key))
+    || Object.values(parsed).some((item) => typeof item !== "string")) {
+    throw new CliError(text("Cursor incompatível com esta listagem.", "Cursor is not valid for this listing."), 2);
+  }
+  return parsed as Record<string, string>;
+}
+
+function queryObject(data: JsonObject): JsonObject {
+  if (!isObject(data.query)) throw new CliError(text("A resposta da Wiki não contém os dados de consulta esperados.", "Wiki response is missing the expected query data."), 1);
+  return data.query;
+}
+
+export function registerWikiCommands(program: Command): void {
+  const wiki = program.command("wiki").description(text("consultar a documentação pública da Central Macatuba no MediaWiki", "browse the public Central Macatuba MediaWiki documentation"));
+
+  wiki.command("status").description(text("consultar informações e disponibilidade da Wiki", "show Wiki information and availability"))
     .action(async function (this: Command) {
       const data = await request({ action: "query", meta: "siteinfo", siprop: "general|statistics" });
-      const query = data.query as JsonObject;
-      const general = query.general as JsonObject;
-      const statistics = query.statistics as JsonObject | undefined;
+      const query = queryObject(data);
+      if (!isObject(query.general) || typeof query.general.sitename !== "string") {
+        throw new CliError(text("A Wiki retornou informações de site incompletas.", "The Wiki returned incomplete site information."), 1);
+      }
+      const general = query.general;
+      const statistics = isObject(query.statistics) ? query.statistics : undefined;
       const report = { available: true, site: general, statistics, api: API };
-      result(this, report, `Wiki: ${String(general.sitename ?? "Central Macatuba")}\nVersão: ${String(general.generator ?? "desconhecida")}\nArtigos: ${String(statistics?.articles ?? "—")}\n${SITE}`);
+      result(this, report, `Wiki: ${String(general.sitename)}\\n${text("Versão", "Version")}: ${String(general.generator ?? text("desconhecida", "unknown"))}\\n${text("Artigos", "Articles")}: ${String(statistics?.articles ?? "—")}\\n${SITE}`);
     });
 
-  wiki.command("search").description("pesquisar páginas pelo título ou conteúdo")
-    .argument("<term>", "termo de pesquisa")
-    .option("--limit <number>", "quantidade máxima de resultados", "10")
+  wiki.command("search").description(text("pesquisar páginas pelo título ou conteúdo", "search pages by title or content"))
+    .argument("<term>", text("termo de pesquisa", "search term"))
+    .option("--limit <number>", text("quantidade máxima de resultados", "maximum number of results"), "10")
     .action(async function (term: string, options: { limit: string }, command: Command) {
-      const data = await request({ action: "query", list: "search", srsearch: term, srlimit: String(boundedLimit(options.limit)) });
-      const pages = ((data.query as JsonObject)?.search ?? []) as JsonObject[];
+      const count = parseWikiLimit(options.limit);
+      const data = await request({ action: "query", list: "search", srsearch: term, srlimit: String(count) });
+      const query = queryObject(data);
+      if (!Array.isArray(query.search)) throw new CliError(text("A Wiki retornou resultados de pesquisa em formato inválido.", "The Wiki returned an invalid search result format."), 1);
+      const pages = query.search.filter(isObject);
       const items = pages.map((page) => ({
-        pageId: page.pageid, title: page.title, snippet: htmlToText(String(page.snippet ?? "")),
+        pageId: page.pageid, title: page.title, snippet: wikiHtmlToText(String(page.snippet ?? "")),
         url: `${SITE}/wiki/${encodeURIComponent(String(page.title ?? "").replace(/ /g, "_"))}`,
         timestamp: page.timestamp,
       }));
-      result(command, { query: term, total: items.length, items }, items.map((item) => `- ${item.title}\n  ${item.snippet}\n  ${item.url}`).join("\n") || "Nenhuma página encontrada.");
+      result(command, { query: term, total: items.length, items }, items.map((item) => `- ${item.title}\\n  ${item.snippet}\\n  ${item.url}`).join("\\n") || text("Nenhuma página encontrada.", "No pages found."));
     });
 
-  wiki.command("page").description("consultar o conteúdo de uma página")
-    .argument("<title>", "título da página")
+  wiki.command("page").description(text("consultar o conteúdo de uma página", "read a page"))
+    .argument("<title>", text("título da página", "page title"))
     .action(async function (this: Command, title: string) {
       const data = await request({ action: "parse", page: title, prop: "displaytitle|text|revid" });
-      const parsed = data.parse as JsonObject | undefined;
-      if (!parsed) throw new CliError(`Página não encontrada: ${title}`, 2);
+      if (!isObject(data.parse)) throw new CliError(text(`Página não encontrada: ${title}`, `Page not found: ${title}`), 2);
+      const parsed = data.parse;
       const htmlValue = parsed.text;
-      const html = typeof htmlValue === "string" ? htmlValue : htmlValue && typeof htmlValue === "object" ? String((htmlValue as JsonObject)["*"] ?? "") : "";
+      const html = typeof htmlValue === "string" ? htmlValue : isObject(htmlValue) ? String(htmlValue["*"] ?? "") : "";
       const displayTitle = String(parsed.displaytitle ?? parsed.title ?? title);
       const url = `${SITE}/wiki/${encodeURIComponent(String(parsed.title ?? title).replace(/ /g, "_"))}`;
-      const content = htmlToText(html);
+      const content = wikiHtmlToText(html);
       const report = { title: displayTitle, page: parsed.title ?? title, revisionId: parsed.revid, url, content };
-      result(this, report, `${displayTitle}\n${url}\n\n${content}`);
+      result(this, report, `${displayTitle}\\n${url}\\n\\n${content}`);
     });
 
-  wiki.command("pages").description("listar páginas da Wiki")
-    .option("--prefix <prefix>", "filtrar por prefixo do título")
-    .option("--limit <number>", "quantidade máxima de resultados", "20")
-    .action(async function (options: { prefix?: string; limit: string }, command: Command) {
+  wiki.command("pages").description(text("listar páginas da Wiki", "list Wiki pages"))
+    .option("--prefix <prefix>", text("filtrar por prefixo do título", "filter by title prefix"))
+    .option("--limit <number>", text("quantidade máxima de resultados", "maximum number of results"), "20")
+    .option("--cursor <cursor>", text("continuar uma listagem anterior", "continue a previous listing"))
+    .action(async function (options: { prefix?: string; limit: string; cursor?: string }, command: Command) {
+      const count = parseWikiLimit(options.limit);
+      const continuation = decodeCursor(options.cursor, ["continue", "apcontinue"]);
       const data = await request({
-        action: "query", list: "allpages", aplimit: String(boundedLimit(options.limit)),
-        ...(options.prefix ? { apprefix: options.prefix } : {}),
+        action: "query", list: "allpages", aplimit: String(count),
+        ...(options.prefix ? { apprefix: options.prefix } : {}), ...continuation,
       });
-      const pages = ((data.query as JsonObject)?.allpages ?? []) as JsonObject[];
+      const query = queryObject(data);
+      if (!Array.isArray(query.allpages)) throw new CliError(text("A Wiki retornou uma listagem de páginas inválida.", "The Wiki returned an invalid page listing."), 1);
+      const pages = query.allpages.filter(isObject);
       const items = pages.map((page) => ({ pageId: page.pageid, title: page.title, url: `${SITE}/wiki/${encodeURIComponent(String(page.title ?? "").replace(/ /g, "_"))}` }));
-      result(command, { total: items.length, items, continuation: data.continue ?? null }, items.map((item) => `- ${item.title} · ${item.url}`).join("\n") || "Nenhuma página encontrada.");
+      const nextCursor = encodeCursor(data.continue);
+      result(command, { total: items.length, items, nextCursor }, items.map((item) => `- ${item.title} · ${item.url}`).join("\\n") || text("Nenhuma página encontrada.", "No pages found."));
     });
 
-  wiki.command("categories").description("listar categorias existentes na Wiki")
-    .option("--limit <number>", "quantidade máxima de resultados", "30")
-    .action(async function (options: { limit: string }, command: Command) {
-      const data = await request({ action: "query", list: "allcategories", aclimit: String(boundedLimit(options.limit)) });
-      const categories = ((data.query as JsonObject)?.allcategories ?? []) as JsonObject[];
+  wiki.command("categories").description(text("listar categorias existentes na Wiki", "list Wiki categories"))
+    .option("--limit <number>", text("quantidade máxima de resultados", "maximum number of results"), "30")
+    .option("--cursor <cursor>", text("continuar uma listagem anterior", "continue a previous listing"))
+    .action(async function (options: { limit: string; cursor?: string }, command: Command) {
+      const count = parseWikiLimit(options.limit);
+      const continuation = decodeCursor(options.cursor, ["continue", "accontinue"]);
+      const data = await request({ action: "query", list: "allcategories", aclimit: String(count), ...continuation });
+      const query = queryObject(data);
+      if (!Array.isArray(query.allcategories)) throw new CliError(text("A Wiki retornou uma listagem de categorias inválida.", "The Wiki returned an invalid category listing."), 1);
+      const categories = query.allcategories.filter(isObject);
       const items = categories.map((category) => ({ name: category.category ?? category["*"], size: category.size, pages: category.pages, files: category.files }));
-      result(command, { total: items.length, items, continuation: data.continue ?? null }, items.map((item) => `- ${item.name} (${item.pages ?? 0} páginas)`).join("\n") || "Nenhuma categoria encontrada.");
+      const nextCursor = encodeCursor(data.continue);
+      result(command, { total: items.length, items, nextCursor }, items.map((item) => `- ${item.name} (${item.pages ?? 0} ${text("páginas", "pages")})`).join("\\n") || text("Nenhuma categoria encontrada.", "No categories found."));
     });
 
-  wiki.command("verify").description("verificar a API pública da Wiki e a capacidade de pesquisa")
+  wiki.command("verify").description(text("verificar a API pública da Wiki e a capacidade de pesquisa", "verify the public Wiki API and search capability"))
     .action(async function (this: Command) {
       const [siteInfo, search] = await Promise.all([
         request({ action: "query", meta: "siteinfo", siprop: "general" }),
         request({ action: "query", list: "search", srsearch: "Central Macatuba", srlimit: "1" }),
       ]);
-      const report = { available: true, site: (siteInfo.query as JsonObject)?.general, searchAvailable: Array.isArray((search.query as JsonObject)?.search), api: API };
-      result(this, report, "API MediaWiki acessível; consulta de pesquisa respondendo.");
+      const general = isObject(siteInfo.query) && isObject(siteInfo.query.general) ? siteInfo.query.general : undefined;
+      const searchItems = isObject(search.query) && Array.isArray(search.query.search) ? search.query.search : undefined;
+      const available = typeof general?.sitename === "string" && Array.isArray(searchItems);
+      const report = { available, site: general?.sitename ?? null, searchAvailable: Array.isArray(searchItems), api: API };
+      if (!available) throw new CliError(text("A verificação da Wiki falhou: uma ou mais respostas estão incompletas.", "Wiki verification failed: one or more responses are incomplete."), 1);
+      result(this, report, text("API MediaWiki acessível; pesquisa respondendo.", "MediaWiki API and search are available."));
     });
 }
