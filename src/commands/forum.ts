@@ -120,7 +120,7 @@ export function registerForumCommands(program: Command): void {
 
   forum.command("topic").description("consultar um tópico e suas publicações")
     .argument("<topic>", "ID ou slug/ID do tópico")
-    .action(async function (identifier: string, _options: unknown, command: Command) {
+    .action(async function (this: Command, identifier: string) {
       const match = identifier.match(/^(?:[^/]+\/)?(\d+)$/);
       if (!match) throw new CliError("Informe o ID do tópico ou slug/ID.", 2);
       const id = match[1]!;
