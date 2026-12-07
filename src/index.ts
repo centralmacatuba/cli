@@ -205,6 +205,8 @@ ${helpExamples}
   $ centralmacatuba mcraft network list
   $ centralmacatuba host status
   $ centralmacatuba monitor incidents
+  $ centralmacatuba wiki search Macatuba
+  $ centralmacatuba forum topics --limit 10
   $ centralmacatuba completion bash
   $ centralmacatuba update check
   $ centralmacatuba config path  # ${t("examples.config")}
