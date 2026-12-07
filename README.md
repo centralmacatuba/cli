@@ -255,3 +255,37 @@ A CLI consome APIs públicas do Mcraft Network, catálogos Maps/Mods e páginas 
 O grupo `host` começa com consultas públicas de status e saúde. As operações autenticadas de contas, domínios, bancos, e-mail, FTP e tickets dependem de um fluxo de autenticação nativo e de contratos próprios para a CLI. O PR #18 do HOST implementa login OIDC para o aplicativo web, não uma sessão nativa da CLI. O PR #19 implementa uma API Admin HMAC servidor-servidor; seu segredo não deve ser distribuído aos usuários da CLI. Essas operações serão adicionadas quando houver uma interface de usuário segura.
 
 O comando `update check` consulta o pacote publicado no npm. A instalação automática só funciona depois que `@centralmacatuba/cli` estiver publicado.
+
+
+## Wiki e Fórum
+
+Os grupos `wiki` e `forum` consultam conteúdo público dos espaços de documentação e comunidade da Central Macatuba. As operações são somente de leitura e não exigem credenciais.
+
+### Wiki — MediaWiki / Miraheze
+
+A integração utiliza a Action API pública em `https://centralmacatuba.miraheze.org/w/api.php`.
+
+```sh
+cm wiki status
+cm wiki search "Central Macatuba"
+cm wiki page "Página inicial"
+cm wiki pages --prefix "Central"
+cm wiki categories
+cm wiki verify
+```
+
+### Fórum — Discourse
+
+A integração utiliza os endpoints JSON públicos do Discourse em `https://centralmacatuba.discourse.group`.
+
+```sh
+cm forum status
+cm forum categories
+cm forum topics --limit 20
+cm forum topics --category avisos --limit 10
+cm forum search "Central Macatuba"
+cm forum topic 123
+cm forum verify
+```
+
+Todas as consultas aceitam `--json` global para saída estruturada. A CLI não cria, edita ou modera páginas, tópicos, publicações ou categorias.
