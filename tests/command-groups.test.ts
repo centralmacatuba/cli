@@ -112,7 +112,7 @@ describe("monitor verification", () => {
   it("rejects stale or malformed monitor documents", () => {
     const now = Date.now();
     const checks = inspectMonitorDocuments({
-      status: { schemaVersion: 1, generatedAt: new Date(now - 60 * 60_000).toISOString(), services: [] },
+      status: { schemaVersion: 1, generatedAt: new Date(now - 60 * 60_000).toISOString(), overallStatus: "operational", services: [] },
       history: { generatedAt: new Date(now).toISOString(), services: { relay: ["invalid"] } },
       incidents: { generatedAt: new Date(now).toISOString(), incidents: {} },
     }, {}, now);
@@ -158,6 +158,9 @@ describe("integration inventory", () => {
       "mcraft-network", "mcraft-catalogs", "mcraft-realtime", "host", "wiki", "forum",
     ]));
     expect(getIntegrations().find((item) => item.id === "cm-id")?.access).toBe("oidc");
+    expect(getIntegrations().find((item) => item.id === "wiki")?.capabilities).toContain("status");
+    expect(getIntegrations().find((item) => item.id === "forum")?.capabilities).toContain("status");
+    expect(getIntegrations().find((item) => item.id === "mcraft-realtime")?.capabilities).toContain("p2p verify");
   });
 });
 
