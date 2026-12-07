@@ -25,13 +25,22 @@ async function getClient() {
   return createApiClient(baseUrl);
 }
 
-function resolveMethod(client: unknown, namespace: string, method: string) {
+export function resolveMethod(client: unknown, namespace: string, method: string) {
+  const segments = [...namespace.split("."), method];
+  const forbidden = new Set(["__proto__", "prototype", "constructor"]);
+  if (!namespace || segments.some((segment) => !/^[A-Za-z][A-Za-z0-9_]*$/.test(segment) || forbidden.has(segment))) {
+    throw new Error("Invalid API namespace or method.");
+  }
   let current: unknown = client;
   for (const segment of namespace.split(".")) {
-    if (!current || typeof current !== "object") throw new Error(`Unknown API namespace: ${namespace}`);
+    if (!current || typeof current !== "object" || !Object.hasOwn(current, segment)) {
+      throw new Error(`Unknown API namespace: ${namespace}`);
+    }
     current = (current as Record<string, unknown>)[segment];
   }
-  if (!current || typeof current !== "object") throw new Error(`Unknown API namespace: ${namespace}`);
+  if (!current || typeof current !== "object" || !Object.hasOwn(current, method)) {
+    throw new Error(`Unknown API namespace or method: ${namespace}.${method}`);
+  }
   const callable = (current as Record<string, unknown>)[method];
   if (typeof callable !== "function") throw new Error(`Unknown API method: ${namespace}.${method}`);
   return { owner: current, callable: callable as (...args: unknown[]) => Promise<unknown> };
@@ -125,5 +134,5 @@ export const API_COMMANDS = [
 ] as const;
 
 export function apiEndpoints(json = false): void {
-  writeOutput(API_COMMANDS, { json: json || true });
+  writeOutput(API_COMMANDS, { json });
 }
