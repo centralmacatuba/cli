@@ -54,10 +54,10 @@ A CLI agora oferece consultas públicas a:
 
 - `centralmacatuba/status` e `centralmacatuba/status-host`: a CLI lê o `.upptimerc.yml` público de cada repositório, descobre dinamicamente os monitores ativos em `sites` e consulta os respectivos `history/<slug>.yml`. Novos monitores entram automaticamente na CLI após a atualização da configuração e a publicação do histórico pelo Upptime; entradas comentadas são ignoradas.
 - `centralmacatuba/websocket-monitor`, consumindo `data/status.json`, `data/history.json` e `data/incidents.json` da página pública. A página só estará disponível depois que o PR de implementação for integrado e o GitHub Pages estiver habilitado.
-- Mcraft Network: API pública de descoberta e endpoint de prontidão.
+- Mcraft Network: API pública de descoberta e endpoint de prontidão. `network search <termo>` consulta o parâmetro nativo `q` de `/v1/proxies`, com suporte a limite, software, disponibilidade e cursor.
 - Mcraft Maps e Mods: catálogos JSON públicos e somente leitura.
 
-Os grupos `core`, `host` e `mcraft` são derivados da lista de monitores dos dois repositórios (os serviços Mcraft são identificados pelo slug/nome/URL). Os estados Upptime são considerados desconhecidos quando a última amostra tem mais de 45 minutos. O WebSocket Monitor também é avaliado pelo seu próprio limite de frescor. Falta de dados nunca é interpretada como disponibilidade nem como indisponibilidade.
+O comando `monitor verify` consulta os três documentos públicos (`status`, `history` e `incidents`) em paralelo, valida seus contratos básicos e exige `generatedAt` com até 45 minutos; falhas de rede, schema incompatível ou dados antigos resultam em código de saída diferente de zero. Os grupos `core`, `host` e `mcraft` são derivados da lista de monitores dos dois repositórios (os serviços Mcraft são identificados pelo slug/nome/URL). Os estados Upptime são considerados desconhecidos quando a última amostra tem mais de 45 minutos. O WebSocket Monitor também é avaliado pelo seu próprio limite de frescor. Falta de dados nunca é interpretada como disponibilidade nem como indisponibilidade.
 
 O grupo HOST expõe apenas status e health checks nesta etapa. O login OIDC do PR #18 é destinado ao aplicativo web e não fornece uma sessão nativa para CLI. A API Admin HMAC do PR #19 é uma integração servidor-servidor; seu segredo não deve ser distribuído aos usuários. Operações de conta e hospedagem aguardam um contrato de autenticação apropriado para clientes nativos.
 
