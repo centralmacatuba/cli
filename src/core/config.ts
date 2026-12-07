@@ -159,6 +159,7 @@ export async function updateConfig(
   preserveStoredActiveProfile = true,
   path = getConfigPath(),
 ): Promise<CliConfig> {
+  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
   const lockPath = `${path}.lock`;
   const deadline = Date.now() + 10_000;
   let acquired = false;
