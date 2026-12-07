@@ -1,6 +1,7 @@
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { access, mkdir, readFile, rename, writeFile, rmdir, stat } from "node:fs/promises";
+import { access, link, mkdir, readFile, rename, writeFile, unlink, rmdir, stat } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 
 export interface CliConfig {
   activeProfile: string;
@@ -94,14 +95,20 @@ export async function ensureConfigFile(path = getConfigPath()): Promise<boolean>
     } catch (error) {
       if (!isNodeError(error) || error.code !== "ENOENT") throw error;
     }
+    const temporaryPath = \`${path}.\${process.pid}.\${randomUUID()}.init.tmp\`;
     try {
-      await writeFile(path, `${JSON.stringify(DEFAULT_CONFIG, null, 2)}\n`, {
+      await writeFile(temporaryPath, \`${JSON.stringify(DEFAULT_CONFIG, null, 2)}\n\`, {
         encoding: "utf8", mode: 0o600, flag: "wx",
       });
-      return true;
-    } catch (error) {
-      if (isNodeError(error) && error.code === "EEXIST") return false;
-      throw error;
+      try {
+        await link(temporaryPath, path);
+        return true;
+      } catch (error) {
+        if (isNodeError(error) && error.code === "EEXIST") return false;
+        throw error;
+      }
+    } finally {
+      await unlink(temporaryPath).catch(() => undefined);
     }
   } finally {
     await rmdir(lockPath).catch(() => undefined);
