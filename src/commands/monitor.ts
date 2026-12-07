@@ -50,16 +50,21 @@ export function inspectMonitorDocuments(
     } else if (name === "history") {
       const series = document.services;
       if (!series || typeof series !== "object" || Array.isArray(series)) return fail("services não é um objeto", generatedAt);
-      const invalid = Object.values(series as Record<string, unknown>).some((samples) =>
-        !Array.isArray(samples) || samples.some((sample) =>
-          !Array.isArray(sample) || sample.length < 2
-          || typeof sample[0] !== "number" || !Number.isSafeInteger(sample[0]) || !Number.isFinite(new Date(sample[0]).getTime())
-          || typeof sample[1] !== "number" || !Number.isFinite(sample[1])
-          || (sample as unknown[])[0] !== undefined && false,
-        ),
-      );
+      const invalid = Object.values(series as Record<string, unknown>).some((samples) => {
+        if (!Array.isArray(samples)) return true;
+        let previous = Number.NEGATIVE_INFINITY;
+        return samples.some((sample) => {
+          if (!Array.isArray(sample) || sample.length < 2
+            || typeof sample[0] !== "number" || !Number.isSafeInteger(sample[0])
+            || !Number.isFinite(new Date(sample[0]).getTime())
+            || typeof sample[1] !== "number" || !Number.isFinite(sample[1])
+            || sample[0] <= previous) return true;
+          previous = sample[0];
+          return false;
+        });
+      });
       if (invalid) return fail("uma ou mais séries de histórico possuem amostras inválidas", generatedAt);
-     } else if (!Array.isArray(document.incidents)
+    } else if (!Array.isArray(document.incidents)
       || document.incidents.some((incident) => !incident || typeof incident !== "object" || Array.isArray(incident))) {
       return fail("incidents deve ser uma lista de objetos", generatedAt);
     }
