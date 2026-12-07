@@ -136,8 +136,10 @@ async function verifyIdToken(idToken: string, metadata: OidcMetadata, clientId: 
 }
 
 async function requestDeviceCode(metadata: OidcMetadata, clientId: string, scopes: string): Promise<DeviceAuthorizationResponse> {
+  const endpoint = metadata.device_authorization_endpoint;
+  if (!endpoint) throw new CliError("The configured CM ID issuer does not advertise OAuth Device Authorization.", 1);
   const body = new URLSearchParams({ client_id: clientId, scope: scopes });
-  const response = await fetch(metadata.device_authorization_endpoint!, {
+  const response = await fetch(endpoint, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
     body,
@@ -357,14 +359,15 @@ export async function whoAmICmId(json = false): Promise<void> {
 }
 
 async function logoutFromCmIdLocked(json = false): Promise<void> {
+  const { issuer, clientId } = await getSettings();
+  const passphrase = await resolveVaultPassphrase(false);
+  const stored = await readLocalSession(passphrase);
+  if (stored.issuer !== issuer || stored.client_id !== clientId) {
+    throw new CliError("The saved CM ID session belongs to a different issuer or client ID. Switch to the matching profile before logging out; the vault was preserved.", 2);
+  }
+
   let remoteRevoked = false;
   try {
-    const { issuer, clientId } = await getSettings();
-    const passphrase = await resolveVaultPassphrase(false);
-    const stored = await readLocalSession(passphrase);
-    if (stored.issuer !== issuer || stored.client_id !== clientId) {
-      throw new CliError("The saved CM ID session belongs to a different issuer or client ID; remote revocation was skipped.", 2);
-    }
     const metadata = await discover(issuer);
     if (metadata.revocation_endpoint && stored.refresh_token) {
       const response = await fetch(metadata.revocation_endpoint, {
@@ -382,15 +385,13 @@ async function logoutFromCmIdLocked(json = false): Promise<void> {
     }
   } catch {
     remoteRevoked = false;
-  } finally {
-    await deleteVault();
   }
+  await deleteVault();
   writeOutput(json ? { loggedOut: true, remoteRevoked } : remoteRevoked
     ? "CM ID session closed and refresh token revocation requested."
     : "Local CM ID session removed. Remote token revocation could not be confirmed.",
   { json });
 }
-
 export async function logoutFromCmId(json = false): Promise<void> {
   return withVaultLock(() => logoutFromCmIdLocked(json));
 }
