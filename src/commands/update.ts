@@ -9,11 +9,27 @@ const PACKAGE = "@centralmacatuba/cli";
 type RegistryVersion = { version?: string };
 
 function compareVersions(left: string, right: string): number {
-  const parse = (value: string) => value.replace(/^v/, "").split(/[.+-]/).slice(0, 3).map((part) => Number.parseInt(part, 10) || 0);
+  const parse = (value: string) => {
+    const match = value.trim().replace(/^v/, "").match(/^(\\d+)\\.(\\d+)\\.(\\d+)(?:-([0-9A-Za-z.-]+))?(?:\\+[0-9A-Za-z.-]+)?$/);
+    if (!match) throw new CliError(`Versão SemVer inválida: ${value}`, 1);
+    return { core: match.slice(1, 4).map(Number), prerelease: match[4]?.split(".") ?? null };
+  };
   const a = parse(left), b = parse(right);
   for (let index = 0; index < 3; index += 1) {
-    const difference = (a[index] ?? 0) - (b[index] ?? 0);
+    const difference = a.core[index]! - b.core[index]!;
     if (difference) return difference;
+  }
+  if (a.prerelease === null) return b.prerelease === null ? 0 : 1;
+  if (b.prerelease === null) return -1;
+  for (let index = 0; index < Math.max(a.prerelease.length, b.prerelease.length); index += 1) {
+    const av = a.prerelease[index], bv = b.prerelease[index];
+    if (av === undefined) return -1;
+    if (bv === undefined) return 1;
+    if (av === bv) continue;
+    const an = /^\\d+$/.test(av), bn = /^\\d+$/.test(bv);
+    if (an && bn) return Number(av) - Number(bv);
+    if (an !== bn) return an ? -1 : 1;
+    return av < bv ? -1 : 1;
   }
   return 0;
 }
@@ -43,7 +59,7 @@ async function installLatest(manager: string, json: boolean): Promise<void> {
   const args = manager === "npm"
     ? ["install", "--global", `${PACKAGE}@${report.latest}`]
     : ["add", "--global", `${PACKAGE}@${report.latest}`];
-  const result = spawnSync(manager, args, { stdio: json ? ["ignore", "ignore", "inherit"] : "inherit", shell: false });
+  const result = spawnSync(manager, args, { stdio: json ? ["ignore", "ignore", "ignore"] : "inherit", shell: false });
   if (result.error) throw result.error;
   if (result.status !== 0) throw new CliError(`O gerenciador ${manager} encerrou com código ${result.status}.`, 1);
   const installed = { ...report, installed: true, manager };
