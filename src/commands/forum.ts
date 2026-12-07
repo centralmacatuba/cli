@@ -17,7 +17,7 @@ function isObject(value: unknown): value is JsonObject {
 }
 
 function safeTerminalText(value: string): string {
-  return value.replace(/[\u0000-\u0009\u000B-\u001F\u007F-\u009F\u001B]/g, (character) =>
+  return value.replace(/[\u0000-\u000D\u000E-\u001F\u007F-\u009F\u001B]/g, (character) =>
     `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
   );
 }
@@ -181,7 +181,7 @@ export function registerForumCommands(program: Command): void {
     });
 
   forum.command("categories").description(text("listar categorias públicas do Fórum, incluindo subcategorias", "list public Forum categories, including subcategories"))
-    .action(async function (command: Command) {
+    .action(async function (this: Command) {
       const data = await request("/site.json");
       if (!Array.isArray(data.categories) && !(isObject(data.category_list) && Array.isArray(data.category_list.categories))) {
         throw new CliError(text("O Discourse retornou uma lista de categorias inválida.", "Discourse returned an invalid category list."), 1);
@@ -193,7 +193,7 @@ export function registerForumCommands(program: Command): void {
         postCount: category.post_count, readRestricted: category.read_restricted,
         url: `${BASE}/c/${encodeURIComponent(String(category.slug ?? ""))}/${category.id}`,
       }));
-      output(command, { total: items.length, items }, items.map((item) => `- ${item.name} (${item.topicCount} ${text("tópicos", "topics")}) · ${item.url}`).join("\n") || text("Nenhuma categoria pública encontrada.", "No public categories found."));
+      output(this, { total: items.length, items }, items.map((item) => `- ${item.name} (${item.topicCount} ${text("tópicos", "topics")}) · ${item.url}`).join("\n") || text("Nenhuma categoria pública encontrada.", "No public categories found."));
     });
 
   forum.command("topics").description(text("listar tópicos recentes ou de uma categoria", "list recent topics or topics in a category"))
