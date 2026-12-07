@@ -274,8 +274,8 @@ export function registerForumCommands(program: Command): void {
       const settings = siteBasicInfo(site);
       const categoryItems = categoriesFrom(categories);
       const hasTitle = typeof settings.title === "string" && settings.title.trim().length > 0;
-      const hasCategories = categoriesFrom(categories).length >= 0
-        && (Array.isArray(categories.categories) || Array.isArray(isObject(categories.category_list) ? categories.category_list.categories : undefined));
+      const hasCategories = Array.isArray(categories.categories)
+        || Array.isArray(isObject(categories.category_list) ? categories.category_list.categories : undefined);
       const report = {
         available: hasTitle && hasCategories
           && isObject(latest.topic_list) && Array.isArray(latest.topic_list.topics),
