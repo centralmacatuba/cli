@@ -49,7 +49,7 @@ function networkProxySummary(result: Record<string, unknown>): string {
   const proxies = Array.isArray(result.proxies) ? result.proxies as Array<Record<string, unknown>> : [];
   return proxies.map((proxy) =>
     `- ${terminalSafe(proxy.name, "Proxy sem nome")} · ${terminalSafe(proxy.endpoint, "endpoint indisponível")} · ${terminalSafe(proxy.players, "?")}/${terminalSafe(proxy.capacity, "?")} jogadores`,
-  ).join("\\n") || "Nenhum proxy público encontrado.";
+  ).join("\n") || "Nenhum proxy público encontrado.";
 }
 
 function languageText(pt: string, en: string): string {
