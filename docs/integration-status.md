@@ -85,4 +85,4 @@ As integrações são independentes do CM ID. A CLI não transmite tokens de ses
 - `integrations` lista as integrações conhecidas, os modos de acesso e requisitos de ativação. A listagem é um inventário local, não uma sonda de disponibilidade.
 - `doctor --fix` cria o arquivo de configuração padrão somente quando ele está ausente. Não sobrescreve JSON inválido, não apaga perfis e não tenta corrigir incompatibilidades do Node.js.
 - `config validate` valida o arquivo persistido sem aplicar o override temporário `CM_PROFILE`; `config list` lista configurações do perfil ativo ou de todos os perfis com `--all-profiles`, sempre redigindo chaves sensíveis.
-- `version`, `-v`, `-V` e `--version` exibem a versão do pacote instalado.
+- `version`, `-v` e `--version` exibem a versão do pacote instalado.
