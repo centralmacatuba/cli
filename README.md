@@ -207,7 +207,7 @@ cm --json status
 
 # Mcraft — diretório de proxies e catálogos
 cm mcraft network status
-cm mcraft network list --limit 20
+cm mcraft network list --limit 20\ncm mcraft network search "paper survival" --limit 10
 cm mcraft network get <proxy-id>
 cm mcraft maps list
 cm mcraft maps search parkour
@@ -230,7 +230,7 @@ cm host doctor
 cm monitor status
 cm monitor services
 cm monitor incidents
-cm monitor history
+cm monitor history\ncm monitor verify
 
 # Recursos locais
 cm completion bash
