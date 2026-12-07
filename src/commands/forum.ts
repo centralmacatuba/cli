@@ -75,7 +75,6 @@ async function request(path: string, params: Record<string, QueryValue> = {}, si
       headers: { accept: "application/json" },
       redirect: "error",
       signal: signal ?? AbortSignal.timeout(12_000),
-      cache: "no-store",
     });
   } catch {
     throw new CliError(text("Não foi possível acessar a API pública do Fórum Central Macatuba.", "Could not reach the public Central Macatuba Forum API."), 1);
