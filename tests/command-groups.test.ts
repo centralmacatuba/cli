@@ -62,6 +62,10 @@ describe("Wiki and Forum command groups", () => {
     expect(getCompletionCandidates(["mcraft", "network"])).toContain("verify");
     expect(getCompletionCandidates(["mcraft", "network"])).toContain("search");
     expect(getCompletionCandidates(["monitor"])).toContain("verify");
+    expect(getCompletionCandidates([])).toContain("integrations");
+    expect(getCompletionCandidates([])).toContain("self-update");
+    expect(getCompletionCandidates(["config"])).toContain("validate");
+    expect(getCompletionCandidates(["config"])).toContain("list");
   });
 });
 
