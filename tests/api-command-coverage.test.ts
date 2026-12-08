@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { API_COMMANDS, API_CONTRACT_VERSION, API_OPENAPI_VERSION } from "../src/generated/api-operations.js";
-import { splitApiParameters } from "../src/commands/api.js";
+import { hasNextServicePage, splitApiParameters } from "../src/commands/api.js";
 
 describe("OpenAPI-generated public API CLI catalog", () => {
   it("contains unique operations, paths, and CLI commands from the published SDK contract", () => {
@@ -30,6 +30,13 @@ describe("OpenAPI-generated public API CLI catalog", () => {
       namespace: "sos", method: "listarAlertas",
       path: "/api/sos/listar_alertas", command: "sos list-alerts",
     });
+  });
+
+  it("uses pagination response headers and a safe fallback for service exports", () => {
+    expect(hasNextServicePage(new Headers({ "X-Has-Next-Page": "true" }), 1, 100)).toBe(true);
+    expect(hasNextServicePage(new Headers({ "X-Has-Next-Page": "false" }), 100, 100)).toBe(false);
+    expect(hasNextServicePage(new Headers(), 100, 100)).toBe(true);
+    expect(hasNextServicePage(new Headers(), 99, 100)).toBe(false);
   });
 
   it("routes OpenAPI header parameters to SDK request options instead of query strings", () => {
