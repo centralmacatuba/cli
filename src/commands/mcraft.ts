@@ -2,13 +2,15 @@ import { Command } from "commander";
 import { writeOutput } from "../core/output.js";
 import { getCurrentLanguage } from "../core/i18n.js";
 import { CliError } from "../core/errors.js";
-import { fetchMonitorServices, selectP2PRelayServices, unknownP2PRelayServices } from "../integrations/public-status.js";
+import { completeP2PRelayServices as completeRelays, fetchMonitorServices, selectP2PRelayServices, unknownP2PRelayServices } from "../integrations/public-status.js";
 
 const NETWORK_BASE = "https://network.mcraft.centralmacatuba.qzz.io";
 const MAPS_CATALOG = "https://mcraft.r2.centralmacatuba.qzz.io/catalog.json";
 const MODS_CATALOG = "https://mods.mcraft.centralmacatuba.qzz.io/catalog.json";
 
 type CatalogEntry = Record<string, unknown> & { id: string; title: string };
+
+const MCRAFT_RESPONSE_MAX_BYTES = 2 * 1024 * 1024;
 
 async function getJson<T>(url: string): Promise<T> {
   const response = await fetch(url, {
@@ -17,7 +19,105 @@ async function getJson<T>(url: string): Promise<T> {
     signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) throw new CliError(`A integração Mcraft respondeu HTTP ${response.status} (${new URL(url).hostname}).`, 1);
-  return await response.json() as T;
+  const declaredLength = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declaredLength) && declaredLength > MCRAFT_RESPONSE_MAX_BYTES) {
+    throw new CliError("A resposta Mcraft excedeu o limite de segurança de 2 MiB.", 1);
+  }
+  if (!response.body) throw new CliError("A integração Mcraft retornou uma resposta vazia.", 1);
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MCRAFT_RESPONSE_MAX_BYTES) {
+        await reader.cancel();
+        throw new CliError("A resposta Mcraft excedeu o limite de segurança de 2 MiB.", 1);
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  try { return JSON.parse(new TextDecoder().decode(bytes)) as T; }
+  catch { throw new CliError("A integração Mcraft retornou JSON inválido.", 1); }
+}
+
+
+type NetworkQueryOptions = { limit: string; q?: string; software?: string; availableOnly?: boolean; cursor?: string };
+
+export function buildNetworkQuery(options: NetworkQueryOptions): URLSearchParams {
+  const parsedLimit = Number.parseInt(options.limit, 10);
+  const params = new URLSearchParams({ limit: String(Number.isFinite(parsedLimit) ? Math.max(1, Math.min(100, parsedLimit)) : 20) });
+  if (options.q?.trim()) params.set("q", options.q.trim());
+  if (options.software) params.set("software", options.software);
+  if (options.availableOnly) params.set("available_only", "true");
+  if (options.cursor) params.set("cursor", options.cursor);
+  return params;
+}
+
+async function fetchNetworkProxies(options: NetworkQueryOptions): Promise<Record<string, unknown>> {
+  return getJson<Record<string, unknown>>(`${NETWORK_BASE}/v1/proxies?${buildNetworkQuery(options)}`);
+}
+
+const EXPECTED_P2P_RELAY_IDS = ["mcraft-p2p", "mcraft-p2p-peerjs", "eaglercraft-relay", "eaglercraft-wisp"] as const;
+
+export function completeP2PRelayServices(services: ReturnType<typeof selectP2PRelayServices>, reason: string) {
+  return completeRelays(services, reason);
+}
+port { Command } from "commander";
+import { writeOutput } from "../core/output.js";
+import { getCurrentLanguage } from "../core/i18n.js";
+import { CliError } from "../core/errors.js";
+import { completeP2PRelayServices as completeRelays, fetchMonitorServices, selectP2PRelayServices, unknownP2PRelayServices } from "../integrations/public-status.js";
+
+const NETWORK_BASE = "https://network.mcraft.centralmacatuba.qzz.io";
+const MAPS_CATALOG = "https://mcraft.r2.centralmacatuba.qzz.io/catalog.json";
+const MODS_CATALOG = "https://mods.mcraft.centralmacatuba.qzz.io/catalog.json";
+
+type CatalogEntry = Record<string, unknown> & { id: string; title: string };
+
+const MCRAFT_RESPONSE_MAX_BYTES = 2 * 1024 * 1024;
+
+async function getJson<T>(url: string): Promise<T> {
+  const response = await fetch(url, {
+    headers: { accept: "application/json" },
+    redirect: "error",
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) throw new CliError(`A integração Mcraft respondeu HTTP ${response.status} (${new URL(url).hostname}).`, 1);
+  const declaredLength = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declaredLength) && declaredLength > MCRAFT_RESPONSE_MAX_BYTES) {
+    throw new CliError("A resposta Mcraft excedeu o limite de segurança de 2 MiB.", 1);
+  }
+  if (!response.body) throw new CliError("A integração Mcraft retornou uma resposta vazia.", 1);
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MCRAFT_RESPONSE_MAX_BYTES) {
+        await reader.cancel();
+        throw new CliError("A resposta Mcraft excedeu o limite de segurança de 2 MiB.", 1);
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  try { return JSON.parse(new TextDecoder().decode(bytes)) as T; }
+  catch { throw new CliError("A integração Mcraft retornou JSON inválido.", 1); }
 }
 
 
