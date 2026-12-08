@@ -16,8 +16,8 @@ function isObject(value: unknown): value is JsonObject {
 }
 
 function safeTerminalText(value: string): string {
-  return value.replace(/[\u0000-\u000D\u000E-\u001F\u007F-\u009F\u001B]/g, (character) =>
-    `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  return value.replace(/[\u0000-\u001F\u007F-\u009F]/g, (character) =>
+    character === "\n" || character === "\t" ? character : `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
   );
 }
 
@@ -194,7 +194,9 @@ export function registerWikiCommands(program: Command): void {
         const title = typeof page.title === "string" ? page.title : text("Página sem título", "Untitled page");
         return { pageId: page.pageid, title, url: `${SITE}/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}` };
       });
-      const nextCursor = encodeWikiCursor({ ...(isObject(data.continue) ? data.continue : {}), ...(prefix ? { prefix } : {}) });
+      const nextCursor = isObject(data.continue)
+        ? encodeWikiCursor({ ...data.continue, ...(prefix ? { prefix } : {}) })
+        : null;
       const human = items.map((item) => `- ${item.title} · ${item.url}`).join("\n") || text("Nenhuma página encontrada.", "No pages found.");
       result(command, { total: items.length, items, nextCursor }, human + (nextCursor ? `\nnextCursor: ${nextCursor}` : ""));
     });
