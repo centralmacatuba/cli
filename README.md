@@ -57,7 +57,7 @@ Enquanto a integração estiver em transição, instale ambos no mesmo prefixo g
 npm install --global @centralmacatuba/cli @centralmacatuba/api
 ```
 
-Cada método aceita parâmetros de consulta repetíveis com `--param chave=valor` e pode salvar respostas JSON com `--output <arquivo>`. O atalho `api status` verifica a disponibilidade pública e `api services export --output servicos.json` exporta o catálogo completo. O calendário também oferece `--year`, `--format json|pdf|png` e `--output`; PDFs e PNGs são salvos como arquivos locais. Para o SOS, `--notifications-granted` envia o cabeçalho de consentimento somente quando informado explicitamente. Consulte `centralmacatuba api endpoints` para ver a lista completa. Sem o SDK instalado, os comandos `api` informam como habilitar a integração. A CLI não reimplementa os endpoints nem envia tokens CM ID à API pública.
+Os comandos e `api endpoints` usam o catálogo gerado do OpenAPI incluído no SDK; a CLI valida se a versão instalada do SDK implementa todas as operações do contrato. Cada método aceita parâmetros de consulta repetíveis com `--param chave=valor` e pode salvar respostas JSON com `--output <arquivo>`. O atalho `api status` verifica a disponibilidade pública e `api services export --output servicos.json` exporta o catálogo completo. O calendário também oferece `--year`, `--format json|pdf|png` e `--output`; PDFs e PNGs são salvos como arquivos locais. Para o SOS, `--notifications-granted` envia o cabeçalho de consentimento somente quando informado explicitamente. Consulte `centralmacatuba api endpoints` para ver a lista completa. Sem o SDK instalado, os comandos `api` informam como habilitar a integração. A CLI não reimplementa os endpoints nem envia tokens CM ID à API pública.
 
 ## Comandos disponíveis
 
@@ -174,13 +174,14 @@ Requisitos: Node.js 22.22.2+ e pnpm 12.12.1.
 ```sh
 pnpm install --frozen-lockfile
 pnpm dev -- --help
+pnpm api:sync:check
 pnpm typecheck
 pnpm test
 pnpm build
 pnpm test:smoke
 ```
 
-O CI valida Node.js 22 e 24, executa auditoria de dependências, typecheck, testes, build, smoke tests e verificação do pacote. O workflow manual `Sync pnpm lockfile` regenera e valida o lockfile em branches de trabalho. Dependências e GitHub Actions são acompanhadas pelo Dependabot.
+O catálogo OpenAPI é sincronizado com o contrato público do SDK por `pnpm api:sync`; `pnpm api:sync:check` detecta divergências sem alterar arquivos. O CI valida essa sincronização e, em seguida, executa auditoria de dependências, typecheck, testes, build, smoke tests e verificação do pacote. O workflow manual `Sync pnpm lockfile` regenera e valida o lockfile em branches de trabalho. Dependências e GitHub Actions são acompanhadas pelo Dependabot.
 
 As versões são gerenciadas com Changesets. Em pull requests para `principal`, o workflow de release publica previews pelo `pkg.pr.new`; a publicação estável é protegida pela variável de repositório `NPM_RELEASE_ENABLED=true` e requer Trusted Publishing do npm configurado para este workflow. Após a publicação no npm, o workflow reconcilia o GitHub Packages usando o mesmo tarball, sem recompilar o pacote.
 
