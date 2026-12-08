@@ -161,11 +161,14 @@ export async function apiServicesExport(outputPath: string, query: ApiQuery = {}
       options?: { timeoutMs?: number },
     ) => Promise<{ data: unknown; headers: Headers }>;
   };
+  const operation = API_OPERATION_BY_METHOD.get("servicos.verificar");
+  if (!operation) throw new CliError("The services verification operation is missing from the generated OpenAPI catalog.", 2);
+  const endpoint = operation.path as "/api/servicos/verificar";
   const pageSize = 100;
   const maxPages = 100;
   const items: unknown[] = [];
   for (let page = 1; page <= maxPages; page += 1) {
-    const response = await client.requestWithMetadata("/api/servicos/verificar", {
+    const response = await client.requestWithMetadata(endpoint, {
       ...query,
       funcao: "tudo",
       page,
