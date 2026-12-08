@@ -8,6 +8,18 @@ import { CliError } from "../core/errors.js";
 const PACKAGE = "@centralmacatuba/cli";
 type RegistryVersion = { version?: string };
 
+export function createUpdateEnvironment(source: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const sanitized: NodeJS.ProcessEnv = {};
+  for (const [key, value] of Object.entries(source)) {
+    if (value === undefined) continue;
+    const normalized = key.toUpperCase();
+    if (/(?:^|_)(?:KEY|TOKEN|SECRET|PASSWORD|PASSPHRASE|CREDENTIAL|AUTH|AUTHORIZATION)(?:_|$)/.test(normalized)) continue;
+    if (/(?:DATABASE|DB|REDIS|POSTGRES|MYSQL|MONGO).*(?:URL|URI)$/.test(normalized)) continue;
+    sanitized[key] = value;
+  }
+  return sanitized;
+}
+
 export function packageManagerUsesShell(platform = process.platform): boolean {
   return platform === "win32";
 }
@@ -63,13 +75,7 @@ async function installLatest(manager: string, json: boolean): Promise<void> {
   const args = manager === "npm"
     ? ["install", "--global", `${PACKAGE}@${report.latest}`]
     : ["add", "--global", `${PACKAGE}@${report.latest}`];
-  const childEnv: NodeJS.ProcessEnv = {};
-  for (const [key, value] of Object.entries(process.env)) {
-    if (value === undefined) continue;
-    const normalized = key.toUpperCase();
-    if (/PASSPHRASE|PASSWORD|SECRET|TOKEN|API_KEY|PRIVATE_KEY|CREDENTIAL|AUTHORIZATION|^AUTH$/.test(normalized)) continue;
-    childEnv[key] = value;
-  }
+  const childEnv = createUpdateEnvironment(process.env);
   const result = spawnSync(manager, args, {
     stdio: json ? ["ignore", "ignore", "ignore"] : "inherit",
     shell: packageManagerUsesShell(),
