@@ -31,6 +31,20 @@ export function getIntegrations(): Integration[] {
 export function registerIntegrationsCommand(program: Command): void {
   const integrations = program.command("integrations")
     .description(getCurrentLanguage() === "pt-BR" ? "listar integrações e seus requisitos" : "list integrations and their requirements");
+  const english = getCurrentLanguage() === "en";
+  const labels: Record<string, { name: string; requirement: string }> = english ? {
+    api: { name: "Public API / SDK", requirement: "@centralmacatuba/api installed until the dependency is bundled for publication" },
+    "cm-id": { name: "CM ID", requirement: "OIDC issuer available and native Client ID pre-registered" },
+    "upptime-core": { name: "Upptime — core services", requirement: "public centralmacatuba/status repository" },
+    "upptime-host": { name: "Upptime — HOST", requirement: "public centralmacatuba/status-host repository" },
+    "websocket-monitor": { name: "WebSocket Monitor", requirement: "public JSON documents published on GitHub Pages" },
+    "mcraft-network": { name: "Mcraft Network", requirement: "public proxy directory API" },
+    "mcraft-catalogs": { name: "Mcraft Maps and Mods", requirement: "public catalogs available" },
+    "mcraft-realtime": { name: "Mcraft Signal and P2P", requirement: "public signaling and relay endpoints reachable" },
+    host: { name: "Central Macatuba - HOST", requirement: "status page and public health endpoint" },
+    wiki: { name: "Wiki", requirement: "public MediaWiki Action API" },
+    forum: { name: "Forum", requirement: "public Discourse JSON endpoints" },
+  } : {};
   const render = (json: boolean, filter?: string) => {
     const normalized = filter?.trim().toLowerCase();
     const items = getIntegrations().filter((item) => !normalized
@@ -40,9 +54,9 @@ export function registerIntegrationsCommand(program: Command): void {
       `- ${item.name} [${item.access}]\n  Comandos: ${item.capabilities.join(", ")}\n  Requisito: ${item.requirement}`,
     ).join("\n") || "Nenhuma integração encontrada.", { json });
   };
-  integrations.option("--filter <term>", "filtrar por nome, tipo ou comando")
+  integrations.option("--filter <term>", english ? "filter by name, type or command" : "filtrar por nome, tipo ou comando")
     .action((options: { filter?: string }) => { render(Boolean(integrations.optsWithGlobals().json), options.filter); });
-  integrations.command("list").description("listar integrações registradas")
+  integrations.command("list").description(english ? "list registered integrations" : "listar integrações registradas")
     .option("--filter <term>", "filtrar por nome, tipo ou comando")
     .action((options: { filter?: string }) => { render(Boolean(integrations.optsWithGlobals().json), options.filter); });
 }
