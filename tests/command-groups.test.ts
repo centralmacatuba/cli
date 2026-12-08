@@ -82,6 +82,10 @@ describe("Wiki and Forum command groups", () => {
     }
     expect(generateCompletionScript("bash")).toContain("wiki pages");
     expect(generateCompletionScript("fish")).toContain("forum topics");
+    const zsh = generateCompletionScript("zsh");
+    expect(zsh).toContain("_cm() {");
+    expect(zsh).toContain("compdef _cm cm centralmacatuba");
+    expect(zsh).not.toMatch(/^local /m);
   });
 
   it("offers contextual completions for Wiki, Forum and nested commands", () => {
