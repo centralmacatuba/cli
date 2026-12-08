@@ -31,6 +31,38 @@ export function getVaultPath(): string {
   const configRoot = process.env.XDG_CONFIG_HOME?.trim() || join(homedir(), ".config");
   return join(configRoot, "centralmacatuba", "credentials", "id.vault.json");
 }
+export async function readAuthGeneration(path = `${getVaultPath()}.generation.json`): Promise<number> {
+  try {
+    const parsed: unknown = JSON.parse(await readFile(path, "utf8"));
+    if (!parsed || typeof parsed !== "object" || !("generation" in parsed) ||
+        !Number.isSafeInteger((parsed as { generation?: unknown }).generation) ||
+        (parsed as { generation: number }).generation < 0) {
+      throw new CliError("The CM ID login generation file is invalid.", 2);
+    }
+    return (parsed as { generation: number }).generation;
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return 0;
+    throw error;
+  }
+}
+
+export async function advanceAuthGeneration(path = `${getVaultPath()}.generation.json`): Promise<number> {
+  const current = await readAuthGeneration(path);
+  if (current >= Number.MAX_SAFE_INTEGER) throw new CliError("The CM ID login generation counter is exhausted.", 2);
+  const next = current + 1;
+  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+  const temporaryPath = `${path}.${process.pid}.${randomUUID()}.tmp`;
+  try {
+    await writeFile(temporaryPath, `${JSON.stringify({ generation: next })}\\n`, {
+      encoding: "utf8", mode: 0o600, flag: "wx",
+    });
+    await rename(temporaryPath, path);
+  } finally {
+    await unlink(temporaryPath).catch(() => undefined);
+  }
+  return next;
+}
+
 
 export function encryptTokens(tokens: StoredTokens, passphrase: string): EncryptedVault {
   validatePassphrase(passphrase);
