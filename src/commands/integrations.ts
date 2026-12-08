@@ -59,6 +59,6 @@ export function registerIntegrationsCommand(program: Command): void {
   integrations.option("--filter <term>", english ? "filter by name, type or command" : "filtrar por nome, tipo ou comando")
     .action((options: { filter?: string }) => { render(Boolean(integrations.optsWithGlobals().json), options.filter); });
   integrations.command("list").description(english ? "list registered integrations" : "listar integrações registradas")
-    .option("--filter <term>", "filtrar por nome, tipo ou comando")
+    .option("--filter <term>", english ? "filter by name, type or command" : "filtrar por nome, tipo ou comando")
     .action((options: { filter?: string }) => { render(Boolean(integrations.optsWithGlobals().json), options.filter); });
 }
