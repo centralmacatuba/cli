@@ -23,6 +23,6 @@ export async function createApiClient(baseUrl?: string): Promise<object> {
     throw new CliError("The installed public API SDK does not export a valid CentralMacatubaSDK constructor.", 2);
   }
 
-  const Constructor = (loaded as { CentralMacatubaSDK: new (options?: { baseUrl?: string }) => object }).CentralMacatubaSDK;
-  return new Constructor(baseUrl ? { baseUrl } : {});
+  const Constructor = (loaded as { CentralMacatubaSDK: new (options?: { baseUrl?: string; timeoutMs?: number }) => object }).CentralMacatubaSDK;
+  return new Constructor({ ...(baseUrl ? { baseUrl } : {}), timeoutMs: 60_000 });
 }
