@@ -262,7 +262,7 @@ async function refreshIfNeeded(
     }
     if (typeof data.id_token === "string") {
       const refreshedIdentity = await verifyIdToken(refreshedIdToken, metadata, clientId);
-      if (stored.identity && refreshedIdentity.sub !== stored.identity.sub) {
+      if (identity && refreshedIdentity.sub !== identity.sub) {
         throw new CliError("CM ID refresh returned a different account subject; the existing session identity was preserved.", 2);
       }
       identity = refreshedIdentity;
@@ -379,7 +379,12 @@ export function assertVaultMatchesProfile(stored: StoredTokens, issuer: string, 
   }
 }
 
-async function logoutFromCmIdLocked(json = false): Promise<void> {
+async function logoutFromCmIdLocked(json = false, localOnly = false): Promise<void> {
+  if (localOnly) {
+    await deleteVault();
+    writeOutput(json ? { loggedOut: true, localOnly: true, remoteRevoked: false } : "Local CM ID session removed. Remote token revocation was not requested.", { json });
+    return;
+  }
   const { issuer, clientId } = await getSettings();
   const passphrase = await resolveVaultPassphrase(false);
   const stored = await readLocalSession(passphrase);
@@ -411,8 +416,8 @@ async function logoutFromCmIdLocked(json = false): Promise<void> {
     : "Local CM ID session removed. Remote token revocation could not be confirmed.",
   { json });
 }
-export async function logoutFromCmId(json = false): Promise<void> {
-  return withVaultLock(() => logoutFromCmIdLocked(json));
+export async function logoutFromCmId(json = false, localOnly = false): Promise<void> {
+  return withVaultLock(() => logoutFromCmIdLocked(json, localOnly));
 }
 
 
