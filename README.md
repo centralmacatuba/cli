@@ -116,6 +116,8 @@ centralmacatuba config set id.clientId <client-id>
 centralmacatuba id login
 centralmacatuba id whoami
 centralmacatuba id logout
+# Se não houver acesso à frase secreta ou o cofre estiver ilegível:
+centralmacatuba id logout --local-only
 
 # Alias
 cm doctor
@@ -148,6 +150,15 @@ A configuração é armazenada em:
 - `~/.config/centralmacatuba/config.json`, caso contrário.
 
 A preferência de idioma é global. Os demais valores são separados por perfil. O comando `centralmacatuba config set profile staging` seleciona ou cria um perfil. Chaves que parecem conter tokens, segredos, senhas, API keys ou credenciais são rejeitadas; não armazene segredos nesse arquivo.
+
+O CM ID usa por padrão o emissor oficial `https://id.centralmacatuba.qzz.io`. Emissores personalizados são bloqueados por padrão. Para usar um emissor próprio, configure-o e habilite explicitamente a confiança no perfil ativo:
+
+```sh
+centralmacatuba config set id.issuer https://id.example.com
+centralmacatuba config set id.allowCustomIssuer true
+```
+
+Todos os endpoints OIDC descobertos precisam permanecer na mesma origem HTTPS do emissor. A CLI mantém um único cofre CM ID por instalação; encerre a sessão do perfil atual antes de autenticar outro perfil. `id logout --local-only` remove o cofre local sem solicitar revogação remota.
 
 ## CM ID e segurança de sessão
 
