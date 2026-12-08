@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { ensureConfigFile, getConfigPath, isSensitiveConfigKey, readConfig, setConfigValue, updateConfig, validateConfigFile, writeConfig } from "../src/core/config.js";
+import { ensureConfigFile, getConfigPath, isSensitiveConfigKey, getConfigValue, readConfig, setConfigValue, updateConfig, validateConfigFile, writeConfig } from "../src/core/config.js";
 import { normalizeLanguage } from "../src/core/i18n.js";
 
 const temporaryDirectories: string[] = [];
@@ -180,6 +180,44 @@ describe("CLI configuration", () => {
     expect(() => setConfigValue(config, "session.jwt", "secret")).toThrow(/Secrets cannot be stored/);
     expect(() => setConfigValue(config, "http.cookie", "secret")).toThrow(/Secrets cannot be stored/);
     expect(() => setConfigValue(config, "oauth.issuer", "https://issuer.example.invalid")).not.toThrow();
+  });
+
+  it("detects camelCase credentials and private-key configuration names", () => {
+    for (const key of ["clientSecret", "smtpPassword", "oauthToken", "passwordHash", "id.privateKey", "signingKey", "apiKey"]) {
+      expect(isSensitiveConfigKey(key)).toBe(true);
+    }
+    expect(isSensitiveConfigKey("oauth.issuer")).toBe(false);
+  });
+
+  it("stores prototype-looking configuration keys as own serializable properties", () => {
+    const config = { activeProfile: "default", profiles: { default: {} } };
+    setConfigValue(config, "__proto__", "literal-value");
+    expect(Object.hasOwn(config.profiles.default!, "__proto__")).toBe(true);
+    expect(getConfigValue(config, "__proto__")).toBe("literal-value");
+    const roundTrip = JSON.parse(JSON.stringify(config)) as typeof config;
+    expect(getConfigValue(roundTrip, "__proto__")).toBe("literal-value");
+  });
+
+  it("allows inherited object names as ordinary profile names", () => {
+    const config = setConfigValue({ activeProfile: "default", profiles: { default: {} } }, "profile", "constructor");
+    expect(config.activeProfile).toBe("constructor");
+    expect(Object.hasOwn(config.profiles, "constructor")).toBe(true);
+    expect(config.profiles.constructor).toEqual({});
+  });
+
+  it("serializes concurrent updates so distinct settings are not lost", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "cm-config-concurrent-"));
+    temporaryDirectories.push(directory);
+    const path = join(directory, "config.json");
+    await Promise.all([
+      updateConfig((config) => setConfigValue(config, "api.baseUrl", "https://api.example.invalid"), true, path),
+      updateConfig((config) => setConfigValue(config, "api.region", "public"), true, path),
+    ]);
+    const persisted = await readConfig(path);
+    expect(persisted.profiles.default).toMatchObject({
+      "api.baseUrl": "https://api.example.invalid",
+      "api.region": "public",
+    });
   });
 
   it("switches to a named profile", () => {
