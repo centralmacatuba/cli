@@ -1,7 +1,8 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const outputPath = new URL("../src/generated/api-operations.ts", import.meta.url);
+const outputPath = fileURLToPath(new URL("../src/generated/api-operations.ts", import.meta.url));
 const sources = [
   process.env.CM_API_OPENAPI_URL,
   "https://raw.githubusercontent.com/centralmacatuba/api-sdk/principal/openapi/openapi.json",
@@ -150,7 +151,7 @@ if (current === content) {
   console.error(`API command catalog is stale. Run pnpm api:sync. Source: ${source}`);
   process.exitCode = 1;
 } else {
-  await mkdir(dirname(outputPath.pathname), { recursive: true });
+  await mkdir(dirname(outputPath), { recursive: true });
   await writeFile(outputPath, content, "utf8");
   console.log(`Generated ${operations.length} API commands from OpenAPI ${spec.info.version}. Source: ${source}`);
 }
