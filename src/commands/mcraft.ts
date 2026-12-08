@@ -18,12 +18,12 @@ async function getJson<T>(url: string): Promise<T> {
     redirect: "error",
     signal: AbortSignal.timeout(15_000),
   });
-  if (!response.ok) throw new CliError(`A integração Mcraft respondeu HTTP ${response.status} (${new URL(url).hostname}).`, 1);
+  if (!response.ok) throw new CliError(languageText(`A integração Mcraft respondeu HTTP ${response.status} (${new URL(url).hostname}).`, `Mcraft integration returned HTTP ${response.status} (${new URL(url).hostname}).`), 1);
   const declaredLength = Number(response.headers.get("content-length"));
   if (Number.isFinite(declaredLength) && declaredLength > MCRAFT_RESPONSE_MAX_BYTES) {
-    throw new CliError("A resposta Mcraft excedeu o limite de segurança de 2 MiB.", 1);
+    throw new CliError(languageText("A resposta Mcraft excedeu o limite de segurança de 2 MiB.", "Mcraft response exceeded the 2 MiB safety limit."), 1);
   }
-  if (!response.body) throw new CliError("A integração Mcraft retornou uma resposta vazia.", 1);
+  if (!response.body) throw new CliError(languageText("A integração Mcraft retornou uma resposta vazia.", "Mcraft integration returned an empty response."), 1);
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
@@ -45,7 +45,7 @@ async function getJson<T>(url: string): Promise<T> {
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
   try { return JSON.parse(new TextDecoder().decode(bytes)) as T; }
-  catch { throw new CliError("A integração Mcraft retornou JSON inválido.", 1); }
+  catch { throw new CliError(languageText("A integração Mcraft retornou JSON inválido.", "Mcraft integration returned invalid JSON."), 1); }
 }
 
 
@@ -103,11 +103,11 @@ function normalize(value: string): string {
 
 async function loadCatalog(url: string, label: string): Promise<CatalogEntry[]> {
   const value = await getJson<unknown>(url);
-  if (!Array.isArray(value)) throw new CliError(`O catálogo ${label} não retornou uma lista JSON.`, 1);
+  if (!Array.isArray(value)) throw new CliError(languageText(`O catálogo ${label} não retornou uma lista JSON.`, `The ${label} catalog did not return a JSON list.`), 1);
   const invalid = value.findIndex((entry) => !entry || typeof entry !== "object" || Array.isArray(entry)
     || typeof (entry as Record<string, unknown>).id !== "string" || !(entry as Record<string, unknown>).id
     || typeof (entry as Record<string, unknown>).title !== "string" || !(entry as Record<string, unknown>).title);
-  if (invalid !== -1) throw new CliError(`O catálogo ${label} contém um item inválido na posição ${invalid + 1} (id e title são obrigatórios).`, 1);
+  if (invalid !== -1) throw new CliError(languageText(`O catálogo ${label} contém um item inválido na posição ${invalid + 1} (id e title são obrigatórios).`, `The ${label} catalog contains an invalid item at position ${invalid + 1} (id and title are required).`), 1);
   return value as CatalogEntry[];
 }
 
@@ -158,8 +158,8 @@ function registerCatalogCommands(parent: Command, kind: "maps" | "mods"): void {
     .action(async (id: string) => {
       const entries = await loadCatalog(url, label);
       const matches = entries.filter((item) => item.id === id);
-      if (matches.length === 0) throw new CliError(`Item não encontrado no catálogo: ${id}`, 2);
-      if (matches.length > 1) throw new CliError(`Identificador ambíguo: ${id} (${matches.length} entradas duplicadas).`, 2);
+      if (matches.length === 0) throw new CliError(languageText(`Item não encontrado no catálogo: ${id}`, `Catalog item not found: ${id}`), 2);
+      if (matches.length > 1) throw new CliError(languageText(`Identificador ambíguo: ${id} (${matches.length} entradas duplicadas).`, `Ambiguous identifier: ${id} (${matches.length} duplicate entries).`), 2);
       const entry = matches[0]!;
       const json = Boolean(group.optsWithGlobals().json);
       show(entry, json, `${entry.title} ( ${entry.id} )\n${String(entry.description ?? "")}`);
@@ -172,22 +172,22 @@ function registerCatalogCommands(parent: Command, kind: "maps" | "mods"): void {
       const ids = new Set<string>();
       for (const entry of entries) {
         if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
-          issues.push("item não é um objeto JSON");
+          issues.push(languageText("item não é um objeto JSON", "item is not a JSON object"));
           continue;
         }
         if (typeof entry.id !== "string" || !entry.id.trim()) issues.push("item sem id");
         else if (ids.has(entry.id)) issues.push(`id duplicado: ${entry.id}`);
         else ids.add(entry.id);
-        if (typeof entry.title !== "string" || !entry.title.trim()) issues.push(`${entry.id || "(sem id)"}: título ausente`);
-        if (typeof entry.description !== "string") issues.push(`${entry.id || "(sem id)"}: descrição ausente`);
+        if (typeof entry.title !== "string" || !entry.title.trim()) issues.push(languageText(`${entry.id || "(sem id)"}: título ausente`, `${entry.id || "(no ID)"}: missing title`));
+        if (typeof entry.description !== "string") issues.push(languageText(`${entry.id || "(sem id)"}: descrição ausente`, `${entry.id || "(no ID)"}: missing description`));
         const resource = isMaps ? entry.mapUrl : entry.sourceUrl;
         try {
           const parsed = new URL(String(resource));
-          if (parsed.protocol !== "https:") throw new Error("URL não HTTPS");
+          if (parsed.protocol !== "https:") throw new Error(languageText("URL não HTTPS", "URL is not HTTPS"));
         } catch {
-          issues.push(`${entry.id || "(sem id)"}: ${isMaps ? "mapUrl" : "sourceUrl"} inválida`);
+          issues.push(languageText(`${entry.id || "(sem id)"}: ${isMaps ? "mapUrl" : "sourceUrl"} inválida`, `${entry.id || "(no ID)"}: invalid ${isMaps ? "mapUrl" : "sourceUrl"}`));
         }
-        if (!Array.isArray(entry.tags)) issues.push(`${entry.id || "(sem id)"}: tags inválidas`);
+        if (!Array.isArray(entry.tags)) issues.push(languageText(`${entry.id || "(sem id)"}: tags inválidas`, `${entry.id || "(no ID)"}: invalid tags`));
         if (!isMaps && typeof entry.clientRepository !== "string") issues.push(`${entry.id || "(sem id)"}: clientRepository ausente`);
       }
       const report = { catalog: kind, total: entries.length, valid: issues.length === 0, linkAvailabilityChecked: false, issues };
@@ -238,7 +238,7 @@ export function registerMcraftCommands(program: Command): void {
     .option("--cursor <cursor>", languageText("cursor da próxima página", "next-page cursor"))
     .action(async (term: string, options: { limit: string; software?: string; availableOnly?: boolean; cursor?: string }) => {
       const query = term.trim();
-      if (!query) throw new CliError("O termo de pesquisa não pode ficar vazio.", 2);
+      if (!query) throw new CliError(languageText("O termo de pesquisa não pode ficar vazio.", "Search term cannot be empty."), 2);
       const result = await fetchNetworkProxies({ ...options, q: query });
       const json = Boolean(network.optsWithGlobals().json);
       show({ ...result, query }, json, networkProxySummary(result));
@@ -308,8 +308,8 @@ export function registerMcraftCommands(program: Command): void {
     .action(async () => {
       let services;
       try { services = await fetchMonitorServices(); }
-      catch (error) { services = unknownP2PRelayServices(error instanceof Error ? error.message : "monitor indisponível"); }
-      const selected = completeP2PRelayServices(selectP2PRelayServices(services), "relay não publicado pelo monitor");
+      catch (error) { services = unknownP2PRelayServices(error instanceof Error ? error.message : languageText("monitor indisponível", "monitor unavailable")); }
+      const selected = completeP2PRelayServices(selectP2PRelayServices(services), languageText("relay não publicado pelo monitor", "relay not published by the monitor"));
       const json = Boolean(p2p.optsWithGlobals().json);
       show({ services: selected }, json, selected.map((service) => `- ${service.name}: ${service.state}`).join("\n") || languageText("Nenhum dado de relay P2P disponível.", "No P2P relay data available."));
     });
@@ -318,7 +318,7 @@ export function registerMcraftCommands(program: Command): void {
       let services;
       try { services = await fetchMonitorServices(); }
       catch (error) { services = unknownP2PRelayServices(error instanceof Error ? error.message : "monitor indisponível"); }
-      const selected = completeP2PRelayServices(selectP2PRelayServices(services), "relay esperado ausente no monitor");
+      const selected = completeP2PRelayServices(selectP2PRelayServices(services), languageText("relay esperado ausente no monitor", "expected relay missing from monitor"));
       const available = selected.length === EXPECTED_P2P_RELAY_IDS.length && selected.every((service) => service.state === "operational");
       const json = Boolean(p2p.optsWithGlobals().json);
       show({ available, services: selected }, json, available ? languageText("Dados recentes dos relays P2P disponíveis.", "Recent P2P relay data is available.") : languageText("Dados do monitor ausentes ou desatualizados.", "Monitor data is missing or stale."));
