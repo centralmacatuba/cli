@@ -215,7 +215,7 @@ export async function fetchMonitorDocument<T>(
   const defaultValidate = (document: unknown): boolean => {
     if (!document || typeof document !== "object" || Array.isArray(document)) return false;
     const value = document as Record<string, unknown>;
-    if (value.schemaVersion !== 1 || typeof value.generatedAt !== "string") return false;
+    if (typeof value.generatedAt !== "string" || !Number.isFinite(Date.parse(value.generatedAt))) return false;
     if (name === "status") return isMonitorStatusDocument(document);
     if (name === "history") {
       return Boolean(value.services) && typeof value.services === "object" && !Array.isArray(value.services) &&
