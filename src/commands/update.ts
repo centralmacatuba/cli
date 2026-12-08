@@ -1,7 +1,7 @@
 import { Command } from "commander";
 import { spawnSync } from "node:child_process";
 import packageJson from "../../package.json" with { type: "json" };
-import { writeOutput } from "../core/output.js";
+import { sanitizeTerminalText, writeOutput } from "../core/output.js";
 import { getCurrentLanguage } from "../core/i18n.js";
 import { CliError } from "../core/errors.js";
 
@@ -77,12 +77,21 @@ async function installLatest(manager: string, json: boolean): Promise<void> {
     : ["add", "--global", `${PACKAGE}@${report.latest}`];
   const childEnv = createUpdateEnvironment(process.env);
   const result = spawnSync(manager, args, {
-    stdio: json ? ["ignore", "ignore", "ignore"] : "inherit",
+    stdio: json ? "pipe" : "inherit",
+    encoding: "utf8",
     shell: packageManagerUsesShell(),
     env: childEnv,
   });
   if (result.error) throw result.error;
-  if (result.status !== 0) throw new CliError(`O gerenciador ${manager} encerrou com código ${result.status}.`, 1);
+  if (result.status !== 0) {
+    const diagnostic = [result.stderr, result.stdout].map((value) => String(value ?? "").trim())
+      .filter(Boolean).join("\\n").slice(0, 4_000);
+    if (json && diagnostic) process.stderr.write(`${sanitizeTerminalText(diagnostic)}\\n`);
+    const message = getCurrentLanguage() === "pt-BR"
+      ? `O gerenciador ${manager} encerrou com código ${result.status}.`
+      : `${manager} exited with code ${result.status}.`;
+    throw new CliError(message, 1);
+  }
   const installed = { ...report, installed: true, manager };
   writeOutput(json ? installed : `CLI atualizada para ${report.latest} usando ${manager}.`, { json });
 }
