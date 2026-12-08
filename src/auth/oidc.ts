@@ -55,17 +55,28 @@ interface Identity {
   locale?: string;
 }
 
+export function validateIssuerOrigin(value: string, allowCustomIssuer = false): string {
+  let parsed: URL;
+  try { parsed = new URL(value); } catch { throw new CliError("The configured CM ID issuer URL is invalid.", 2); }
+  const issuer = value.replace(/\/+$/, "");
+  if (parsed.protocol !== "https:" || parsed.origin !== issuer || parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new CliError("The CM ID issuer must be an HTTPS origin without credentials, path, query or fragment.", 2);
+  }
+  if (issuer !== DEFAULT_ISSUER && !allowCustomIssuer) {
+    throw new CliError("Custom CM ID issuers are disabled. Set id.allowCustomIssuer=true in the active profile only if you explicitly trust that issuer.", 2);
+  }
+  return issuer;
+}
+
 async function getSettings(): Promise<{ issuer: string; clientId: string; scopes: string }> {
   const config = await readConfig();
   const profile = config.profiles[config.activeProfile] ?? {};
-  const issuer = (profile["id.issuer"] || DEFAULT_ISSUER).replace(/\/+$/, "");
+  const issuer = validateIssuerOrigin(
+    profile["id.issuer"] || DEFAULT_ISSUER,
+    profile["id.allowCustomIssuer"] === "true",
+  );
   const clientId = resolveClientId(profile["id.clientId"]);
   const scopes = profile["id.scopes"] || DEFAULT_SCOPES;
-  let parsed: URL;
-  try { parsed = new URL(issuer); } catch { throw new CliError("The configured CM ID issuer URL is invalid.", 2); }
-  if (parsed.protocol !== "https:" || parsed.origin !== issuer) {
-    throw new CliError("The CM ID issuer must be an HTTPS origin without a path, query or fragment.", 2);
-  }
   return { issuer, clientId, scopes };
 }
 
@@ -228,6 +239,7 @@ async function refreshIfNeeded(
   clientId: string,
   passphrase: string,
 ): Promise<{ tokens: StoredTokens; identity: Identity }> {
+  if (stored.logout_pending) throw new CliError("CM ID logout is pending. Run id logout again to finish local cleanup and retry remote revocation.", 2);
   let current = stored;
   let identity: Identity | undefined = stored.identity;
   try {
@@ -340,6 +352,7 @@ async function whoAmICmIdLocked(json = false): Promise<void> {
     throw new CliError("The saved CM ID session belongs to a different issuer or client ID. Switch to the original profile or log in again.", 2);
   }
 
+  if (stored.logout_pending) throw new CliError("CM ID logout is pending. Run id logout again before using this session.", 2);
   const refreshed = await refreshIfNeeded(stored, metadata, clientId, passphrase);
   if (refreshed.tokens !== stored) await saveTokens(refreshed.tokens, passphrase);
   const response = await fetch(metadata.userinfo_endpoint, {
@@ -393,6 +406,7 @@ async function logoutFromCmIdLocked(json = false, localOnly = false): Promise<vo
   const stored = await readLocalSession(passphrase);
   assertVaultMatchesProfile(stored, issuer, clientId);
 
+  await saveTokens({ ...stored, logout_pending: true }, passphrase);
   let remoteRevoked = false;
   try {
     const metadata = await discover(issuer);
@@ -445,6 +459,11 @@ export async function statusCmId(json = false): Promise<void> {
     const stored = await readLocalSession(passphrase);
     if (stored.issuer !== issuer || stored.client_id !== clientId) {
       throw new CliError("The saved CM ID session belongs to a different issuer or client ID. Switch to the original profile or log in again.", 2);
+    }
+    if (stored.logout_pending) {
+      const report = { configured: true, authenticated: false, logoutPending: true, issuer, clientId, clientIdSource, vault: "logout-pending" };
+      writeOutput(json ? report : translateText("CM ID logout is pending. Run id logout again to finish cleanup."), { json });
+      return;
     }
     const expired = stored.expires_at <= Date.now();
     const identity = stored.identity ?? (expired ? undefined : await verifyIdToken(stored.id_token, await discover(issuer), clientId));
