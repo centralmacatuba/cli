@@ -14,6 +14,7 @@ export interface StoredTokens {
   issuer?: string;
   client_id?: string;
   identity?: { sub: string; name?: string; preferred_username?: string; email?: string; email_verified?: boolean; locale?: string };
+  logout_pending?: boolean;
 }
 
 interface EncryptedVault {
@@ -84,6 +85,7 @@ export function decryptTokens(envelope: EncryptedVault, passphrase: string): Sto
         typeof (tokens as StoredTokens).access_token !== "string" ||
         typeof (tokens as StoredTokens).id_token !== "string" ||
         typeof (tokens as StoredTokens).expires_at !== "number" ||
+        ((tokens as StoredTokens).logout_pending !== undefined && typeof (tokens as StoredTokens).logout_pending !== "boolean") ||
         !Number.isFinite((tokens as StoredTokens).expires_at) ||
         !Number.isFinite(new Date((tokens as StoredTokens).expires_at).getTime())) {
       throw new Error("Invalid token payload.");
