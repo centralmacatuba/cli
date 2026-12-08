@@ -99,7 +99,7 @@ export function parseWikiLimit(value: string): number {
 }
 
 export function createWikiNextCursor(continuation: unknown, prefix?: string): string | null {
-  if (!isObject(continuation)) return null;
+  if (!isObject(continuation) || Object.keys(continuation).length === 0) return null;
   return encodeWikiCursor({ ...continuation, ...(prefix ? { prefix } : {}) });
 }
 
