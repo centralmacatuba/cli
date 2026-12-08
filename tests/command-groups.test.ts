@@ -35,6 +35,7 @@ describe("ecosystem command groups", () => {
 
   it("derives nested API shell completion from the generated OpenAPI catalog", () => {
     expect(getCompletionCandidates(["api", "tempo"])).toContain("verify");
+    expect(getCompletionCandidates(["api", "services"])).toContain("export");
     expect(getCompletionCandidates(["api", "servicos", "streaming", "live"])).toContain("verify");
   });
 
