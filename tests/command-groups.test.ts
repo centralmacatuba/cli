@@ -26,10 +26,11 @@ describe("ecosystem command groups", () => {
   });
 
   it("uses shell mode for Windows package-manager command shims only", async () => {
-    const { packageManagerUsesShell } = await import("../src/commands/update.js");
+    const { packageManagerUsesShell, createUpdateEnvironment } = await import("../src/commands/update.js");
     expect(packageManagerUsesShell("win32")).toBe(true);
     expect(packageManagerUsesShell("linux")).toBe(false);
     expect(packageManagerUsesShell("darwin")).toBe(false);
+    expect(createUpdateEnvironment({ PATH: "/bin", CM_ID_PASSPHRASE: "secret", AWS_ACCESS_KEY_ID: "key", NPM_TOKEN: "token", DATABASE_URL: "postgres://user:pass@host/db", NPM_CONFIG_USERCONFIG: "/tmp/npmrc" })).toEqual({ PATH: "/bin", NPM_CONFIG_USERCONFIG: "/tmp/npmrc" });
   });
 
   it("derives nested API shell completion from the generated OpenAPI catalog", () => {
