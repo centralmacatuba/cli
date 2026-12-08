@@ -136,12 +136,13 @@ export async function apiCalendarGenerate(
     const format = String(query.formato ?? "pdf");
     const path = outputPath ?? `calendario-${query.ano ?? "atual"}.${format}`;
     await writeExclusiveAtomic(path, Buffer.from(await result.arrayBuffer()));
-    writeOutput({ saved: path, contentType: result.type, bytes: result.size }, { json: true });
+    const report = { saved: path, contentType: result.type, bytes: result.size };
+    writeOutput(json ? report : `Saved calendar file to ${path} (${result.size} bytes).`, { json });
     return;
   }
   if (outputPath) {
     await writeExclusiveAtomic(outputPath, JSON.stringify(result, null, 2) + "\n");
-    writeOutput({ saved: outputPath }, { json: true });
+    writeOutput(json ? { saved: outputPath } : `Saved calendar response to ${outputPath}.`, { json });
     return;
   }
   writeOutput(result, { json });
