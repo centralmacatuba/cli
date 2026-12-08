@@ -59,6 +59,9 @@ async function getClient() {
   const config = await readConfig();
   const baseUrl = config.profiles[config.activeProfile]?.["api.baseUrl"];
   const client = await createApiClient(baseUrl);
+  if (typeof (client as { requestWithMetadata?: unknown }).requestWithMetadata !== "function") {
+    throw new CliError("The installed @centralmacatuba/api SDK lacks requestWithMetadata pagination support. Update the SDK to the version matching the CLI contract.", 2);
+  }
   for (const operation of API_COMMANDS) {
     try {
       resolveApiMethod(client, operation.namespace, operation.method);
