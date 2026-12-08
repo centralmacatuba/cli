@@ -25,6 +25,13 @@ describe("ecosystem command groups", () => {
     expect(program.commands.map((command) => command.name())).toEqual(["status", "monitor", "completion", "update", "self-update"]);
   });
 
+  it("uses shell mode for Windows package-manager command shims only", async () => {
+    const { packageManagerUsesShell } = await import("../src/commands/update.js");
+    expect(packageManagerUsesShell("win32")).toBe(true);
+    expect(packageManagerUsesShell("linux")).toBe(false);
+    expect(packageManagerUsesShell("darwin")).toBe(false);
+  });
+
   it("derives nested API shell completion from the generated OpenAPI catalog", () => {
     expect(getCompletionCandidates(["api", "tempo"])).toContain("verify");
     expect(getCompletionCandidates(["api", "servicos", "streaming", "live"])).toContain("verify");
