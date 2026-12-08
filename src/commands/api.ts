@@ -126,7 +126,7 @@ export async function apiServicesExport(outputPath: string, query: ApiQuery = {}
     if (!Array.isArray(result)) throw new CliError("The public services API returned an unexpected paginated response.", 1);
     items.push(...result);
     if (result.length < pageSize) {
-      await writeExclusiveAtomic(outputPath, JSON.stringify(items, null, 2) + "\\n");
+      await writeExclusiveAtomic(outputPath, JSON.stringify(items, null, 2) + "\n");
       writeOutput({ saved: outputPath, count: items.length, pages: page }, { json: true });
       return;
     }
@@ -137,6 +137,6 @@ export async function apiServicesExport(outputPath: string, query: ApiQuery = {}
 export function apiEndpoints(json = false): void {
   writeOutput(json ? API_COMMANDS : API_COMMANDS.map((item) => {
     const summary = item.summary || item.description || item.operationId;
-    return `${item.command.padEnd(42)} ${item.httpMethod} ${item.path}\\n  ${summary}`;
-  }).join("\\n"), { json });
+    return `${item.command.padEnd(42)} ${item.httpMethod} ${item.path}\n  ${summary}`;
+  }).join("\n"), { json });
 }
