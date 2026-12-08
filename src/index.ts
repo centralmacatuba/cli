@@ -11,6 +11,7 @@ import { getConfig, setConfig, showConfigPath } from "./commands/config.js";
 import { showLanguage, changeLanguage } from "./commands/language.js";
 import { reportError } from "./core/errors.js";
 import { apiMethodDescription, loadLanguage, t } from "./core/i18n.js";
+import type { ApiOperation } from "./generated/api-operations.js";
 import { loginToCmId, logoutFromCmId, whoAmICmId, statusCmId, verifyCmIdConfiguration } from "./auth/oidc.js";
 import { registerStatusCommands } from "./commands/status.js";
 import { registerMonitorCommands } from "./commands/monitor.js";
@@ -98,6 +99,16 @@ function parseParams(entries: string[] = []): Record<string, string | number | b
   return result;
 }
 
+function validateRequiredApiParameters(item: ApiOperation, query: Record<string, string | number | boolean>): void {
+  const missing = item.parameters
+    .filter((parameter) => parameter.in === "query" && parameter.required)
+    .filter((parameter) => query[parameter.name] === undefined || String(query[parameter.name]).trim() === "")
+    .map((parameter) => parameter.name);
+  if (missing.length > 0) {
+    throw new Error(`Missing required API parameter(s) for ${item.command}: ${missing.join(", ")}. Use --param <key=value>.`);
+  }
+}
+
 for (const item of API_COMMANDS) {
   const segments = item.command.split(" ");
   const methodName = segments.pop()!;
@@ -117,19 +128,22 @@ for (const item of API_COMMANDS) {
         const query = parseParams(options.param);
         if (options.year !== undefined) query.ano = options.year;
         query.formato = options.format;
+        validateRequiredApiParameters(item, query);
         await apiCalendarGenerate(query, options.output, program.opts().json);
       });
     continue;
   }
 
   if ((item.namespace === "jornal" || item.namespace === "mapa" || item.namespace === "servicos") && item.method === "pesquisar") {
-    command.argument("[term]", t("api.term"));
+    const requiredQuery = item.parameters.some((parameter) => parameter.in === "query" && parameter.name === "q" && parameter.required);
+    command.argument(requiredQuery ? "<term>" : "[term]", t("api.term"));
     command
       .option("--param <key=value>", t("api.param"), collectParam, [])
       .option("--output <file>", t("api.output"))
       .action(async (term: string | undefined, options: { param?: string[]; output?: string }) => {
         const query = parseParams(options.param);
         if (term) query.q = term;
+        validateRequiredApiParameters(item, query);
         await apiRequest(item.namespace, item.method, query, program.opts().json, {}, options.output);
       });
   } else {
@@ -138,10 +152,12 @@ for (const item of API_COMMANDS) {
       .option("--notifications-granted", t("api.notifications"))
       .option("--output <file>", t("api.output"))
       .action(async (options: { param?: string[]; notificationsGranted?: boolean; output?: string }) => {
+        const query = parseParams(options.param);
+        validateRequiredApiParameters(item, query);
         await apiRequest(
           item.namespace,
           item.method,
-          parseParams(options.param),
+          query,
           program.opts().json,
           { sosPermissionGranted: options.notificationsGranted === true },
           options.output,
