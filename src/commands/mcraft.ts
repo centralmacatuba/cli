@@ -199,10 +199,10 @@ function registerCatalogCommands(parent: Command, kind: "maps" | "mods"): void {
     ? "consultar o catálogo público de mundos Minecraft"
     : "consultar o catálogo informativo de mods e suas fontes originais");
 
-  const list = group.command("list").description("listar itens do catálogo")
+  const list = group.command("list").description(languageText("listar itens do catálogo", "list catalog items"))
     .option("--limit <number>", "quantidade máxima de resultados", "50")
-    .option("--category <category>", "filtrar por categoria")
-    .option("--tag <tag>", "filtrar por tag")
+    .option("--category <category>", languageText("filtrar por categoria", "filter by category"))
+    .option("--tag <tag>", languageText("filtrar por tag", "filter by tag"))
     .action(async (options: { limit: string; category?: string; tag?: string }) => {
       const entries = await loadCatalog(url, label);
       let filtered = entries;
@@ -213,8 +213,8 @@ function registerCatalogCommands(parent: Command, kind: "maps" | "mods"): void {
       show({ total: filtered.length, items: filtered.slice(0, limit) }, json, catalogSummary(filtered, limit));
     });
 
-  group.command("search").description("pesquisar no catálogo")
-    .argument("<term>", "termo de pesquisa")
+  group.command("search").description(languageText("pesquisar no catálogo", "search the catalog"))
+    .argument("<term>", languageText("termo de pesquisa", "search term"))
     .option("--limit <number>", "quantidade máxima de resultados", "50")
     .action(async (term: string, options: { limit: string }) => {
       const entries = await loadCatalog(url, label);
@@ -225,8 +225,8 @@ function registerCatalogCommands(parent: Command, kind: "maps" | "mods"): void {
       show({ query: term, total: filtered.length, items: filtered.slice(0, limit) }, json, catalogSummary(filtered, limit));
     });
 
-  group.command("get").description("consultar um item pelo identificador")
-    .argument("<id>", "identificador do item")
+  group.command("get").description(languageText("consultar um item pelo identificador", "get a catalog item by ID"))
+    .argument("<id>", languageText("identificador do item", "item identifier"))
     .action(async (id: string) => {
       const entries = await loadCatalog(url, label);
       const matches = entries.filter((item) => item.id === id);
@@ -237,7 +237,7 @@ function registerCatalogCommands(parent: Command, kind: "maps" | "mods"): void {
       show(entry, json, `${entry.title} ( ${entry.id} )\n${String(entry.description ?? "")}`);
     });
 
-  group.command("verify").description("validar a estrutura e a sintaxe das URLs do catálogo (sem testar disponibilidade remota)")
+  group.command("verify").description(languageText("validar a estrutura e a sintaxe das URLs do catálogo (sem testar disponibilidade remota)", "validate catalog structure and URL syntax (without checking remote availability)"))
     .action(async () => {
       const entries = await loadCatalog(url, label);
       const issues: string[] = [];
@@ -272,10 +272,10 @@ function registerCatalogCommands(parent: Command, kind: "maps" | "mods"): void {
 }
 
 export function registerMcraftCommands(program: Command): void {
-  const mcraft = program.command("mcraft").description("consultar os serviços públicos da plataforma Mcraft");
+  const mcraft = program.command("mcraft").description(languageText("consultar os serviços públicos da plataforma Mcraft", "inspect public Mcraft platform services"));
 
-  const network = mcraft.command("network").description("consultar o diretório público de proxies");
-  network.command("status").description("verificar a saúde do Mcraft Network")
+  const network = mcraft.command("network").description(languageText("consultar o diretório público de proxies", "inspect the public proxy directory"));
+  network.command("status").description(languageText("verificar a saúde do Mcraft Network", "check Mcraft Network health"))
     .action(async () => {
       const checks = await Promise.all(["/health", "/health/ready"].map(async (path) => {
         try {
@@ -290,24 +290,24 @@ export function registerMcraftCommands(program: Command): void {
       show(report, json, checks.map((check) => `${check.endpoint}: HTTP ${check.status}`).join("\n"));
       if (!report.healthy) process.exitCode = 1;
     });
-  network.command("list").description("listar proxies públicos")
+  network.command("list").description(languageText("listar proxies públicos", "list public proxies"))
     .option("--limit <number>", "itens por página (1–100)", "20")
-    .option("--q <term>", "pesquisar por nome, descrição ou domínio")
-    .option("--software <name>", "filtrar por software")
-    .option("--available-only", "mostrar somente proxies com vagas")
-    .option("--cursor <cursor>", "cursor da próxima página")
+    .option("--q <term>", languageText("pesquisar por nome, descrição ou domínio", "search by name, description or domain"))
+    .option("--software <name>", languageText("filtrar por software", "filter by software"))
+    .option("--available-only", languageText("mostrar somente proxies com vagas", "show only proxies with available slots"))
+    .option("--cursor <cursor>", languageText("cursor da próxima página", "next-page cursor"))
     .action(async (options: { limit: string; q?: string; software?: string; availableOnly?: boolean; cursor?: string }) => {
       const result = await fetchNetworkProxies(options);
       const json = Boolean(network.optsWithGlobals().json);
       show(result, json, networkProxySummary(result));
     });
 
-  network.command("search").description("pesquisar proxies no diretório público")
-    .argument("<term>", "termo para pesquisar por nome, descrição ou domínio")
+  network.command("search").description(languageText("pesquisar proxies no diretório público", "search the public proxy directory"))
+    .argument("<term>", languageText("termo para pesquisar por nome, descrição ou domínio", "search term for name, description or domain"))
     .option("--limit <number>", "itens por página (1–100)", "20")
-    .option("--software <name>", "filtrar por software")
-    .option("--available-only", "mostrar somente proxies com vagas")
-    .option("--cursor <cursor>", "cursor da próxima página")
+    .option("--software <name>", languageText("filtrar por software", "filter by software"))
+    .option("--available-only", languageText("mostrar somente proxies com vagas", "show only proxies with available slots"))
+    .option("--cursor <cursor>", languageText("cursor da próxima página", "next-page cursor"))
     .action(async (term: string, options: { limit: string; software?: string; availableOnly?: boolean; cursor?: string }) => {
       const query = term.trim();
       if (!query) throw new CliError("O termo de pesquisa não pode ficar vazio.", 2);
@@ -316,14 +316,14 @@ export function registerMcraftCommands(program: Command): void {
       show({ ...result, query }, json, networkProxySummary(result));
     });
 
-  network.command("get").description("consultar um proxy público")
-    .argument("<id>", "UUID do proxy")
+  network.command("get").description(languageText("consultar um proxy público", "inspect a public proxy"))
+    .argument("<id>", languageText("UUID do proxy", "proxy UUID"))
     .action(async (id: string) => {
       const result = await getJson<Record<string, unknown>>(`${NETWORK_BASE}/v1/proxies/${encodeURIComponent(id)}`);
       const json = Boolean(network.optsWithGlobals().json);
       show(result, json, JSON.stringify(result, null, 2));
     });
-  network.command("verify").description("verificar a prontidão do Registry")
+  network.command("verify").description(languageText("verificar a prontidão do Registry", "check Registry readiness"))
     .action(async () => {
       let report: { endpoint: string; healthy: boolean; status: number | null; error?: string };
       try {
@@ -340,8 +340,8 @@ export function registerMcraftCommands(program: Command): void {
   registerCatalogCommands(mcraft, "maps");
   registerCatalogCommands(mcraft, "mods");
 
-  const signal = mcraft.command("signal").description("consultar o serviço de heartbeats Mcraft Signal");
-  signal.command("status").description("verificar liveness e prontidão do Signal")
+  const signal = mcraft.command("signal").description(languageText("consultar o serviço de heartbeats Mcraft Signal", "inspect the Mcraft Signal heartbeat service"));
+  signal.command("status").description(languageText("verificar liveness e prontidão do Signal", "check Signal liveness and readiness"))
     .action(async () => {
       const checks = await Promise.all(["/health", "/health/ready"].map(async (path) => {
         try {
@@ -356,7 +356,7 @@ export function registerMcraftCommands(program: Command): void {
       show(report, json, checks.map((check) => `${check.endpoint}: HTTP ${check.status}`).join("\n"));
       if (!report.healthy) process.exitCode = 1;
     });
-  signal.command("verify").description("verificar a prontidão do Signal e do Registry")
+  signal.command("verify").description(languageText("verificar a prontidão do Signal e do Registry", "check Signal and Registry readiness"))
     .action(async () => {
       const checks = await Promise.all([
         ["signal", "https://signal.mcraft.centralmacatuba.qzz.io/health/ready"],
@@ -375,8 +375,8 @@ export function registerMcraftCommands(program: Command): void {
       if (!report.ready) process.exitCode = 1;
     });
 
-  const p2p = mcraft.command("p2p").description("consultar os relays P2P monitorados");
-  p2p.command("status").description("exibir o estado dos relays Trystero e PeerJS")
+  const p2p = mcraft.command("p2p").description(languageText("consultar os relays P2P monitorados", "inspect monitored P2P relays"));
+  p2p.command("status").description(languageText("exibir o estado dos relays Trystero e PeerJS", "show Trystero and PeerJS relay status"))
     .action(async () => {
       let services;
       try { services = await fetchMonitorServices(); }
@@ -385,7 +385,7 @@ export function registerMcraftCommands(program: Command): void {
       const json = Boolean(p2p.optsWithGlobals().json);
       show({ services: selected }, json, selected.map((service) => `- ${service.name}: ${service.state}`).join("\n") || "Nenhum dado de relay P2P disponível.");
     });
-  p2p.command("verify").description("verificar se o monitor publicou dados recentes dos relays")
+  p2p.command("verify").description(languageText("verificar se o monitor publicou dados recentes dos relays", "check whether the monitor published recent relay data"))
     .action(async () => {
       let services;
       try { services = await fetchMonitorServices(); }
