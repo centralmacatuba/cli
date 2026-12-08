@@ -6,7 +6,6 @@ import { createApiClient } from "../integrations/api-sdk.js";
 import { debug } from "../core/logger.js";
 import { CliError } from "../core/errors.js";
 import { API_COMMANDS, API_CONTRACT_VERSION } from "../generated/api-operations.js";
-import { getCurrentLanguage } from "../core/i18n.js";
 export { API_COMMANDS } from "../generated/api-operations.js";
 
 export type ApiQuery = Record<string, string | number | boolean>;
@@ -115,7 +114,7 @@ export async function apiRequest(
   const result = await request;
   if (outputPath) {
     await writeExclusiveAtomic(outputPath, JSON.stringify(result, null, 2) + "\n");
-    writeOutput({ saved: outputPath }, { json: true });
+    writeOutput(json ? { saved: outputPath } : `Saved API response to ${outputPath}.`, { json });
   } else {
     writeOutput(result, { json });
   }
