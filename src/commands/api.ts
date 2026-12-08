@@ -197,7 +197,7 @@ export async function apiServicesExport(outputPath: string, query: ApiQuery = {}
 
 export function apiEndpoints(json = false): void {
   writeOutput(json ? API_COMMANDS : API_COMMANDS.map((item) => {
-    const summary = item.summary || item.description || item.operationId;
+    const summary = [item.summary, item.description, item.operationId].map(String).find((value) => value.length > 0) ?? "";
     return `${item.command.padEnd(42)} ${item.httpMethod} ${item.path}\n  ${summary}`;
   }).join("\n"), { json });
 }
