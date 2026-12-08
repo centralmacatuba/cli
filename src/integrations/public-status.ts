@@ -212,6 +212,22 @@ export async function fetchMonitorDocument<T>(
   name: "status" | "history" | "incidents",
   validate?: (document: unknown) => boolean,
 ): Promise<T> {
+  const defaultValidate = (document: unknown): boolean => {
+    if (!document || typeof document !== "object" || Array.isArray(document)) return false;
+    const value = document as Record<string, unknown>;
+    if (value.schemaVersion !== 1 || typeof value.generatedAt !== "string") return false;
+    if (name === "status") return isMonitorStatusDocument(document);
+    if (name === "history") {
+      return Boolean(value.services) && typeof value.services === "object" && !Array.isArray(value.services) &&
+        Object.values(value.services as Record<string, unknown>).every((samples) =>
+          Array.isArray(samples) && samples.every((sample) => Array.isArray(sample) &&
+            typeof sample[0] === "number" && Number.isFinite(sample[0])),
+        );
+    }
+    return Array.isArray(value.incidents) && value.incidents.every((incident) =>
+      Boolean(incident) && typeof incident === "object" && !Array.isArray(incident),
+    );
+  };
   let lastError: unknown;
   for (const base of MONITOR_URLS) {
     try {
@@ -222,7 +238,7 @@ export async function fetchMonitorDocument<T>(
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const document = await readMonitorJson(response);
-      if (validate && !validate(document)) throw new Error("documento desatualizado ou incompatível com o schema");
+      if (!defaultValidate(document) || (validate && !validate(document))) throw new Error("documento desatualizado ou incompatível com o schema");
       return document as T;
     } catch (error) {
       lastError = error;
@@ -245,12 +261,13 @@ export interface MonitorService {
 export function isMonitorStatusDocument(value: unknown): value is { schemaVersion: number; services: MonitorService[]; generatedAt?: string; overallStatus?: string } {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const document = value as Record<string, unknown>;
-  return document.schemaVersion === 1 && Array.isArray(document.services) &&
+  return document.schemaVersion === 1 && typeof document.generatedAt === "string" && typeof document.overallStatus === "string" && Array.isArray(document.services) &&
     document.services.every((service) => Boolean(service) && typeof service === "object" && !Array.isArray(service) &&
       typeof (service as Record<string, unknown>).id === "string" &&
       typeof (service as Record<string, unknown>).name === "string" &&
       ["operational", "degraded", "down", "maintenance", "unknown"].includes(String((service as Record<string, unknown>).status)) &&
-      ((service as Record<string, unknown>).lastCheckedAt === null || typeof (service as Record<string, unknown>).lastCheckedAt === "string"));
+      ((service as Record<string, unknown>).lastCheckedAt === null || typeof (service as Record<string, unknown>).lastCheckedAt === "string") &&
+      ((service as Record<string, unknown>).latencyMs === null || (typeof (service as Record<string, unknown>).latencyMs === "number" && Number.isFinite((service as Record<string, unknown>).latencyMs) && (service as Record<string, unknown>).latencyMs >= 0)));
 }
 
 export async function fetchMonitorServices(now = Date.now()): Promise<PublicServiceStatus[]> {
