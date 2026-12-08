@@ -1,4 +1,5 @@
 import { getCurrentLanguage, translateText } from "./i18n.js";
+import { sanitizeTerminalText } from "./output.js";
 
 export class CliError extends Error {
   constructor(message: string, readonly exitCode = 1) {
