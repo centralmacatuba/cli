@@ -1,4 +1,4 @@
-import { createRemoteJWKSet, jwtVerify } from "jose";
+import { createRemoteJWKSet, decodeJwt, jwtVerify } from "jose";
 import { readConfig } from "../core/config.js";
 import { CliError } from "../core/errors.js";
 import { writeOutput } from "../core/output.js";
@@ -248,6 +248,17 @@ async function refreshIfNeeded(
     // An expired ID Token can be replaced by a refresh response; it is never trusted as-is.
   }
 
+  let previousSubject = identity?.sub;
+  if (!previousSubject) {
+    try {
+      const oldPayload = decodeJwt(current.id_token);
+      if (typeof oldPayload.sub !== "string" || !oldPayload.sub) throw new Error("Missing subject");
+      previousSubject = oldPayload.sub;
+    } catch {
+      throw new CliError("The existing CM ID subject cannot be established safely. Run id login again.", 2);
+    }
+  }
+
   if (current.expires_at <= Date.now() + 60_000 || !identity) {
     debug("Refreshing the CM ID session");
     if (!current.refresh_token) throw new CliError("The CM ID session expired. Run centralmacatuba id login again.", 2);
@@ -269,6 +280,7 @@ async function refreshIfNeeded(
     }
     const refreshedIdToken = typeof data.id_token === "string" ? data.id_token : current.id_token;
     if (typeof data.refresh_token === "string") {
+      // Persist rotation before ID-token verification or any other fallible step.
       try {
         await saveTokens({ ...current, refresh_token: data.refresh_token }, passphrase);
       } catch {
@@ -277,7 +289,7 @@ async function refreshIfNeeded(
     }
     if (typeof data.id_token === "string") {
       const refreshedIdentity = await verifyIdToken(refreshedIdToken, metadata, clientId);
-      if (identity && refreshedIdentity.sub !== identity.sub) {
+      if (refreshedIdentity.sub !== previousSubject) {
         throw new CliError("CM ID refresh returned a different account subject; the existing session identity was preserved.", 2);
       }
       identity = refreshedIdentity;
