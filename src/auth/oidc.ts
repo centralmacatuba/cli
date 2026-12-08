@@ -206,8 +206,11 @@ async function pollForTokens(
 }
 
 function toStoredTokens(tokens: TokenResponse): StoredTokens {
-  if (tokens.token_type.toLowerCase() !== "bearer" || !Number.isFinite(tokens.expires_in) || tokens.expires_in <= 0 || tokens.expires_in > 31_536_000) {
+  if (tokens.token_type.toLowerCase() !== "bearer") {
     throw new CliError("This CLI currently supports Bearer tokens for interactive CM ID sessions.", 1);
+  }
+  if (!Number.isFinite(tokens.expires_in) || tokens.expires_in <= 0 || tokens.expires_in > 31_536_000) {
+    throw new CliError("CM ID returned an invalid token expiry.", 1);
   }
   return {
     access_token: tokens.access_token,
