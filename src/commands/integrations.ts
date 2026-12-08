@@ -50,9 +50,11 @@ export function registerIntegrationsCommand(program: Command): void {
     const items = getIntegrations().filter((item) => !normalized
       || [item.id, item.name, item.access, item.requirement, ...item.capabilities].join(" ").toLowerCase().includes(normalized));
     const report = { count: items.length, integrations: items };
-    writeOutput(json ? report : items.map((item) =>
-      `- ${item.name} [${item.access}]\n  Comandos: ${item.capabilities.join(", ")}\n  Requisito: ${item.requirement}`,
-    ).join("\n") || "Nenhuma integração encontrada.", { json });
+    const human = items.map((item) => {
+      const localized = labels[item.id];
+      return `- ${localized?.name ?? item.name} [${item.access}]\\n  ${english ? "Commands" : "Comandos"}: ${item.capabilities.join(", ")}\\n  ${english ? "Requirement" : "Requisito"}: ${localized?.requirement ?? item.requirement}`;
+    }).join("\\n") || (english ? "No integrations found." : "Nenhuma integração encontrada.");
+    writeOutput(json ? report : human, { json });
   };
   integrations.option("--filter <term>", english ? "filter by name, type or command" : "filtrar por nome, tipo ou comando")
     .action((options: { filter?: string }) => { render(Boolean(integrations.optsWithGlobals().json), options.filter); });
