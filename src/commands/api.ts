@@ -118,8 +118,8 @@ export async function apiServicesExport(outputPath: string, query: ApiQuery = {}
   const items: unknown[] = [];
   for (let page = 1; page <= maxPages; page += 1) {
     const result = await callable.call(owner, {
-      funcao: "tudo",
       ...query,
+      funcao: "tudo",
       page,
       limit: pageSize,
     }, { timeoutMs: 60_000 });
