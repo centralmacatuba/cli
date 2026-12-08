@@ -109,10 +109,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # Reconcile GitHub Packages against the exact npm version on every
-      # successful run. A retry after a partial publish remains safe.
+      # Reconcile the package.json version on every principal push, including
+      # reruns where Changesets already published npm but the mirror failed.
       - name: Publish or reconcile GitHub Packages
-        if: steps.changesets.outputs.published == 'true'
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
