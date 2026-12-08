@@ -43,7 +43,7 @@ cm --help
 
 ### SDK da API
 
-Os comandos `centralmacatuba api` cobrem os 14 namespaces e os 31 métodos públicos expostos pelo SDK `@centralmacatuba/api`. Como a CLI depende diretamente do SDK para executar esses comandos, a forma final correta é declará-lo como dependência normal (não `peerDependency`). Essa dependência será adicionada assim que o SDK estiver publicado no npm; até lá, o adaptador dinâmico mantém a CLI instalável sem apontar para uma versão inexistente.
+O catálogo de comandos de `centralmacatuba api` é gerado a partir do `openapi/openapi.json` incluído no SDK `@centralmacatuba/api`. Os namespaces, métodos, rotas, parâmetros e operationIds não são duplicados em uma lista manual na CLI. Como a CLI depende do SDK para executar as chamadas, a forma final correta é declará-lo como dependência normal (não `peerDependency`). Essa dependência será adicionada assim que o SDK estiver publicado no npm; até lá, o adaptador dinâmico mantém a CLI instalável sem apontar para uma versão inexistente.
 
 Após a publicação do SDK e a atualização da dependência da CLI, bastará instalar a CLI:
 
