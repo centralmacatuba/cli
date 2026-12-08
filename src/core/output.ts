@@ -5,8 +5,8 @@ export interface OutputOptions {
 }
 
 export function sanitizeTerminalText(value: string): string {
-  return value.replace(/[\\u0000-\\u001F\\u007F-\\u009F]/g, (character) =>
-    `\\\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  return value.replace(/[\x00-\x1F\x7F-\x9F]/g, (character) =>
+    `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
   );
 }
 
@@ -16,7 +16,7 @@ export function writeOutput(value: unknown, options: OutputOptions = {}): void {
     return;
   }
   if (typeof value === "string") {
-    process.stdout.write(`${translateText(value)}\n`);
+    process.stdout.write(`${sanitizeTerminalText(translateText(value))}\n`);
     return;
   }
   process.stdout.write(`${JSON.stringify(value, null, 2)}\n`);
