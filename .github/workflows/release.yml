@@ -145,22 +145,44 @@ jobs:
             return 2
           }
 
-          if registry_has_version "$NPM_REGISTRY"; then
-            echo "${PACKAGE_NAME}@${PACKAGE_VERSION} is available on npm."
-          else
-            result=$?
-            if [[ "$result" -eq 1 ]]; then
-              echo "::notice::${PACKAGE_NAME}@${PACKAGE_VERSION} is not available on npm yet; skipping GitHub Packages."
-              exit 0
+          # npm may accept a publish before its read API is fully propagated.
+          npm_visible=false
+          for attempt in $(seq 1 12); do
+            if registry_has_version "$NPM_REGISTRY"; then
+              npm_visible=true
+              break
+            else
+              result=$?
+              if [[ "$result" -ne 1 ]]; then
+                echo "::error::Could not verify ${PACKAGE_NAME}@${PACKAGE_VERSION} on npm."
+                exit "$result"
+              fi
             fi
-            echo "::error::Could not verify ${PACKAGE_NAME}@${PACKAGE_VERSION} on npm."
-            exit "$result"
+            echo "Waiting for npm registry propagation (attempt ${attempt}/12)..."
+            sleep 5
+          done
+          if [[ "$npm_visible" != true ]]; then
+            echo "::error::${PACKAGE_NAME}@${PACKAGE_VERSION} was published but did not become visible on npm within 60 seconds; rerun this workflow to reconcile GitHub Packages."
+            exit 1
           fi
 
           npm config set //npm.pkg.github.com/:_authToken "$NODE_AUTH_TOKEN" --location=user
 
+          # Fetch the immutable npm tarball once; retries must mirror this
+          # artifact, not rebuild a potentially different checkout.
+          npm_pack_json="$(npm pack "${PACKAGE_NAME}@${PACKAGE_VERSION}" --registry="$NPM_REGISTRY" --pack-destination "$RUNNER_TEMP" --json)"
+          npm_tarball="$(node -e 'const pack = JSON.parse(process.argv[1]); if (pack.length !== 1 || !pack[0].filename) process.exit(1); process.stdout.write(pack[0].filename)' "$npm_pack_json")"
+          npm_sha="$(sha256sum "$RUNNER_TEMP/$npm_tarball" | cut -d ' ' -f 1)"
+
           if registry_has_version "$GITHUB_REGISTRY"; then
-            echo "${PACKAGE_NAME}@${PACKAGE_VERSION} already exists on GitHub Packages."
+            github_pack_json="$(npm pack "${PACKAGE_NAME}@${PACKAGE_VERSION}" --registry="$GITHUB_REGISTRY" --pack-destination "$RUNNER_TEMP" --json)"
+            github_tarball="$(node -e 'const pack = JSON.parse(process.argv[1]); if (pack.length !== 1 || !pack[0].filename) process.exit(1); process.stdout.write(pack[0].filename)' "$github_pack_json")"
+            github_sha="$(sha256sum "$RUNNER_TEMP/$github_tarball" | cut -d ' ' -f 1)"
+            if [[ "$npm_sha" != "$github_sha" ]]; then
+              echo "::error::${PACKAGE_NAME}@${PACKAGE_VERSION} exists on GitHub Packages with content different from npm."
+              exit 1
+            fi
+            echo "${PACKAGE_NAME}@${PACKAGE_VERSION} is already mirrored with matching content."
             exit 0
           else
             result=$?
@@ -170,9 +192,4 @@ jobs:
             fi
           fi
 
-          # Publish the exact tarball already stored on npm. Never rebuild
-          # the checkout here: a retry may run from a different commit.
-          PACK_JSON="$(npm pack "${PACKAGE_NAME}@${PACKAGE_VERSION}" --registry="$NPM_REGISTRY" --pack-destination "$RUNNER_TEMP" --json)"
-          TARBALL="$(node -e 'const pack = JSON.parse(process.argv[1]); if (pack.length !== 1 || !pack[0].filename) process.exit(1); process.stdout.write(pack[0].filename)' "$PACK_JSON")"
-
-          npm publish "$RUNNER_TEMP/$TARBALL" --registry="$GITHUB_REGISTRY"
+          npm publish "$RUNNER_TEMP/$npm_tarball" --registry="$GITHUB_REGISTRY"
