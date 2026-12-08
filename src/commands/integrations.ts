@@ -52,8 +52,8 @@ export function registerIntegrationsCommand(program: Command): void {
     const report = { count: items.length, integrations: items };
     const human = items.map((item) => {
       const localized = labels[item.id];
-      return `- ${localized?.name ?? item.name} [${item.access}]\\n  ${english ? "Commands" : "Comandos"}: ${item.capabilities.join(", ")}\\n  ${english ? "Requirement" : "Requisito"}: ${localized?.requirement ?? item.requirement}`;
-    }).join("\\n") || (english ? "No integrations found." : "Nenhuma integração encontrada.");
+      return `- ${localized?.name ?? item.name} [${item.access}]\n  ${english ? "Commands" : "Comandos"}: ${item.capabilities.join(", ")}\n  ${english ? "Requirement" : "Requisito"}: ${localized?.requirement ?? item.requirement}`;
+    }).join("\n") || (english ? "No integrations found." : "Nenhuma integração encontrada.");
     writeOutput(json ? report : human, { json });
   };
   integrations.option("--filter <term>", english ? "filter by name, type or command" : "filtrar por nome, tipo ou comando")
