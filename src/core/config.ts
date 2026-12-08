@@ -1,7 +1,8 @@
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { access, link, mkdir, readFile, rename, writeFile, unlink, rmdir, stat } from "node:fs/promises";
+import { access, link, mkdir, readFile, rename, writeFile, unlink } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
+import { withFileLock } from "./file-lock.js";
 
 export interface CliConfig {
   activeProfile: string;
@@ -76,153 +77,41 @@ export async function validateConfigFile(path = getConfigPath()): Promise<Config
 
 /** Create the default config only when no file exists; serialize with all config writers. */
 export async function ensureConfigFile(path = getConfigPath()): Promise<boolean> {
-  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
-  const lockPath = `${path}.lock`;
-  const deadline = Date.now() + 10_000;
-  let acquired = false;
-  while (!acquired) {
-    try {
-      await mkdir(lockPath, { mode: 0o700 });
-      acquired = true;
-    } catch (error) {
-      if (!isNodeError(error) || error.code !== "EEXIST") throw error;
-      try {
-        const lock = await stat(lockPath);
-        // Avoid a stat/rmdir race that could remove a replacement owner's lock.
-        if (Date.now() - lock.mtimeMs > 30_000 && Date.now() >= deadline) {
-          throw new Error("The configuration lock is stale; remove it manually after confirming no CLI process is using it.");
-        }
-      } catch (statError) {
-        if (isNodeError(statError) && statError.code === "ENOENT") continue;
-        throw statError;
-      }
-      if (Date.now() >= deadline) throw new Error("Timed out waiting for the configuration lock.");
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
-  }
-  try {
+  return withFileLock(async () => {
     try {
       await access(path);
       return false;
     } catch (error) {
-      if (!isNodeError(error) || error.code !== "ENOENT") throw error;
+      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
     }
-    const temporaryPath = `${path}.${process.pid}.${randomUUID()}.init.tmp`;
+
+    const temporaryPath = `${path}.${process.pid}.${randomUUID()}.tmp`;
     try {
-      await writeFile(temporaryPath, `${JSON.stringify(DEFAULT_CONFIG, null, 2)}\n`, {
+      await writeFile(temporaryPath, `${JSON.stringify(DEFAULT_CONFIG, null, 2)}\\n`, {
         encoding: "utf8", mode: 0o600, flag: "wx",
       });
-      try {
-        await link(temporaryPath, path);
-        return true;
-      } catch (error) {
-        if (isNodeError(error) && error.code === "EEXIST") return false;
-        throw error;
-      }
+      await link(temporaryPath, path);
+      return true;
+    } catch (error) {
+      if (error instanceof Error && "code" in error && error.code === "EEXIST") return false;
+      throw error;
     } finally {
       await unlink(temporaryPath).catch(() => undefined);
     }
-  } finally {
-    await rmdir(lockPath).catch(() => undefined);
-  }
-}
-
-export function isSensitiveConfigKey(key: string): boolean {
-  return SECRET_KEY_PATTERN.test(normalizeConfigKey(key));
-}
-
-export function isSensitiveConfigValue(value: string): boolean {
-  const candidate = value.trim();
-  if (!candidate) return false;
-  if (/^(?:bearer|basic)\s+\S+/i.test(candidate) ||
-      /-----BEGIN [A-Z ]*PRIVATE KEY-----/i.test(candidate) ||
-      /(?:gh[pousr]_|github_pat_|npm_[A-Za-z0-9_-]{10,}|xox[baprs]-|sk-[A-Za-z0-9_-]{16,})/.test(candidate) ||
-      /^[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}$/.test(candidate) ||
-      /(?:access|refresh|id)[_-]?token\s*[:=]\s*\S+/i.test(candidate)) return true;
-  try {
-    const parsed = new URL(candidate);
-    if (parsed.username || parsed.password) return true;
-    for (const key of parsed.searchParams.keys()) {
-      if (/(?:token|secret|password|passwd|api.?key|access.?key|credential|authorization|auth|signature|private.?key)/i.test(key)) return true;
-    }
-  } catch {
-    if (/[?&](?:token|access_token|refresh_token|api_key|secret|password|credential|authorization)=/i.test(candidate)) return true;
-  }
-  return false;
-}
-
-export async function readConfig(path = getConfigPath()): Promise<CliConfig> {
-  try {
-    const raw = await readFile(path, "utf8");
-    const parsed: unknown = JSON.parse(raw);
-    if (!isCliConfig(parsed)) {
-      throw new Error("The configuration file has an invalid structure.");
-    }
-    return applyProfileOverride(parsed);
-  } catch (error) {
-    if (isNodeError(error) && error.code === "ENOENT") return applyProfileOverride(structuredClone(DEFAULT_CONFIG));
-    throw error;
-  }
-}
-
-export async function writeConfig(
-  config: CliConfig,
-  path = getConfigPath(),
-  preserveStoredActiveProfile = true,
-): Promise<void> {
-  if (!isCliConfig(config)) throw new Error("Refusing to write an invalid configuration.");
-  let configToWrite = config;
-  if (preserveStoredActiveProfile && process.env.CM_PROFILE) {
-    try {
-      const stored: unknown = JSON.parse(await readFile(path, "utf8"));
-      if (isCliConfig(stored)) configToWrite = { ...config, activeProfile: stored.activeProfile };
-    } catch (error) {
-      if (!(isNodeError(error) && error.code === "ENOENT")) throw error;
-    }
-  }
-  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
-  const temporaryPath = `${path}.${process.pid}.tmp`;
-  await writeFile(temporaryPath, `${JSON.stringify(configToWrite, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
-  await rename(temporaryPath, path);
+  }, path, "configuration");
 }
 
 export async function updateConfig(
   mutate: (config: CliConfig) => CliConfig | Promise<CliConfig>,
-  preserveStoredActiveProfile = true,
+  preserveProfile = true,
   path = getConfigPath(),
 ): Promise<CliConfig> {
-  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
-  const lockPath = `${path}.lock`;
-  const deadline = Date.now() + 10_000;
-  let acquired = false;
-  while (!acquired) {
-    try {
-      await mkdir(lockPath, { mode: 0o700 });
-      acquired = true;
-    } catch (error) {
-      if (!isNodeError(error) || error.code !== "EEXIST") throw error;
-      try {
-        const lock = await stat(lockPath);
-        // Never steal stale locks: checking and removing are not atomic.
-        if (Date.now() - lock.mtimeMs > 30_000 && Date.now() >= deadline) {
-          throw new Error("The configuration lock is stale; remove it manually after confirming no CLI process is using it.");
-        }
-      } catch (statError) {
-        if (isNodeError(statError) && statError.code === "ENOENT") continue;
-        throw statError;
-      }
-      if (Date.now() >= deadline) throw new Error("Timed out waiting for the configuration lock.");
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
-  }
-  try {
+  return withFileLock(async () => {
     const latest = await readConfig(path);
     const updated = await mutate(latest);
-    await writeConfig(updated, path, preserveStoredActiveProfile);
+    await writeConfig(updated, path, preserveProfile);
     return updated;
-  } finally {
-    await rmdir(lockPath).catch(() => undefined);
-  }
+  }, path, "configuration");
 }
 
 export function getConfigValue(config: CliConfig, key: string): string | undefined {
