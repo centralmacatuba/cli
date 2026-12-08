@@ -16,7 +16,8 @@ export async function getConfig(key: string, json = false): Promise<void> {
     process.exitCode = 1;
     return;
   }
-  writeOutput(json ? { key, value } : value, { json });
+  const safeValue = isSensitiveConfigKey(key) ? "[REDACTED]" : value;
+  writeOutput(json ? { key, value: safeValue } : safeValue, { json });
 }
 
 export async function setConfig(key: string, value: string, json = false): Promise<void> {
