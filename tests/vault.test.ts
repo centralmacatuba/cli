@@ -20,6 +20,14 @@ afterEach(async () => {
 });
 
 describe("encrypted CM ID vault", () => {
+  it("uses an atomic generation counter to cancel in-flight device logins", async () => {
+    const generationPath = join(await mkdtemp(join(tmpdir(), "cm-generation-")), "generation.json");
+    expect(await readAuthGeneration(generationPath)).toBe(0);
+    expect(await advanceAuthGeneration(generationPath)).toBe(1);
+    expect(await advanceAuthGeneration(generationPath)).toBe(2);
+    expect(await readAuthGeneration(generationPath)).toBe(2);
+  });
+
   it("preserves a pending logout marker inside the encrypted vault", () => {
     const pending = { ...tokens, logout_pending: true };
     expect(decryptTokens(encryptTokens(pending, passphrase), passphrase)).toEqual(pending);
