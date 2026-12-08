@@ -146,29 +146,43 @@ export async function apiCalendarGenerate(
 }
 
 
+export function hasNextServicePage(headers: Headers, receivedCount: number, pageSize: number): boolean {
+  const explicit = headers.get("x-has-next-page")?.trim().toLowerCase();
+  if (explicit === "true") return true;
+  if (explicit === "false") return false;
+  return receivedCount >= pageSize;
+}
+
 export async function apiServicesExport(outputPath: string, query: ApiQuery = {}): Promise<void> {
-  const client = await getClient();
-  const { owner, callable } = resolveApiMethod(client, "servicos", "verificar");
+  const client = await getClient() as object & {
+    requestWithMetadata: (
+      endpoint: "/api/servicos/verificar",
+      query: ApiQuery,
+      options?: { timeoutMs?: number },
+    ) => Promise<{ data: unknown; headers: Headers }>;
+  };
   const pageSize = 100;
   const maxPages = 100;
   const items: unknown[] = [];
   for (let page = 1; page <= maxPages; page += 1) {
-    const split = splitApiParameters("servicos", "verificar", {
+    const response = await client.requestWithMetadata("/api/servicos/verificar", {
       ...query,
       funcao: "tudo",
       page,
       limit: pageSize,
-    });
-    const result = await callable.call(owner, split.query, {
-      headers: split.headers,
-      timeoutMs: 60_000,
-    });
-    if (!Array.isArray(result)) throw new CliError("The public services API returned an unexpected paginated response.", 1);
-    items.push(...result);
-    if (result.length < pageSize) {
+    }, { timeoutMs: 60_000 });
+    if (!Array.isArray(response.data) || response.data.length > pageSize) {
+      throw new CliError("The public services API returned an unexpected paginated response.", 1);
+    }
+    items.push(...response.data);
+    const hasNext = hasNextServicePage(response.headers, response.data.length, pageSize);
+    if (!hasNext) {
       await writeExclusiveAtomic(outputPath, JSON.stringify(items, null, 2) + "\n");
       writeOutput({ saved: outputPath, count: items.length, pages: page }, { json: true });
       return;
+    }
+    if (response.data.length === 0) {
+      throw new CliError("The public services API indicated another page but returned no items; export was not written.", 1);
     }
   }
   throw new CliError(`Service export exceeded the safety limit of ${maxPages} pages; no output file was written.`, 1);
