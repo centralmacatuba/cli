@@ -85,8 +85,8 @@ function networkProxySummary(result: Record<string, unknown>): string {
     ? result.proxies.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object" && !Array.isArray(item)))
     : [];
   return proxies.map((proxy) =>
-    `- ${terminalSafe(proxy.name, "Proxy sem nome")} · ${terminalSafe(proxy.endpoint, "endpoint indisponível")} · ${terminalSafe(proxy.players, "?")}/${terminalSafe(proxy.capacity, "?")} jogadores`,
-  ).join("\n") || "Nenhum proxy público encontrado.";
+    `- ${terminalSafe(proxy.name, languageText("Proxy sem nome", "Unnamed proxy"))} · ${terminalSafe(proxy.endpoint, "endpoint unavailable")} · ${terminalSafe(proxy.players, "?")}/${terminalSafe(proxy.capacity, "?")} ${languageText("jogadores", "players")}`,
+  ).join("\n") || languageText("Nenhum proxy público encontrado.", "No public proxies found.");
 }
 
 function languageText(pt: string, en: string): string {
@@ -115,7 +115,7 @@ function catalogSummary(entries: CatalogEntry[], limit: number): string {
   return entries.slice(0, limit).map((entry) => {
     const category = typeof entry.category === "string" ? ` · ${terminalSafe(entry.category, "")}` : "";
     const version = typeof entry.version === "string" ? ` · ${terminalSafe(entry.version, "")}` : "";
-    return `- ${terminalSafe(entry.title, "Item sem título")} (${terminalSafe(entry.id, "sem id")})${category}${version}`;
+    return `- ${terminalSafe(entry.title, languageText("Item sem título", "Untitled item"))} (${terminalSafe(entry.id, languageText("sem id", "no ID"))})${category}${version}`;
   }).join("\n") || languageText("Nenhum item encontrado.", "No items found.");
 }
 
