@@ -1,4 +1,4 @@
-import { createRemoteJWKSet, jwtVerify } from "jose";
+import { createRemoteJWKSet, customFetch, jwtVerify } from "jose";
 import { readConfig } from "../core/config.js";
 import { CliError } from "../core/errors.js";
 import { writeOutput } from "../core/output.js";
@@ -114,9 +114,32 @@ async function parseJson(response: Response): Promise<Record<string, unknown>> {
   return value as Record<string, unknown>;
 }
 
+const jwksCache = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
+
+function getRemoteJwks(metadata: OidcMetadata): ReturnType<typeof createRemoteJWKSet> {
+  const cached = jwksCache.get(metadata.jwks_uri);
+  if (cached) return cached;
+  const issuerOrigin = new URL(metadata.issuer).origin;
+  const safeFetch: typeof fetch = (input, init) => {
+    const requestUrl = input instanceof Request ? new URL(input.url) : new URL(input.toString());
+    if (requestUrl.protocol !== "https:" || requestUrl.origin !== issuerOrigin ||
+        requestUrl.username || requestUrl.password) {
+      throw new CliError("The CM ID JWKS request escaped the validated issuer origin.", 2);
+    }
+    return fetch(input, {
+      ...init,
+      redirect: "error",
+      signal: init?.signal ?? AbortSignal.timeout(15_000),
+    });
+  };
+  const jwks = createRemoteJWKSet(new URL(metadata.jwks_uri), { [customFetch]: safeFetch });
+  jwksCache.set(metadata.jwks_uri, jwks);
+  return jwks;
+}
+
 async function verifyIdToken(idToken: string, metadata: OidcMetadata, clientId: string, clockToleranceSeconds = 0): Promise<Identity> {
   try {
-    const jwks = createRemoteJWKSet(new URL(metadata.jwks_uri));
+    const jwks = getRemoteJwks(metadata);
     const { payload } = await jwtVerify(idToken, jwks, {
       issuer: metadata.issuer,
       audience: clientId,
