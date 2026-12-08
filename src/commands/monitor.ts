@@ -108,9 +108,13 @@ export function registerMonitorCommands(program: Command): void {
       const generatedAt = Date.parse(document.generatedAt);
       const generatedStale = !Number.isFinite(generatedAt) || generatedAt > Date.now() || Date.now() - generatedAt > 45 * 60_000;
       const serviceStale = document.services.some((service) => {
-        const checkedAt = (service as { lastCheckedAt?: string | null }).lastCheckedAt;
+        const item = service as { lastCheckedAt?: string | null; staleAfterMs?: number; status?: string };
+        const checkedAt = item.lastCheckedAt;
         const timestamp = checkedAt ? Date.parse(checkedAt) : Number.NaN;
-        return !Number.isFinite(timestamp) || timestamp > Date.now() || Date.now() - timestamp > 45 * 60_000;
+        const staleAfter = Number.isFinite(item.staleAfterMs) && (item.staleAfterMs ?? 0) > 0
+          ? Math.min(item.staleAfterMs!, 24 * 60 * 60_000)
+          : 45 * 60_000;
+        return item.status === "unknown" || !Number.isFinite(timestamp) || timestamp > Date.now() || Date.now() - timestamp > staleAfter;
       });
       const stale = generatedStale || serviceStale;
       const report = { ...document, overallStatus: stale ? "unknown" : document.overallStatus, stale, freshness: stale ? "stale-or-invalid" : "fresh" };
