@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.repository }}-principal
+  group: release-${{ github.repository }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -112,6 +112,7 @@ jobs:
       # Reconcile GitHub Packages against the exact npm version on every
       # successful run. A retry after a partial publish remains safe.
       - name: Publish or reconcile GitHub Packages
+        if: steps.changesets.outputs.published == 'true'
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
