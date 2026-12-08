@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  filterServices, isMcraftUpptimeSite, overallServiceState, parseUpptimeHistory, parseUpptimeSites,
+  completeP2PRelayServices, filterServices, isMonitorStatusDocument, isMcraftUpptimeSite, overallServiceState, parseUpptimeHistory, parseUpptimeSites, unknownP2PRelayServices,
   type PublicServiceStatus,
 } from "../src/integrations/public-status.js";
 
@@ -76,6 +76,36 @@ sites:
       now,
     );
     expect(parsed.state).toBe("down");
+  });
+
+  it("completes partial relay monitor documents with unknown expected relays", () => {
+    const partial = [{
+      id: "mcraft-p2p", name: "Mcraft P2P", state: "operational" as const,
+      url: "wss://example.test", source: "test", checkedAt: new Date().toISOString(), responseTimeMs: 20,
+    }];
+    const completed = completeP2PRelayServices(partial, "not published");
+    expect(completed.map((service) => service.id)).toEqual([
+      "mcraft-p2p", "mcraft-p2p-peerjs", "eaglercraft-relay", "eaglercraft-wisp",
+    ]);
+    expect(completed.slice(1).every((service) => service.state === "unknown")).toBe(true);
+    expect(completeP2PRelayServices([], "empty").every((service) => service.state === "unknown")).toBe(true);
+    expect(unknownP2PRelayServices("offline")).toHaveLength(4);
+  });
+
+  it("rejects malformed monitor service records before using a replica", () => {
+    const base = {
+      schemaVersion: 1,
+      generatedAt: new Date().toISOString(),
+      overallStatus: "operational",
+      services: [{
+        id: "mcraft-p2p", name: "Mcraft P2P", status: "operational",
+        lastCheckedAt: new Date().toISOString(), latencyMs: 10,
+      }],
+    };
+    expect(isMonitorStatusDocument(base)).toBe(true);
+    expect(isMonitorStatusDocument({ ...base, services: [null] })).toBe(false);
+    expect(isMonitorStatusDocument({ ...base, services: [{ ...base.services[0], id: "" }] })).toBe(false);
+    expect(isMonitorStatusDocument({ ...base, services: [base.services[0], base.services[0]] })).toBe(false);
   });
 
   it("prioritizes outages and filters names without accent sensitivity", () => {
