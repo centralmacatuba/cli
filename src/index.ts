@@ -93,8 +93,7 @@ function parseParams(entries: string[] = []): Record<string, string | number | b
     const key = entry.slice(0, separator);
     const raw = entry.slice(separator + 1);
     if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(key)) throw new Error(t("api.invalidParamName", { key }));
-    if (raw === "true" || raw === "false") result[key] = raw === "true";
-    else result[key] = raw;
+    result[key] = raw;
   }
   return result;
 }
