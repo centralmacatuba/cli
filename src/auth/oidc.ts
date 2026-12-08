@@ -336,7 +336,7 @@ async function refreshIfNeeded(
   return { tokens: current, identity };
 }
 
-async function revokeOAuthToken(
+export async function revokeOAuthToken(
   metadata: OidcMetadata,
   clientId: string,
   token: string,
