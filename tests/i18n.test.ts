@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { getCurrentLanguage, normalizeLanguage, setCurrentLanguage, t, translateText } from "../src/core/i18n.js";
+import { sanitizeTerminalText } from "../src/core/output.js";
 
 afterEach(() => setCurrentLanguage("pt-BR"));
 
@@ -21,6 +22,12 @@ describe("CLI localization", () => {
     setCurrentLanguage("en");
     expect(t("language.current")).toBe("Current language");
     expect(translateText("Waiting for approval...")).toBe("Waiting for approval...");
+  });
+
+  it("escapes terminal control characters in human-readable text", () => {
+    expect(sanitizeTerminalText("safe\u001b[31mred\u0007")).toBe("safe\\u001b[31mred\\u0007");
+    setCurrentLanguage("en");
+    expect(translateText("safe\u001b[31mred")).toBe("safe\\u001b[31mred");
   });
 
   it("translates interactive CM ID messages into Brazilian Portuguese", () => {
