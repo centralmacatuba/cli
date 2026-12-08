@@ -109,7 +109,8 @@ function validateRequiredApiParameters(item: ApiOperation, query: Record<string,
   }
 }
 
-for (const item of API_COMMANDS) {
+const apiOperations: readonly ApiOperation[] = API_COMMANDS;
+for (const item of apiOperations) {
   const segments = item.command.split(" ");
   const methodName = segments.pop()!;
   let parent = api;
