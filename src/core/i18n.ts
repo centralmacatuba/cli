@@ -171,6 +171,7 @@ const ptPatterns: Array<[RegExp, string]> = [
   [/^Another CM ID login completed while this authorization was pending\. The new session was preserved\.$/, "Outro login CM ID foi concluído enquanto esta autorização estava pendente. A nova sessão foi preservada."],
   [/^The CM ID login generation file is invalid\.$/, "O arquivo de geração de login CM ID é inválido."],
   [/^Timed out waiting for the (.+) lock\.$/, "Tempo limite aguardando o bloqueio de $1."],
+  [/^Potential secret value in profile "(.+)" at key "(.+)"\.$/, "Possível segredo no perfil \"$1\" na chave \"$2\"."],
   [/^An unexpected error occurred\.$/, "Ocorreu um erro inesperado."],
   [/^The configuration file has an invalid structure\.$/, "O arquivo de configuração possui uma estrutura inválida."],
   [/^Refusing to write an invalid configuration\.$/, "A CLI se recusou a gravar uma configuração inválida."],
