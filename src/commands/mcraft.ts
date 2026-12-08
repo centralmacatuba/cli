@@ -124,11 +124,11 @@ function registerCatalogCommands(parent: Command, kind: "maps" | "mods"): void {
   const label = isMaps ? "Mcraft Maps" : "Mcraft Mods";
   const url = isMaps ? MAPS_CATALOG : MODS_CATALOG;
   const group = parent.command(kind).description(isMaps
-    ? "consultar o catálogo público de mundos Minecraft"
-    : "consultar o catálogo informativo de mods e suas fontes originais");
+    ? languageText("consultar o catálogo público de mundos Minecraft", "inspect the public Minecraft worlds catalog")
+    : languageText("consultar o catálogo informativo de mods e suas fontes originais", "inspect the informational mods catalog and original sources"));
 
   const list = group.command("list").description(languageText("listar itens do catálogo", "list catalog items"))
-    .option("--limit <number>", "quantidade máxima de resultados", "50")
+    .option("--limit <number>", languageText("quantidade máxima de resultados", "maximum number of results"), "50")
     .option("--category <category>", languageText("filtrar por categoria", "filter by category"))
     .option("--tag <tag>", languageText("filtrar por tag", "filter by tag"))
     .action(async (options: { limit: string; category?: string; tag?: string }) => {
@@ -143,7 +143,7 @@ function registerCatalogCommands(parent: Command, kind: "maps" | "mods"): void {
 
   group.command("search").description(languageText("pesquisar no catálogo", "search the catalog"))
     .argument("<term>", languageText("termo de pesquisa", "search term"))
-    .option("--limit <number>", "quantidade máxima de resultados", "50")
+    .option("--limit <number>", languageText("quantidade máxima de resultados", "maximum number of results"), "50")
     .action(async (term: string, options: { limit: string }) => {
       const entries = await loadCatalog(url, label);
       const needle = normalize(term);
@@ -193,8 +193,8 @@ function registerCatalogCommands(parent: Command, kind: "maps" | "mods"): void {
       const report = { catalog: kind, total: entries.length, valid: issues.length === 0, linkAvailabilityChecked: false, issues };
       const json = Boolean(group.optsWithGlobals().json);
       show(report, json, issues.length
-        ? `Catálogo com ${issues.length} problema(s):\n${issues.map((item) => `- ${item}`).join("\n")}`
-        : `Catálogo ${label}: ${entries.length} itens; estrutura válida.`);
+        ? languageText(`Catálogo com ${issues.length} problema(s):\n${issues.map((item) => `- ${item}`).join("\n")}`, `Catalog has ${issues.length} issue(s):\n${issues.map((item) => `- ${item}`).join("\n")}`)
+        : languageText(`Catálogo ${label}: ${entries.length} itens; estrutura válida.`, `Catalog ${label}: ${entries.length} items; structure is valid.`));
       if (issues.length) process.exitCode = 1;
     });
 }
@@ -219,7 +219,7 @@ export function registerMcraftCommands(program: Command): void {
       if (!report.healthy) process.exitCode = 1;
     });
   network.command("list").description(languageText("listar proxies públicos", "list public proxies"))
-    .option("--limit <number>", "itens por página (1–100)", "20")
+    .option("--limit <number>", languageText("itens por página (1–100)", "items per page (1–100)"), "20")
     .option("--q <term>", languageText("pesquisar por nome, descrição ou domínio", "search by name, description or domain"))
     .option("--software <name>", languageText("filtrar por software", "filter by software"))
     .option("--available-only", languageText("mostrar somente proxies com vagas", "show only proxies with available slots"))
@@ -232,7 +232,7 @@ export function registerMcraftCommands(program: Command): void {
 
   network.command("search").description(languageText("pesquisar proxies no diretório público", "search the public proxy directory"))
     .argument("<term>", languageText("termo para pesquisar por nome, descrição ou domínio", "search term for name, description or domain"))
-    .option("--limit <number>", "itens por página (1–100)", "20")
+    .option("--limit <number>", languageText("itens por página (1–100)", "items per page (1–100)"), "20")
     .option("--software <name>", languageText("filtrar por software", "filter by software"))
     .option("--available-only", languageText("mostrar somente proxies com vagas", "show only proxies with available slots"))
     .option("--cursor <cursor>", languageText("cursor da próxima página", "next-page cursor"))
@@ -261,7 +261,7 @@ export function registerMcraftCommands(program: Command): void {
         report = { endpoint: `${NETWORK_BASE}/health/ready`, healthy: false, status: null, error: error instanceof Error ? error.message : "request failed" };
       }
       const json = Boolean(network.optsWithGlobals().json);
-      show(report, json, `Mcraft Network Registry: ${report.status === null ? "sem resposta" : `HTTP ${report.status}`}`);
+      show(report, json, `Mcraft Network Registry: ${report.status === null ? languageText("sem resposta", "no response") : `HTTP ${report.status}`}`);
       if (!report.healthy) process.exitCode = 1;
     });
 
@@ -311,7 +311,7 @@ export function registerMcraftCommands(program: Command): void {
       catch (error) { services = unknownP2PRelayServices(error instanceof Error ? error.message : "monitor indisponível"); }
       const selected = completeP2PRelayServices(selectP2PRelayServices(services), "relay não publicado pelo monitor");
       const json = Boolean(p2p.optsWithGlobals().json);
-      show({ services: selected }, json, selected.map((service) => `- ${service.name}: ${service.state}`).join("\n") || "Nenhum dado de relay P2P disponível.");
+      show({ services: selected }, json, selected.map((service) => `- ${service.name}: ${service.state}`).join("\n") || languageText("Nenhum dado de relay P2P disponível.", "No P2P relay data available."));
     });
   p2p.command("verify").description(languageText("verificar se o monitor publicou dados recentes dos relays", "check whether the monitor published recent relay data"))
     .action(async () => {
@@ -321,7 +321,7 @@ export function registerMcraftCommands(program: Command): void {
       const selected = completeP2PRelayServices(selectP2PRelayServices(services), "relay esperado ausente no monitor");
       const available = selected.length === EXPECTED_P2P_RELAY_IDS.length && selected.every((service) => service.state === "operational");
       const json = Boolean(p2p.optsWithGlobals().json);
-      show({ available, services: selected }, json, available ? "Dados recentes dos relays P2P disponíveis." : "Dados do monitor ausentes ou desatualizados.");
+      show({ available, services: selected }, json, available ? languageText("Dados recentes dos relays P2P disponíveis.", "Recent P2P relay data is available.") : languageText("Dados do monitor ausentes ou desatualizados.", "Monitor data is missing or stale."));
       if (!available) process.exitCode = 1;
     });
 }
