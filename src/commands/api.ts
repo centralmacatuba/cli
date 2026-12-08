@@ -156,7 +156,7 @@ export function hasNextServicePage(headers: Headers, receivedCount: number, page
   return receivedCount >= pageSize;
 }
 
-export async function apiServicesExport(outputPath: string, query: ApiQuery = {}): Promise<void> {
+export async function apiServicesExport(outputPath: string, query: ApiQuery = {}, json = false): Promise<void> {
   const client = await getClient() as object & {
     requestWithMetadata: (
       endpoint: "/api/servicos/verificar",
@@ -184,7 +184,8 @@ export async function apiServicesExport(outputPath: string, query: ApiQuery = {}
     const hasNext = hasNextServicePage(response.headers, response.data.length, pageSize);
     if (!hasNext) {
       await writeExclusiveAtomic(outputPath, JSON.stringify(items, null, 2) + "\n");
-      writeOutput({ saved: outputPath, count: items.length, pages: page }, { json: true });
+      const report = { saved: outputPath, count: items.length, pages: page };
+      writeOutput(json ? report : `Exported ${items.length} services across ${page} page(s) to ${outputPath}.`, { json });
       return;
     }
     if (response.data.length === 0) {
