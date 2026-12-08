@@ -105,8 +105,8 @@ sites:
     expect(isMonitorStatusDocument(base)).toBe(true);
     expect(isMonitorStatusDocument({ ...base, services: [] })).toBe(false);
     expect(isMonitorStatusDocument({ ...base, services: [null] })).toBe(false);
-    expect(isMonitorStatusDocument({ ...base, services: [{ ...base.services[0], id: "" }] })).toBe(false);
-    expect(isMonitorStatusDocument({ ...base, services: [base.services[0], base.services[0]] })).toBe(false);
+    expect(isMonitorStatusDocument({ ...base, services: [{ ...base.services[0]!, id: "" }] })).toBe(false);
+    expect(isMonitorStatusDocument({ ...base, services: [base.services[0]!, base.services[0]!] })).toBe(false);
   });
 
   it("prioritizes outages and filters names without accent sensitivity", () => {
