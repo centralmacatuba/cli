@@ -54,6 +54,11 @@ const SUBCOMMANDS: Record<string, string[]> = {
 
 };
 
+SUBCOMMANDS["api services"] = ["list", "search", "export"];
+SUBCOMMANDS["api services list"] = ["--param", "--output"];
+SUBCOMMANDS["api services search"] = ["--param", "--output"];
+SUBCOMMANDS["api services export"] = ["--param", "--output"];
+
 // Extend API completion from the same generated catalog used by Commander.
 for (const operation of API_COMMANDS) {
   const segments = operation.command.split(" ");
