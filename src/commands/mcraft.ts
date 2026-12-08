@@ -196,8 +196,8 @@ function registerCatalogCommands(parent: Command, kind: "maps" | "mods"): void {
   const label = isMaps ? "Mcraft Maps" : "Mcraft Mods";
   const url = isMaps ? MAPS_CATALOG : MODS_CATALOG;
   const group = parent.command(kind).description(isMaps
-    ? "consultar o catálogo público de mundos Minecraft"
-    : "consultar o catálogo informativo de mods e suas fontes originais");
+    ? languageText("consultar o catálogo público de mundos Minecraft", "inspect the public Minecraft worlds catalog")
+    : languageText("consultar o catálogo informativo de mods e suas fontes originais", "inspect the informational mods catalog and original sources"));
 
   const list = group.command("list").description(languageText("listar itens do catálogo", "list catalog items"))
     .option("--limit <number>", "quantidade máxima de resultados", "50")
