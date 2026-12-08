@@ -200,13 +200,13 @@ config.command("path").description(t("config.path"))
 config.command("get").description(t("config.get"))
   .argument("<key>", t("config.key"))
   .action(async (key: string) => getConfig(key, program.opts().json));
-config.command("list").description("listar configurações do perfil ativo sem revelar dados sensíveis")
-  .option("--all-profiles", "listar também os demais perfis")
+config.command("list").description(t("config.list"))
+  .option("--all-profiles", t("config.allProfiles"))
   .action(async (options: { allProfiles?: boolean }) => listConfig(Boolean(config.optsWithGlobals().json), options.allProfiles === true));
-config.command("validate").description("validar a estrutura e os perfis do arquivo de configuração")
+config.command("validate").description(t("config.validate"))
   .action(async () => validateConfig(Boolean(config.optsWithGlobals().json)));
 config.command("set").description(t("config.set"))
-  .argument("<key>", "chave de configuração")
+  .argument("<key>", t("config.key"))
   .argument("<value>", t("config.value"))
   .action(async (key: string, value: string) => setConfig(key, value, program.opts().json));
 
