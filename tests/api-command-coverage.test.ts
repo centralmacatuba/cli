@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { API_COMMANDS, API_CONTRACT_VERSION, API_OPENAPI_VERSION } from "../src/generated/api-operations.js";
-import { hasNextServicePage, splitApiParameters } from "../src/commands/api.js";
+import { hasNextServicePage, parseServicePageMetadata, splitApiParameters } from "../src/commands/api.js";
 
 describe("OpenAPI-generated public API CLI catalog", () => {
   it("contains unique operations, paths, and CLI commands from the published SDK contract", () => {
@@ -30,6 +30,23 @@ describe("OpenAPI-generated public API CLI catalog", () => {
       namespace: "sos", method: "listarAlertas",
       path: "/api/sos/listar_alertas", command: "sos list-alerts",
     });
+  });
+
+  it("validates consistent service pagination metadata across pages", () => {
+    const firstPage = new Headers({
+      "X-Page": "1", "X-Per-Page": "100", "X-Total-Count": "150",
+      "X-Total-Pages": "2", "X-Has-Next-Page": "true",
+    });
+    const secondPage = new Headers({
+      "X-Page": "2", "X-Per-Page": "100", "X-Total-Count": "150",
+      "X-Total-Pages": "2", "X-Has-Next-Page": "false",
+    });
+    expect(parseServicePageMetadata(firstPage, 1, 100)).toMatchObject({ totalCount: 150, totalPages: 2, hasNext: true });
+    expect(parseServicePageMetadata(secondPage, 2, 100)).toMatchObject({ totalCount: 150, totalPages: 2, hasNext: false });
+    expect(() => parseServicePageMetadata(new Headers({
+      "X-Page": "2", "X-Per-Page": "100", "X-Total-Count": "151",
+      "X-Total-Pages": "2", "X-Has-Next-Page": "false",
+    }), 2, 100)).toThrow(/pagination metadata changed/);
   });
 
   it("uses pagination response headers and a safe fallback for service exports", () => {
