@@ -174,18 +174,21 @@ services.command("export")
   .requiredOption("-o, --output <file>", t("api.output"))
   .option("--param <key=value>", t("api.param"), collectParam, [])
   .action(async (options: { output: string; param?: string[] }) => {
-    await apiServicesExport(options.output, parseParams(options.param));
+    await apiServicesExport(options.output, parseParams(options.param), program.opts().json);
   });
-services.action(async () => { await apiRequest("servicos", "verificar", { funcao: "tudo" }, program.opts().json); });
+services.option("--output <file>", t("api.output"))
+  .action(async (options: { output?: string }) => { await apiRequest("servicos", "verificar", { funcao: "tudo" }, program.opts().json, {}, options.output); });
 services.command("list")
   .description(t("services.list"))
   .option("--param <key=value>", t("api.param"), collectParam, [])
-  .action(async (options: { param?: string[] }) => { await apiRequest("servicos", "verificar", { funcao: "tudo", ...parseParams(options.param) }, program.opts().json); });
+  .option("--output <file>", t("api.output"))
+  .action(async (options: { param?: string[]; output?: string }) => { await apiRequest("servicos", "verificar", { funcao: "tudo", ...parseParams(options.param) }, program.opts().json, {}, options.output); });
 services.command("search")
   .description(t("services.search"))
   .argument("<term>", t("api.term"))
   .option("--param <key=value>", t("api.param"), collectParam, [])
-  .action(async (term: string, options: { param?: string[] }) => { await apiRequest("servicos", "pesquisar", { q: term, ...parseParams(options.param) }, program.opts().json); });
+  .option("--output <file>", t("api.output"))
+  .action(async (term: string, options: { param?: string[]; output?: string }) => { await apiRequest("servicos", "pesquisar", { q: term, ...parseParams(options.param) }, program.opts().json, {}, options.output); });
 
 program.command("doctor").description(t("doctor.description"))
   .option("--fix", "aplicar reparos locais seguros (criar configuração ausente)")
