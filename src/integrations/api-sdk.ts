@@ -9,7 +9,7 @@ const SDK_PACKAGE = "@centralmacatuba/api";
 
 function isMissingSdkPackage(error: unknown): boolean {
   if (!error || typeof error !== "object" || !("code" in error) ||
-      (error as { code?: string }).code !== "ERR_MODULE_NOT_FOUND") return false;
+      !["ERR_MODULE_NOT_FOUND", "MODULE_NOT_FOUND"].includes((error as { code?: string }).code ?? "")) return false;
   const message = error instanceof Error ? error.message : "";
   return /Cannot find (?:package|module) ['"]@centralmacatuba\/api['"]/.test(message);
 }
