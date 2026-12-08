@@ -93,6 +93,26 @@ describe("encrypted CM ID vault", () => {
     await expect(withVaultLock(async () => "recovered", path)).resolves.toBe("recovered");
   });
 
+  it("recovers an abandoned recovery lock as well as the stale vault lock", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "cm-vault-recovery-lock-"));
+    directories.push(directory);
+    const path = join(directory, "credentials", "id.vault.json");
+    const lockPath = `${path}.lock`;
+    const recoveryPath = `${lockPath}.recovery`;
+    const stale = new Date(Date.now() - 60 * 60_000);
+    await mkdir(lockPath, { recursive: true });
+    await writeFile(join(lockPath, "owner.json"), JSON.stringify({
+      pid: 99_999_999, host: hostname(), token: "dead-main-lock", createdAt: stale.getTime(),
+    }));
+    await utimes(lockPath, stale, stale);
+    await mkdir(recoveryPath, { recursive: true });
+    await writeFile(join(recoveryPath, "owner.json"), JSON.stringify({
+      pid: 99_999_999, host: hostname(), token: "dead-recovery-lock", createdAt: stale.getTime(),
+    }));
+    await utimes(recoveryPath, stale, stale);
+    await expect(withVaultLock(async () => "recovered", path)).resolves.toBe("recovered");
+  });
+
   it("requires a sufficiently long passphrase", () => {
     expect(() => encryptTokens(tokens, "short")).toThrow(/at least 12 characters/);
   });
