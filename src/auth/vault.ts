@@ -1,8 +1,10 @@
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from "node:crypto";
-import { chmod, mkdir, readFile, rename, writeFile, rmdir, stat, unlink } from "node:fs/promises";
+import { chmod, mkdir, readFile, rename, writeFile, unlink } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { homedir, hostname } from "node:os";
+import { homedir } from "node:os";
 import { randomUUID } from "node:crypto";
+import { CliError } from "../core/errors.js";
+import { withFileLock } from "../core/file-lock.js";
 
 export interface StoredTokens {
   access_token: string;
@@ -162,120 +164,5 @@ function validatePassphrase(passphrase: string): void {
 }
 
 export async function withVaultLock<T>(operation: () => Promise<T>, path = getVaultPath()): Promise<T> {
-  const directory = dirname(path);
-  await mkdir(directory, { recursive: true, mode: 0o700 });
-  if (process.platform !== "win32") await chmod(directory, 0o700);
-
-  const lockPath = `${path}.lock`;
-  const ownerPath = join(lockPath, "owner.json");
-  const recoveryPath = `${lockPath}.recovery`;
-  const owner = { pid: process.pid, host: hostname(), token: randomUUID(), createdAt: Date.now() };
-  const deadline = Date.now() + 15 * 60_000;
-  let acquired = false;
-
-  const processIsAlive = (pid: number): boolean => {
-    try { process.kill(pid, 0); return true; }
-    catch (error) {
-      if (error && typeof error === "object" && "code" in error && error.code === "ESRCH") return false;
-      return true; // EPERM still means the process exists.
-    }
-  };
-
-  while (!acquired) {
-    try {
-      await mkdir(lockPath, { mode: 0o700 });
-      await writeFile(ownerPath, JSON.stringify(owner), { encoding: "utf8", flag: "wx", mode: 0o600 });
-      acquired = true;
-      break;
-    } catch (error) {
-      if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) {
-        // If we created the directory but failed to write its owner record, leave
-        // it for the normal stale-lock recovery path rather than deleting blindly.
-        throw error;
-      }
-    }
-
-    if (Date.now() >= deadline) throw new Error("Timed out waiting for the CM ID vault lock.");
-
-    let existing: { pid?: number; host?: string; token?: string; createdAt?: number } | undefined;
-    let lockAge = 0;
-    try {
-      const [raw, lockStat] = await Promise.all([readFile(ownerPath, "utf8"), stat(lockPath)]);
-      existing = JSON.parse(raw) as typeof existing;
-      lockAge = Date.now() - lockStat.mtimeMs;
-    } catch (error) {
-      if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-        try { lockAge = Date.now() - (await stat(lockPath)).mtimeMs; }
-        catch (statError) {
-          if (statError instanceof Error && "code" in statError && statError.code === "ENOENT") continue;
-          throw statError;
-        }
-      } else if (error instanceof SyntaxError) {
-        lockAge = Date.now() - (await stat(lockPath)).mtimeMs;
-      } else {
-        throw error;
-      }
-    }
-
-    const ownerDead = existing?.host === hostname() &&
-      Number.isSafeInteger(existing.pid) && !processIsAlive(existing.pid!);
-    const ownerUnknownAndOld = (!existing || !Number.isSafeInteger(existing.pid) || typeof existing.host !== "string" || typeof existing.token !== "string") && lockAge > 60_000;
-    if (ownerDead || ownerUnknownAndOld) {
-      let recoveryAcquired = false;
-      try {
-        await mkdir(recoveryPath, { mode: 0o700 });
-        recoveryAcquired = true;
-      } catch (error) {
-        if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
-      }
-      if (recoveryAcquired) {
-        try {
-          let stillStale = ownerUnknownAndOld;
-          try {
-            const latest = JSON.parse(await readFile(ownerPath, "utf8")) as typeof existing;
-            const latestStat = await stat(lockPath);
-            const latestValid = Boolean(latest && Number.isSafeInteger(latest.pid) &&
-              typeof latest.host === "string" && typeof latest.token === "string");
-            const sameOwner = existing?.token
-              ? latest?.token === existing.token
-              : !latestValid;
-            const dead = latestValid && latest?.host === hostname() &&
-              Number.isSafeInteger(latest?.pid) && !processIsAlive(latest!.pid!);
-            stillStale = sameOwner && (dead || (!latestValid && Date.now() - latestStat.mtimeMs > 60_000));
-          } catch (readError) {
-            if (readError instanceof SyntaxError) {
-              stillStale = Date.now() - (await stat(lockPath)).mtimeMs > 60_000;
-            } else if (readError instanceof Error && "code" in readError && readError.code === "ENOENT") {
-              stillStale = Date.now() - (await stat(lockPath)).mtimeMs > 60_000;
-            } else {
-              stillStale = false;
-            }
-          }
-          if (stillStale) {
-            const stalePath = `${lockPath}.stale.${randomUUID()}`;
-            await rename(lockPath, stalePath).catch(() => undefined);
-            await unlink(join(stalePath, "owner.json")).catch(() => undefined);
-            await rmdir(stalePath).catch(() => undefined);
-          }
-        } finally {
-          await rmdir(recoveryPath).catch(() => undefined);
-        }
-      }
-    }
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-
-  try {
-    return await operation();
-  } finally {
-    try {
-      const current = JSON.parse(await readFile(ownerPath, "utf8")) as { token?: string };
-      if (current.token === owner.token) {
-        await unlink(ownerPath).catch(() => undefined);
-        await rmdir(lockPath).catch(() => undefined);
-      }
-    } catch {
-      // Never remove a lock that may belong to a replacement process.
-    }
-  }
+  return withFileLock(operation, path, "CM ID vault");
 }
