@@ -25,6 +25,11 @@ describe("ecosystem command groups", () => {
     expect(program.commands.map((command) => command.name())).toEqual(["status", "monitor", "completion", "update", "self-update"]);
   });
 
+  it("derives nested API shell completion from the generated OpenAPI catalog", () => {
+    expect(getCompletionCandidates(["api", "tempo"])).toContain("verify");
+    expect(getCompletionCandidates(["api", "servicos", "streaming", "live"])).toContain("verify");
+  });
+
   it("registers Mcraft network, maps, mods and P2P without exposing Voice Chat", () => {
     const program = new Command().option("--json");
     registerMcraftCommands(program);
