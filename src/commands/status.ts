@@ -2,7 +2,7 @@ import { Command } from "commander";
 import { writeOutput } from "../core/output.js";
 import { getCurrentLanguage } from "../core/i18n.js";
 import {
-  completeP2PRelayServices, fetchMonitorServices, fetchUpptimeServices, overallServiceState, unknownP2PRelayServices, filterServices,
+  completeP2PRelayServices, fetchMonitorServices, fetchUpptimeServices, overallServiceState, unknownP2PRelayServices, selectP2PRelayServices, filterServices,
   type PublicServiceStatus,
 } from "../integrations/public-status.js";
 
@@ -31,11 +31,12 @@ export async function collectStatus(group: StatusGroup): Promise<{ group: Status
         return unknownP2PRelayServices(sources["centralmacatuba/websocket-monitor"] ?? "dados do monitor indisponíveis");
       }),
     ]);
+    const observedRelays = selectP2PRelayServices(monitor);
     services.push(...core, ...completeP2PRelayServices(monitor, sources["centralmacatuba/websocket-monitor"] ?? "relay não publicado pelo monitor"));
     sources["centralmacatuba/status"] = "Upptime";
     sources["centralmacatuba/status-host"] = "Upptime";
-    if (monitor.length && !sources["centralmacatuba/websocket-monitor"]) sources["centralmacatuba/websocket-monitor"] = "WebSocket Monitor status page";
-    else if (!sources["centralmacatuba/websocket-monitor"]) sources["centralmacatuba/websocket-monitor"] = "sem dados publicados";
+    if (observedRelays.length && !sources["centralmacatuba/websocket-monitor"]) sources["centralmacatuba/websocket-monitor"] = "WebSocket Monitor status page";
+    else if (!sources["centralmacatuba/websocket-monitor"]) sources["centralmacatuba/websocket-monitor"] = "sem relays publicados";
   } else if (group === "core") {
     const core = await fetchUpptimeServices("core");
     services.push(...core);
@@ -47,9 +48,10 @@ export async function collectStatus(group: StatusGroup): Promise<{ group: Status
     services.push(...await fetchUpptimeServices("mcraft"));
     try {
       const monitorServices = await fetchMonitorServices();
+      const observedRelays = selectP2PRelayServices(monitorServices);
       const relays = completeP2PRelayServices(monitorServices, "nenhum relay P2P foi publicado pelo monitor");
       services.push(...relays);
-      sources["centralmacatuba/websocket-monitor"] = "WebSocket Monitor status page";
+      sources["centralmacatuba/websocket-monitor"] = observedRelays.length ? "WebSocket Monitor status page" : "sem relays publicados";
     } catch (error) {
       sources["centralmacatuba/websocket-monitor"] = error instanceof Error ? error.message : "indisponível";
       for (const unknown of unknownP2PRelayServices(sources["centralmacatuba/websocket-monitor"] ?? "dados do monitor indisponíveis")) {
