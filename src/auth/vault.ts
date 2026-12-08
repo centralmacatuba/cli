@@ -83,7 +83,9 @@ export function decryptTokens(envelope: EncryptedVault, passphrase: string): Sto
     if (!tokens || typeof tokens !== "object" ||
         typeof (tokens as StoredTokens).access_token !== "string" ||
         typeof (tokens as StoredTokens).id_token !== "string" ||
-        typeof (tokens as StoredTokens).expires_at !== "number") {
+        typeof (tokens as StoredTokens).expires_at !== "number" ||
+        !Number.isFinite((tokens as StoredTokens).expires_at) ||
+        !Number.isFinite(new Date((tokens as StoredTokens).expires_at).getTime())) {
       throw new Error("Invalid token payload.");
     }
     return tokens as StoredTokens;
@@ -183,8 +185,8 @@ export async function withVaultLock<T>(operation: () => Promise<T>, path = getVa
 
     const ownerDead = existing?.host === hostname() &&
       Number.isSafeInteger(existing.pid) && !processIsAlive(existing.pid!);
-    const ownerUnknownAndOld = !existing && lockAge > 5_000;
-    const remoteOwnerExpired = existing?.host !== hostname() && lockAge > 24 * 60 * 60_000;
+    const ownerUnknownAndOld = !existing && lockAge > 60_000;
+    const remoteOwnerExpired = false;
     if (ownerDead || ownerUnknownAndOld || remoteOwnerExpired) {
       let recoveryAcquired = false;
       try {
@@ -205,7 +207,7 @@ export async function withVaultLock<T>(operation: () => Promise<T>, path = getVa
             const dead = latest?.host === hostname() &&
               Number.isSafeInteger(latest.pid) && !processIsAlive(latest.pid!);
             stillStale = sameOwner && (dead || (!latest && Date.now() - latestStat.mtimeMs > 5_000) ||
-              (latest?.host !== hostname() && Date.now() - latestStat.mtimeMs > 24 * 60 * 60_000));
+              (latest?.host !== hostname() && false));
           } catch (readError) {
             if (readError instanceof Error && "code" in readError && readError.code === "ENOENT") {
               stillStale = Date.now() - (await stat(lockPath)).mtimeMs > 5_000;
