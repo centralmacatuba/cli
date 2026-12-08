@@ -185,7 +185,7 @@ export async function withVaultLock<T>(operation: () => Promise<T>, path = getVa
 
     const ownerDead = existing?.host === hostname() &&
       Number.isSafeInteger(existing.pid) && !processIsAlive(existing.pid!);
-    const ownerUnknownAndOld = !existing && lockAge > 60_000;
+    const ownerUnknownAndOld = (!existing || !Number.isSafeInteger(existing.pid) || typeof existing.host !== "string" || typeof existing.token !== "string") && lockAge > 60_000;
     if (ownerDead || ownerUnknownAndOld) {
       let recoveryAcquired = false;
       try {
@@ -200,12 +200,14 @@ export async function withVaultLock<T>(operation: () => Promise<T>, path = getVa
           try {
             const latest = JSON.parse(await readFile(ownerPath, "utf8")) as typeof existing;
             const latestStat = await stat(lockPath);
+            const latestValid = Boolean(latest && Number.isSafeInteger(latest.pid) &&
+              typeof latest.host === "string" && typeof latest.token === "string");
             const sameOwner = existing?.token
               ? latest?.token === existing.token
-              : !latest;
-            const dead = latest?.host === hostname() &&
-              Number.isSafeInteger(latest.pid) && !processIsAlive(latest.pid!);
-            stillStale = sameOwner && (dead || (!latest && Date.now() - latestStat.mtimeMs > 60_000));
+              : !latestValid;
+            const dead = latestValid && latest?.host === hostname() &&
+              Number.isSafeInteger(latest?.pid) && !processIsAlive(latest!.pid!);
+            stillStale = sameOwner && (dead || (!latestValid && Date.now() - latestStat.mtimeMs > 60_000));
           } catch (readError) {
             if (readError instanceof SyntaxError) {
               stillStale = Date.now() - (await stat(lockPath)).mtimeMs > 60_000;
