@@ -18,7 +18,7 @@ describe("Wiki and Forum terminal rendering", () => {
   it("retains API continuation data when adding a page prefix", () => {
     const cursor = createWikiNextCursor({ continue: "||", apcontinue: "Next page" }, "Central");
     expect(cursor).toBeTypeOf("string");
-    expect(decodeWikiCursor(cursor, "pages")).toEqual({
+    expect(decodeWikiCursor(cursor ?? undefined, "pages")).toEqual({
       continue: "||",
       apcontinue: "Next page",
       prefix: "Central",
