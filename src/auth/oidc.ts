@@ -189,7 +189,8 @@ async function pollForTokens(
     const data = await parseJson(response);
     if (response.ok) {
       if (typeof data.access_token !== "string" || typeof data.id_token !== "string" ||
-          typeof data.token_type !== "string" || typeof data.expires_in !== "number") {
+          typeof data.token_type !== "string" || typeof data.expires_in !== "number" ||
+          !Number.isFinite(data.expires_in) || data.expires_in <= 0 || data.expires_in > 31_536_000) {
         throw new CliError("CM ID returned an incomplete token response.", 1);
       }
       return data as unknown as TokenResponse;
@@ -205,13 +206,13 @@ async function pollForTokens(
 }
 
 function toStoredTokens(tokens: TokenResponse): StoredTokens {
-  if (tokens.token_type.toLowerCase() !== "bearer" || tokens.expires_in <= 0) {
+  if (tokens.token_type.toLowerCase() !== "bearer" || !Number.isFinite(tokens.expires_in) || tokens.expires_in <= 0 || tokens.expires_in > 31_536_000) {
     throw new CliError("This CLI currently supports Bearer tokens for interactive CM ID sessions.", 1);
   }
   return {
     access_token: tokens.access_token,
     token_type: tokens.token_type,
-    expires_at: Date.now() + tokens.expires_in * 1000,
+    expires_at: (() => { const value = Date.now() + tokens.expires_in * 1000; if (!Number.isFinite(value) || !Number.isFinite(new Date(value).getTime())) throw new CliError("CM ID returned an invalid token expiry.", 1); return value; })(),
     id_token: tokens.id_token,
     ...(tokens.refresh_token ? { refresh_token: tokens.refresh_token } : {}),
     ...(tokens.scope ? { scope: tokens.scope } : {}),
@@ -247,7 +248,8 @@ async function refreshIfNeeded(
       signal: AbortSignal.timeout(15_000),
     });
     const data = await parseJson(response);
-    if (!response.ok || typeof data.access_token !== "string" || typeof data.expires_in !== "number") {
+    if (!response.ok || typeof data.access_token !== "string" || typeof data.expires_in !== "number" ||
+        !Number.isFinite(data.expires_in) || data.expires_in <= 0 || data.expires_in > 31_536_000) {
       throw new CliError("The CM ID refresh token was rejected. Run centralmacatuba id login again.", 2);
     }
     const refreshedIdToken = typeof data.id_token === "string" ? data.id_token : current.id_token;
@@ -258,7 +260,13 @@ async function refreshIfNeeded(
         throw new CliError("CM ID rotated the refresh token, but the new token could not be saved securely. Run centralmacatuba id login again before retrying.", 2);
       }
     }
-    if (typeof data.id_token === "string") identity = await verifyIdToken(refreshedIdToken, metadata, clientId);
+    if (typeof data.id_token === "string") {
+      const refreshedIdentity = await verifyIdToken(refreshedIdToken, metadata, clientId);
+      if (stored.identity && refreshedIdentity.sub !== stored.identity.sub) {
+        throw new CliError("CM ID refresh returned a different account subject; the existing session identity was preserved.", 2);
+      }
+      identity = refreshedIdentity;
+    }
     if (!identity) throw new CliError("CM ID refresh response omitted an ID Token and no previously verified identity is available.", 2);
     current = {
       ...current,
@@ -277,6 +285,13 @@ async function refreshIfNeeded(
 
 async function loginToCmIdLocked(json = false): Promise<void> {
   const { issuer, clientId, scopes } = await getSettings();
+  try {
+    await access(getVaultPath(), constants.F_OK);
+    throw new CliError("A local CM ID session already exists. Log out with its matching profile before starting a new login, so its refresh token is not orphaned.", 2);
+  } catch (error) {
+    if (error instanceof CliError) throw error;
+    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
+  }
   const metadata = await discover(issuer);
   debug("Requesting OAuth Device Authorization code");
   const device = await requestDeviceCode(metadata, clientId, scopes);
