@@ -6,6 +6,7 @@ import { createApiClient } from "../integrations/api-sdk.js";
 import { debug } from "../core/logger.js";
 import { CliError } from "../core/errors.js";
 import { API_COMMANDS, API_CONTRACT_VERSION } from "../generated/api-operations.js";
+import { getCurrentLanguage } from "../core/i18n.js";
 export { API_COMMANDS } from "../generated/api-operations.js";
 
 export type ApiQuery = Record<string, string | number | boolean>;
@@ -74,10 +75,7 @@ export async function apiRequest(
   const request = Object.keys(query).length > 0 || requestOptions
     ? callable.call(owner, Object.keys(query).length > 0 ? query : undefined, requestOptions)
     : callable.call(owner);
-  const result = await new Promise<unknown>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("API request timed out after 60 seconds.")), 60_000);
-    request.then((value) => { clearTimeout(timer); resolve(value); }, (error) => { clearTimeout(timer); reject(error); });
-  });
+  const result = await request;
   if (outputPath) {
     await writeExclusiveAtomic(outputPath, JSON.stringify(result, null, 2) + "\n");
     writeOutput({ saved: outputPath }, { json: true });
@@ -95,7 +93,7 @@ export async function apiCalendarGenerate(
   debug("Calling public API resource: calendario.gerar");
   const client = await getClient();
   const { owner, callable } = resolveMethod(client, "calendario", "gerar");
-  const result = await callable.call(owner, query);
+  const result = await callable.call(owner, query, { timeoutMs: 60_000 });
   if (result instanceof Blob) {
     const format = String(query.formato ?? "pdf");
     const path = outputPath ?? `calendario-${query.ano ?? "atual"}.${format}`;
@@ -111,6 +109,34 @@ export async function apiCalendarGenerate(
   writeOutput(result, { json });
 }
 
+
+export async function apiServicesExport(outputPath: string, query: ApiQuery = {}): Promise<void> {
+  const client = await getClient();
+  const { owner, callable } = resolveMethod(client, "servicos", "verificar");
+  const pageSize = 100;
+  const maxPages = 100;
+  const items: unknown[] = [];
+  for (let page = 1; page <= maxPages; page += 1) {
+    const result = await callable.call(owner, {
+      funcao: "tudo",
+      ...query,
+      page,
+      limit: pageSize,
+    }, { timeoutMs: 60_000 });
+    if (!Array.isArray(result)) throw new CliError("The public services API returned an unexpected paginated response.", 1);
+    items.push(...result);
+    if (result.length < pageSize) {
+      await writeExclusiveAtomic(outputPath, JSON.stringify(items, null, 2) + "\\n");
+      writeOutput({ saved: outputPath, count: items.length, pages: page }, { json: true });
+      return;
+    }
+  }
+  throw new CliError(`Service export exceeded the safety limit of ${maxPages} pages; no output file was written.`, 1);
+}
+
 export function apiEndpoints(json = false): void {
-  writeOutput(API_COMMANDS, { json });
+  writeOutput(json ? API_COMMANDS : API_COMMANDS.map((item) => {
+    const summary = item.summary || item.description || item.operationId;
+    return `${item.command.padEnd(42)} ${item.httpMethod} ${item.path}\\n  ${summary}`;
+  }).join("\\n"), { json });
 }
