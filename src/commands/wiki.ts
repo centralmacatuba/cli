@@ -98,6 +98,11 @@ export function parseWikiLimit(value: string): number {
   return Math.min(parsed, 50);
 }
 
+export function createWikiNextCursor(continuation: unknown, prefix?: string): string | null {
+  if (!isObject(continuation)) return null;
+  return encodeWikiCursor({ ...continuation, ...(prefix ? { prefix } : {}) });
+}
+
 export function encodeWikiCursor(value: unknown): string | null {
   if (!isObject(value) || Object.keys(value).length === 0) return null;
   return Buffer.from(JSON.stringify(value), "utf8").toString("base64url");
@@ -194,9 +199,7 @@ export function registerWikiCommands(program: Command): void {
         const title = typeof page.title === "string" ? page.title : text("Página sem título", "Untitled page");
         return { pageId: page.pageid, title, url: `${SITE}/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}` };
       });
-      const nextCursor = isObject(data.continue)
-        ? encodeWikiCursor({ ...data.continue, ...(prefix ? { prefix } : {}) })
-        : null;
+      const nextCursor = createWikiNextCursor(data.continue, prefix);
       const human = items.map((item) => `- ${item.title} · ${item.url}`).join("\n") || text("Nenhuma página encontrada.", "No pages found.");
       result(command, { total: items.length, items, nextCursor }, human + (nextCursor ? `\nnextCursor: ${nextCursor}` : ""));
     });
