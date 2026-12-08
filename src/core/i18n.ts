@@ -227,11 +227,14 @@ const ptPatterns: Array<[RegExp, string]> = [
 ];
 
 export function translateText(message: string): string {
-  if (currentLanguage !== "pt-BR") return message;
+  const sanitize = (value: string) => value.replace(/[\\u0000-\\u001F\\u007F-\\u009F]/g, (character) =>
+    `\\\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
+  if (currentLanguage !== "pt-BR") return sanitize(message);
   for (const [pattern, replacement] of ptPatterns) {
-    if (pattern.test(message)) return message.replace(pattern, replacement);
+    if (pattern.test(message)) return sanitize(message.replace(pattern, replacement));
   }
-  return message;
+  return sanitize(message);
 }
 
 export function normalizeLanguage(value: unknown): CliLanguage | undefined {
