@@ -11,6 +11,38 @@ export { API_COMMANDS } from "../generated/api-operations.js";
 
 export type ApiQuery = Record<string, string | number | boolean>;
 
+const API_OPERATION_BY_METHOD = new Map<string, (typeof API_COMMANDS)[number]>();
+for (const operation of API_COMMANDS) {
+  const key = `${operation.namespace}.${operation.method}`;
+  if (API_OPERATION_BY_METHOD.has(key)) throw new Error(`Duplicate OpenAPI SDK operation: ${key}`);
+  API_OPERATION_BY_METHOD.set(key, operation);
+}
+
+export function resolveApiMethod(client: unknown, namespace: string, method: string) {
+  const operation = API_OPERATION_BY_METHOD.get(`${namespace}.${method}`);
+  if (!operation) throw new CliError(`API operation is not present in the generated OpenAPI catalog: ${namespace}.${method}`, 2);
+  return { operation, ...resolveMethod(client, namespace, method) };
+}
+
+export function splitApiParameters(namespace: string, method: string, values: ApiQuery): {
+  query: ApiQuery;
+  headers: Record<string, string>;
+} {
+  const operation = API_OPERATION_BY_METHOD.get(`${namespace}.${method}`);
+  if (!operation) throw new CliError(`API operation is not present in the generated OpenAPI catalog: ${namespace}.${method}`, 2);
+  const headerNames = new Map(operation.parameters
+    .filter((parameter) => parameter.in === "header")
+    .map((parameter) => [parameter.name.toLowerCase(), parameter.name]));
+  const query: ApiQuery = {};
+  const headers: Record<string, string> = {};
+  for (const [key, value] of Object.entries(values)) {
+    const headerName = headerNames.get(key.toLowerCase());
+    if (headerName) headers[headerName] = String(value);
+    else query[key] = value;
+  }
+  return { query, headers };
+}
+
 async function writeExclusiveAtomic(path: string, data: string | Uint8Array): Promise<void> {
   const temporary = `${path}.${process.pid}.${randomUUID()}.tmp`;
   try {
@@ -29,7 +61,7 @@ async function getClient() {
   const client = await createApiClient(baseUrl);
   for (const operation of API_COMMANDS) {
     try {
-      resolveMethod(client, operation.namespace, operation.method);
+      resolveApiMethod(client, operation.namespace, operation.method);
     } catch {
       throw new CliError(`Installed @centralmacatuba/api does not implement OpenAPI operation ${operation.operationId} (${operation.namespace}.${operation.method}). Update the SDK to a version matching contract ${API_CONTRACT_VERSION}.`, 2);
     }
@@ -68,12 +100,14 @@ export async function apiRequest(
 ): Promise<unknown> {
   debug(`Calling public API resource: ${namespace}.${method}`);
   const client = await getClient();
-  const { owner, callable } = resolveMethod(client, namespace, method);
-  const requestOptions = namespace === "sos" && options.sosPermissionGranted
-    ? { headers: { "X-CM-SOS-PERMISSION": "granted" } }
-    : undefined;
-  const request = Object.keys(query).length > 0 || requestOptions
-    ? callable.call(owner, Object.keys(query).length > 0 ? query : undefined, requestOptions)
+  const { owner, callable } = resolveApiMethod(client, namespace, method);
+  const split = splitApiParameters(namespace, method, query);
+  if (namespace === "sos" && options.sosPermissionGranted) {
+    split.headers["X-CM-SOS-PERMISSION"] = "granted";
+  }
+  const requestOptions = Object.keys(split.headers).length > 0 ? { headers: split.headers } : undefined;
+  const request = Object.keys(split.query).length > 0 || requestOptions
+    ? callable.call(owner, Object.keys(split.query).length > 0 ? split.query : undefined, requestOptions)
     : callable.call(owner);
   const result = await request;
   if (outputPath) {
@@ -92,8 +126,10 @@ export async function apiCalendarGenerate(
 ): Promise<void> {
   debug("Calling public API resource: calendario.gerar");
   const client = await getClient();
-  const { owner, callable } = resolveMethod(client, "calendario", "gerar");
-  const result = await callable.call(owner, query, { timeoutMs: 60_000 });
+  const { owner, callable } = resolveApiMethod(client, "calendario", "gerar");
+  const split = splitApiParameters("calendario", "gerar", query);
+  const requestOptions = Object.keys(split.headers).length ? { headers: split.headers, timeoutMs: 60_000 } : { timeoutMs: 60_000 };
+  const result = await callable.call(owner, split.query, requestOptions);
   if (result instanceof Blob) {
     const format = String(query.formato ?? "pdf");
     const path = outputPath ?? `calendario-${query.ano ?? "atual"}.${format}`;
@@ -112,17 +148,21 @@ export async function apiCalendarGenerate(
 
 export async function apiServicesExport(outputPath: string, query: ApiQuery = {}): Promise<void> {
   const client = await getClient();
-  const { owner, callable } = resolveMethod(client, "servicos", "verificar");
+  const { owner, callable } = resolveApiMethod(client, "servicos", "verificar");
   const pageSize = 100;
   const maxPages = 100;
   const items: unknown[] = [];
   for (let page = 1; page <= maxPages; page += 1) {
-    const result = await callable.call(owner, {
+    const split = splitApiParameters("servicos", "verificar", {
       ...query,
       funcao: "tudo",
       page,
       limit: pageSize,
-    }, { timeoutMs: 60_000 });
+    });
+    const result = await callable.call(owner, split.query, {
+      headers: split.headers,
+      timeoutMs: 60_000,
+    });
     if (!Array.isArray(result)) throw new CliError("The public services API returned an unexpected paginated response.", 1);
     items.push(...result);
     if (result.length < pageSize) {
