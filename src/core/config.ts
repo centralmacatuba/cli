@@ -18,7 +18,7 @@ const DEFAULT_CONFIG: CliConfig = {
   },
 };
 
-const SECRET_KEY_PATTERN = /(?:^|[^a-z0-9])(token|refreshtoken|accesstoken|idtoken|key|jwt|secret|password|passphrase|authorization|authentication|auth|cookie|credential|apikey|accesskey|privatekey|signingkey)(?:$|[^a-z0-9])/i;
+const SECRET_KEY_PATTERN = /(?:^|[^a-z0-9])(tokens?|refreshtokens?|accesstokens?|idtokens?|keys?|jwt|secrets?|passwords?|passphrases?|authorization|authentication|auth|cookies?|credentials?|apikeys?|accesskeys?|privatekeys?|signingkeys?)(?:$|[^a-z0-9])/i;
 
 function normalizeConfigKey(key: string): string {
   return key
