@@ -35,6 +35,8 @@ describe("CLI localization", () => {
       .toContain("Emissores personalizados");
     expect(translateText("CM ID logout is pending. Run id logout again to finish cleanup."))
       .toContain("O logout do CM ID está pendente.");
+    expect(translateText("The public API SDK is not installed. Install @centralmacatuba/api alongside the CLI after its npm release is available."))
+      .toContain("O SDK público da API não está instalado.");
   });
 
   it("translates interactive CM ID messages into Brazilian Portuguese", () => {
