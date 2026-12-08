@@ -363,6 +363,7 @@ async function loginToCmIdLocked(json = false): Promise<void> {
     if (error instanceof CliError) throw error;
     if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
   }
+  const passphrase = await resolveVaultPassphrase(true);
   const metadata = await discover(issuer);
   debug("Requesting OAuth Device Authorization code");
   const device = await requestDeviceCode(metadata, clientId, scopes);
@@ -373,10 +374,24 @@ async function loginToCmIdLocked(json = false): Promise<void> {
   info("Waiting for approval...");
 
   const tokenResponse = await pollForTokens(metadata, clientId, device);
-  const identity = await verifyIdToken(tokenResponse.id_token, metadata, clientId);
-  const tokens: StoredTokens = { ...toStoredTokens(tokenResponse), issuer, client_id: clientId, identity };
-  const passphrase = await resolveVaultPassphrase(true);
-  await saveTokens(tokens, passphrase);
+  let identity: Identity;
+  try {
+    identity = await verifyIdToken(tokenResponse.id_token, metadata, clientId);
+    const tokens: StoredTokens = { ...toStoredTokens(tokenResponse), issuer, client_id: clientId, identity };
+    await saveTokens(tokens, passphrase);
+  } catch (error) {
+    try {
+      await revokeOAuthToken(
+        metadata,
+        clientId,
+        tokenResponse.refresh_token ?? tokenResponse.access_token,
+        tokenResponse.refresh_token ? "refresh_token" : "access_token",
+      );
+    } catch {
+      throw new CliError("CM ID login failed after tokens were issued, and remote revocation could not be confirmed. The provider may keep the session active until it expires.", 2);
+    }
+    throw error;
+  }
   if (json) {
     writeOutput({ authenticated: true, issuer, identity }, { json: true });
   } else {
