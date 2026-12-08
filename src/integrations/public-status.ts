@@ -242,9 +242,19 @@ export interface MonitorService {
   staleAfterMs?: number;
 }
 
+export function isMonitorStatusDocument(value: unknown): value is { schemaVersion: number; services: MonitorService[]; generatedAt?: string; overallStatus?: string } {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const document = value as Record<string, unknown>;
+  return document.schemaVersion === 1 && Array.isArray(document.services) &&
+    document.services.every((service) => Boolean(service) && typeof service === "object" && !Array.isArray(service) &&
+      typeof (service as Record<string, unknown>).id === "string" &&
+      typeof (service as Record<string, unknown>).name === "string" &&
+      ["operational", "degraded", "down", "maintenance", "unknown"].includes(String((service as Record<string, unknown>).status)) &&
+      ((service as Record<string, unknown>).lastCheckedAt === null || typeof (service as Record<string, unknown>).lastCheckedAt === "string"));
+}
+
 export async function fetchMonitorServices(now = Date.now()): Promise<PublicServiceStatus[]> {
-  const document = await fetchMonitorDocument<{ schemaVersion: number; services: MonitorService[] }>("status");
-  if (document.schemaVersion !== 1 || !Array.isArray(document.services)) throw new Error("Contrato de status do WebSocket Monitor incompatível.");
+  const document = await fetchMonitorDocument<{ schemaVersion: number; services: MonitorService[] }>("status", isMonitorStatusDocument);
   return document.services.map((service) => {
     const checked = service.lastCheckedAt ? Date.parse(service.lastCheckedAt) : Number.NaN;
     const uptime24h = service.uptime?.["24h"];
@@ -268,6 +278,14 @@ export function unknownP2PRelayServices(reason: string): PublicServiceStatus[] {
     id, name: id, state: "unknown", url: "https://websocket.centralmacatuba.qzz.io",
     source: "WebSocket Monitor", checkedAt: null, responseTimeMs: null, reason,
   }));
+}
+
+export function completeP2PRelayServices(services: PublicServiceStatus[], reason: string): PublicServiceStatus[] {
+  const expected = ["mcraft-p2p", "mcraft-p2p-peerjs", "eaglercraft-relay", "eaglercraft-wisp"];
+  const selected = selectP2PRelayServices(services);
+  const byId = new Map(selected.map((service) => [service.id, service]));
+  const missing = unknownP2PRelayServices(reason);
+  return expected.map((id) => byId.get(id) ?? missing.find((service) => service.id === id)!);
 }
 
 export function selectP2PRelayServices(services: PublicServiceStatus[]): PublicServiceStatus[] {
