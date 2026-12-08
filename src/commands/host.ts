@@ -58,7 +58,7 @@ export function registerHostCommands(program: Command): void {
     .action(async () => {
       const report = await checkHostApiHealth();
       const json = Boolean(api.optsWithGlobals().json);
-      writeOutput(json ? report : `HOST API: ${report.status === null ? "sem resposta" : `HTTP ${report.status}`} · ${report.healthy ? "saudável" : "não saudável"}`, { json });
+      writeOutput(json ? report : `${text("HOST API", "HOST API")}: ${report.status === null ? text("sem resposta", "no response") : `HTTP ${report.status}`} · ${report.healthy ? text("saudável", "healthy") : text("não saudável", "unhealthy")}`, { json });
       if (!report.healthy) process.exitCode = 1;
     });
 
