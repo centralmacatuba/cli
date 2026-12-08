@@ -240,24 +240,32 @@ async function refreshIfNeeded(
   passphrase: string,
 ): Promise<{ tokens: StoredTokens; identity: Identity }> {
   if (stored.logout_pending) throw new CliError("CM ID logout is pending. Run id logout again to finish local cleanup and retry remote revocation.", 2);
-  let current = stored;
+  const current = stored;
   let identity: Identity | undefined = stored.identity;
-  try {
-    if (!identity) identity = await verifyIdToken(current.id_token, metadata, clientId);
-  } catch {
-    // An expired ID Token can be replaced by a refresh response; it is never trusted as-is.
-  }
-
-  let previousSubject = identity?.sub;
-  if (!previousSubject) {
+  if (!identity) {
     try {
-      const oldPayload = decodeJwt(current.id_token);
-      if (typeof oldPayload.sub !== "string" || !oldPayload.sub) throw new Error("Missing subject");
-      previousSubject = oldPayload.sub;
+      identity = await verifyIdToken(current.id_token, metadata, clientId);
     } catch {
-      throw new CliError("The existing CM ID subject cannot be established safely. Run id login again.", 2);
+      // The encrypted vault contains an ID Token verified at login. Its signed
+      // claims remain the only safe fallback for older vaults without identity
+      // metadata when the issuer omits id_token from a refresh response.
+      try {
+        const oldPayload = decodeJwt(current.id_token);
+        if (typeof oldPayload.sub !== "string" || !oldPayload.sub) throw new Error("Missing subject");
+        identity = {
+          sub: oldPayload.sub,
+          ...(typeof oldPayload.name === "string" ? { name: oldPayload.name } : {}),
+          ...(typeof oldPayload.preferred_username === "string" ? { preferred_username: oldPayload.preferred_username } : {}),
+          ...(typeof oldPayload.email === "string" ? { email: oldPayload.email } : {}),
+          ...(typeof oldPayload.email_verified === "boolean" ? { email_verified: oldPayload.email_verified } : {}),
+          ...(typeof oldPayload.locale === "string" ? { locale: oldPayload.locale } : {}),
+        };
+      } catch {
+        throw new CliError("The existing CM ID subject cannot be established safely. Run id login again.", 2);
+      }
     }
   }
+  const previousSubject = identity.sub;
 
   if (current.expires_at <= Date.now() + 60_000 || !identity) {
     debug("Refreshing the CM ID session");
