@@ -230,7 +230,7 @@ const ptPatterns: Array<[RegExp, string]> = [
 
 export function translateText(message: string): string {
   const sanitize = (value: string) => value.replace(/[\x00-\x1F\x7F-\x9F]/g, (character) =>
-    `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
+    \`\\u\${character.charCodeAt(0).toString(16).padStart(4, "0")}\`,
   );
   if (currentLanguage !== "pt-BR") return sanitize(message);
   for (const [pattern, replacement] of ptPatterns) {
