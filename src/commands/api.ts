@@ -4,9 +4,14 @@ import { readConfig } from "../core/config.js";
 import { writeOutput } from "../core/output.js";
 import { createApiClient } from "../integrations/api-sdk.js";
 import { debug } from "../core/logger.js";
+import { getCurrentLanguage } from "../core/i18n.js";
 import { CliError } from "../core/errors.js";
 import { API_COMMANDS, API_CONTRACT_VERSION } from "../generated/api-operations.js";
 export { API_COMMANDS } from "../generated/api-operations.js";
+
+function languageText(pt: string, en: string): string {
+  return getCurrentLanguage() === "pt-BR" ? pt : en;
+}
 
 export type ApiQuery = Record<string, string | number | boolean>;
 
@@ -114,7 +119,7 @@ export async function apiRequest(
   const result = await request;
   if (outputPath) {
     await writeExclusiveAtomic(outputPath, JSON.stringify(result, null, 2) + "\n");
-    writeOutput(json ? { saved: outputPath } : `Saved API response to ${outputPath}.`, { json });
+    writeOutput(json ? { saved: outputPath } : languageText(`Resposta da API salva em ${outputPath}.`, `Saved API response to ${outputPath}.`), { json });
   } else {
     writeOutput(result, { json });
   }
@@ -137,12 +142,12 @@ export async function apiCalendarGenerate(
     const path = outputPath ?? `calendario-${query.ano ?? "atual"}.${format}`;
     await writeExclusiveAtomic(path, Buffer.from(await result.arrayBuffer()));
     const report = { saved: path, contentType: result.type, bytes: result.size };
-    writeOutput(json ? report : `Saved calendar file to ${path} (${result.size} bytes).`, { json });
+    writeOutput(json ? report : languageText(`Arquivo de calendário salvo em ${path} (${result.size} bytes).`, `Saved calendar file to ${path} (${result.size} bytes).`), { json });
     return;
   }
   if (outputPath) {
     await writeExclusiveAtomic(outputPath, JSON.stringify(result, null, 2) + "\n");
-    writeOutput(json ? { saved: outputPath } : `Saved calendar response to ${outputPath}.`, { json });
+    writeOutput(json ? { saved: outputPath } : languageText(`Resposta do calendário salva em ${outputPath}.`, `Saved calendar response to ${outputPath}.`), { json });
     return;
   }
   writeOutput(result, { json });
@@ -248,7 +253,7 @@ export async function apiServicesExport(outputPath: string, query: ApiQuery = {}
       }
       await writeExclusiveAtomic(outputPath, JSON.stringify(items, null, 2) + "\n");
       const report = { saved: outputPath, count: items.length, pages: page };
-      writeOutput(json ? report : `Exported ${items.length} services across ${page} page(s) to ${outputPath}.`, { json });
+      writeOutput(json ? report : languageText(`Exportados ${items.length} serviços em ${page} página(s) para ${outputPath}.`, `Exported ${items.length} services across ${page} page(s) to ${outputPath}.`), { json });
       return;
     }
   }
