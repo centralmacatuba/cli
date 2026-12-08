@@ -136,7 +136,7 @@ for (const item of API_COMMANDS) {
 
   if ((item.namespace === "jornal" || item.namespace === "mapa" || item.namespace === "servicos") && item.method === "pesquisar") {
     const requiredQuery = item.parameters.some((parameter) => parameter.in === "query" && parameter.name === "q" && parameter.required);
-    command.argument(requiredQuery ? "<term>" : "[term]", t("api.term"));
+    command.argument("[term]", t("api.term"));
     command
       .option("--param <key=value>", t("api.param"), collectParam, [])
       .option("--output <file>", t("api.output"))
