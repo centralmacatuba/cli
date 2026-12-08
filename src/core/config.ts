@@ -29,6 +29,32 @@ function normalizeConfigKey(key: string): string {
     .trim();
 }
 
+export function isSensitiveConfigKey(key: string): boolean {
+  return SECRET_KEY_PATTERN.test(normalizeConfigKey(key));
+}
+
+export function isSensitiveConfigValue(value: string): boolean {
+  const candidate = value.trim();
+  if (!candidate) return false;
+  if (/^(?:bearer|basic)\s+\S+/i.test(candidate) ||
+      /-----BEGIN [A-Z ]*PRIVATE KEY-----/i.test(candidate) ||
+      /(?:gh[pousr]_|github_pat_|npm_[A-Za-z0-9_-]{10,}|xox[baprs]-|sk-[A-Za-z0-9_-]{16,})/.test(candidate) ||
+      /^[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}$/.test(candidate) ||
+      /(?:access|refresh|id)[_-]?tokens?\s*[:=]\s*\S+/i.test(candidate) ||
+      /(?:api[_-]?keys?|client[_-]?secrets?|passwords?|tokens?|secrets?|credentials?|authorization)\s*[:=]\s*\S+/i.test(candidate)) return true;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.username || parsed.password) return true;
+    const params = new URLSearchParams(parsed.search.replace(/^\?/, "") + "&" + parsed.hash.replace(/^#/, ""));
+    for (const key of params.keys()) {
+      if (/(?:tokens?|secrets?|passwords?|passwd|api.?keys?|access.?keys?|credentials?|authorization|auth|signature|private.?keys?)/i.test(key)) return true;
+    }
+  } catch {
+    if (/[?&#](?:tokens?|access_tokens?|refresh_tokens?|api_keys?|secrets?|passwords?|credentials?|authorization)=/i.test(candidate)) return true;
+  }
+  return false;
+}
+
 export function getConfigPath(env: NodeJS.ProcessEnv = process.env): string {
   const root = env.XDG_CONFIG_HOME?.trim() || join(homedir(), ".config");
   return join(root, "centralmacatuba", "config.json");
