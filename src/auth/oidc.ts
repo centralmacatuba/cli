@@ -333,6 +333,27 @@ async function refreshIfNeeded(
   return { tokens: current, identity };
 }
 
+async function revokeOAuthToken(
+  metadata: OidcMetadata,
+  clientId: string,
+  token: string,
+  tokenTypeHint: "refresh_token" | "access_token",
+): Promise<void> {
+  if (!metadata.revocation_endpoint) {
+    throw new CliError("The CM ID issuer does not publish a revocation endpoint. The local session was preserved; use id logout --local-only only if you accept that remote tokens may remain active.", 2);
+  }
+  const response = await fetch(metadata.revocation_endpoint, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    redirect: "error",
+    body: new URLSearchParams({ token, token_type_hint: tokenTypeHint, client_id: clientId }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) {
+    throw new CliError(`CM ID token revocation failed with HTTP ${response.status}. The encrypted session remains pending; retry id logout or use --local-only.`, 1);
+  }
+}
+
 async function loginToCmIdLocked(json = false): Promise<void> {
   const { issuer, clientId, scopes } = await getSettings();
   try {
@@ -442,31 +463,13 @@ async function logoutFromCmIdLocked(json = false, localOnly = false): Promise<vo
   assertVaultMatchesProfile(stored, issuer, clientId);
 
   await saveTokens({ ...stored, logout_pending: true }, passphrase);
-  let remoteRevoked = false;
-  try {
-    const metadata = await discover(issuer);
-    if (metadata.revocation_endpoint && stored.refresh_token) {
-      const response = await fetch(metadata.revocation_endpoint, {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        redirect: "error",
-        body: new URLSearchParams({
-          token: stored.refresh_token,
-          token_type_hint: "refresh_token",
-          client_id: clientId,
-        }),
-        signal: AbortSignal.timeout(15_000),
-      });
-      remoteRevoked = response.ok;
-    }
-  } catch {
-    remoteRevoked = false;
-  }
+  const metadata = await discover(issuer);
+  const revocationToken = stored.refresh_token ?? stored.access_token;
+  const tokenTypeHint = stored.refresh_token ? "refresh_token" : "access_token";
+  if (!revocationToken) throw new CliError("The CM ID vault has no token available for revocation. The local session remains pending.", 2);
+  await revokeOAuthToken(metadata, clientId, revocationToken, tokenTypeHint);
   await deleteVault();
-  writeOutput(json ? { loggedOut: true, remoteRevoked } : remoteRevoked
-    ? "CM ID session closed and refresh token revocation requested."
-    : "Local CM ID session removed. Remote token revocation could not be confirmed.",
-  { json });
+  writeOutput(json ? { loggedOut: true, remoteRevoked: true } : "CM ID session closed and token revocation confirmed.", { json });
 }
 export async function logoutFromCmId(json = false, localOnly = false): Promise<void> {
   return withVaultLock(() => logoutFromCmIdLocked(json, localOnly));
