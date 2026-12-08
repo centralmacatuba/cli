@@ -107,7 +107,7 @@ export function registerMonitorCommands(program: Command): void {
       const document = await fetchMonitorDocument<{ generatedAt: string; overallStatus: string; services: unknown[] }>("status", isMonitorStatusDocument);
       const generatedAt = Date.parse(document.generatedAt);
       const generatedStale = !Number.isFinite(generatedAt) || generatedAt > Date.now() || Date.now() - generatedAt > 45 * 60_000;
-      const serviceStale = document.services.some((service) => {
+      const serviceStale = document.services.length === 0 || document.services.some((service) => {
         const item = service as { lastCheckedAt?: string | null; staleAfterMs?: number; status?: string };
         const checkedAt = item.lastCheckedAt;
         const timestamp = checkedAt ? Date.parse(checkedAt) : Number.NaN;
