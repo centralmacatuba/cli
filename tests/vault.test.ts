@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, stat, mkdir, writeFile, utimes } from "node:fs/p
 import { tmpdir, hostname } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { decryptTokens, deleteVault, encryptTokens, loadTokens, saveTokens, withVaultLock, type StoredTokens } from "../src/auth/vault.js";
+import { decryptTokens, deleteVault, encryptTokens, loadTokens, saveTokens, withVaultLock, readAuthGeneration, advanceAuthGeneration, type StoredTokens } from "../src/auth/vault.js";
 
 const passphrase = "a-strong-test-passphrase";
 const tokens: StoredTokens = {
@@ -21,7 +21,9 @@ afterEach(async () => {
 
 describe("encrypted CM ID vault", () => {
   it("uses an atomic generation counter to cancel in-flight device logins", async () => {
-    const generationPath = join(await mkdtemp(join(tmpdir(), "cm-generation-")), "generation.json");
+    const directory = await mkdtemp(join(tmpdir(), "cm-generation-"));
+    directories.push(directory);
+    const generationPath = join(directory, "generation.json");
     expect(await readAuthGeneration(generationPath)).toBe(0);
     expect(await advanceAuthGeneration(generationPath)).toBe(1);
     expect(await advanceAuthGeneration(generationPath)).toBe(2);
