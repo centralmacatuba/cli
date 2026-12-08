@@ -17,6 +17,7 @@ describe("CM ID client ID resolution", () => {
     expect(() => validateIssuerOrigin("http://issuer.example.invalid", true)).toThrow(/HTTPS origin/);
     expect(() => validateIssuerOrigin("https://issuer.example.invalid/path", true)).toThrow(/HTTPS origin/);
     expect(() => validateIssuerOrigin("https://user:pass@issuer.example.invalid", true)).toThrow(/HTTPS origin/);
+    expect(() => validateIssuerOrigin("https://issuer.example.invalid/\\u001b", true)).toThrow(/control characters/);
   });
 
   it("prefers a user-configured client ID and trims whitespace", () => {
