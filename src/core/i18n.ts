@@ -150,7 +150,7 @@ const ptPatterns: Array<[RegExp, string]> = [
   [/^CM ID logout is pending\..*$/, "O logout do CM ID está pendente. Execute id logout novamente para concluir a limpeza local e tentar a revogação remota."],
   [/^Local CM ID session removed\. Remote token revocation was not requested\.$/, "A sessão local do CM ID foi removida. A revogação remota do token não foi solicitada."],
   [/^API operation is not present in the generated OpenAPI catalog: (.+)$/, "A operação da API não existe no catálogo OpenAPI gerado: $1."],
-  [/^The public API SDK is not installed\. Install .* after its npm release is available\.$/, "O SDK público da API não está instalado. Instale @centralmacatuba/api junto com a CLI quando a versão npm estiver disponível."],
+  [/^The public API SDK is not installed\. Install .* in the current project or globally with the same package manager prefix as the CLI\.$/, "O SDK público da API não está instalado. Instale @centralmacatuba/api junto com a CLI quando a versão npm estiver disponível."],
   [/^The installed public API SDK does not export a valid CentralMacatubaSDK constructor\.$/, "O SDK público da API instalado não exporta um construtor CentralMacatubaSDK válido."],
   [/^The installed .* SDK lacks requestWithMetadata pagination support\. Update the SDK to the version matching the CLI contract\.$/, "O SDK @centralmacatuba/api instalado não oferece suporte à paginação requestWithMetadata. Atualize-o para a versão compatível com o contrato da CLI."],
   [/^An unexpected error occurred\.$/, "Ocorreu um erro inesperado."],
