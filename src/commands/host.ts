@@ -63,7 +63,7 @@ export function registerHostCommands(program: Command): void {
     });
 
   host.addHelpText("after", text(
-    text("\nAs operações de conta, domínios, bancos e tickets serão habilitadas após existir autenticação nativa segura para a CLI. A API Admin HMAC do HOST é servidor-servidor e não deve receber segredos administrativos armazenados em uma CLI de usuário.", "\nAccount, domain, database and ticket operations will be enabled once the CLI has secure native authentication. The HOST Admin HMAC API is server-to-server and must not receive administrative secrets stored in a user CLI."),
-    "\nAccount, domain, database and ticket operations will be enabled after a secure native CLI authentication flow exists. The HOST HMAC Admin API is server-to-server and must not expose administrative secrets to a user CLI.",
+    "\nAs operações de conta, domínios, bancos e tickets serão habilitadas após existir autenticação nativa segura para a CLI. A API Admin HMAC do HOST é servidor-servidor e não deve receber segredos administrativos armazenados em uma CLI de usuário.",
+    "\nAccount, domain, database and ticket operations will be enabled once the CLI has secure native authentication. The HOST Admin HMAC API is server-to-server and must not receive administrative secrets stored in a user CLI.",
   ));
 }
