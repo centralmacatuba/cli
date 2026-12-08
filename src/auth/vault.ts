@@ -186,8 +186,7 @@ export async function withVaultLock<T>(operation: () => Promise<T>, path = getVa
     const ownerDead = existing?.host === hostname() &&
       Number.isSafeInteger(existing.pid) && !processIsAlive(existing.pid!);
     const ownerUnknownAndOld = !existing && lockAge > 60_000;
-    const remoteOwnerExpired = false;
-    if (ownerDead || ownerUnknownAndOld || remoteOwnerExpired) {
+    if (ownerDead || ownerUnknownAndOld) {
       let recoveryAcquired = false;
       try {
         await mkdir(recoveryPath, { mode: 0o700 });
@@ -197,7 +196,7 @@ export async function withVaultLock<T>(operation: () => Promise<T>, path = getVa
       }
       if (recoveryAcquired) {
         try {
-          let stillStale = ownerUnknownAndOld || remoteOwnerExpired;
+          let stillStale = ownerUnknownAndOld;
           try {
             const latest = JSON.parse(await readFile(ownerPath, "utf8")) as typeof existing;
             const latestStat = await stat(lockPath);
@@ -206,11 +205,12 @@ export async function withVaultLock<T>(operation: () => Promise<T>, path = getVa
               : !latest;
             const dead = latest?.host === hostname() &&
               Number.isSafeInteger(latest.pid) && !processIsAlive(latest.pid!);
-            stillStale = sameOwner && (dead || (!latest && Date.now() - latestStat.mtimeMs > 5_000) ||
-              (latest?.host !== hostname() && false));
+            stillStale = sameOwner && (dead || (!latest && Date.now() - latestStat.mtimeMs > 60_000));
           } catch (readError) {
-            if (readError instanceof Error && "code" in readError && readError.code === "ENOENT") {
-              stillStale = Date.now() - (await stat(lockPath)).mtimeMs > 5_000;
+            if (readError instanceof SyntaxError) {
+              stillStale = Date.now() - (await stat(lockPath)).mtimeMs > 60_000;
+            } else if (readError instanceof Error && "code" in readError && readError.code === "ENOENT") {
+              stillStale = Date.now() - (await stat(lockPath)).mtimeMs > 60_000;
             } else {
               stillStale = false;
             }
