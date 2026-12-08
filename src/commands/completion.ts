@@ -1,5 +1,6 @@
 import { Command } from "commander";
 import { writeOutput } from "../core/output.js";
+import { API_COMMANDS } from "../generated/api-operations.js";
 
 const ROOT = ["language", "id", "api", "doctor", "config", "status", "monitor", "mcraft", "host", "wiki", "forum", "integrations", "completion", "update", "self-update", "version"];
 const VALUE_OPTIONS = ["--profile", "--group", "--filter", "--limit", "--q", "--software", "--cursor", "--category", "--prefix", "--tag", "--manager", "--output", "--param", "--format", "--year", "--service"];
@@ -50,7 +51,20 @@ const SUBCOMMANDS: Record<string, string[]> = {
   integrations: ["list", "--filter"],
   "integrations list": ["--filter"],
   "config list": ["--all-profiles"],
+
 };
+
+// Extend API completion from the same generated catalog used by Commander.
+for (const operation of API_COMMANDS) {
+  const segments = operation.command.split(" ");
+  let parent = "api";
+  for (const segment of segments) {
+    const children = SUBCOMMANDS[parent] ?? (SUBCOMMANDS[parent] = []);
+    if (!children.includes(segment)) children.push(segment);
+    parent += ` ${segment}`;
+  }
+  if (!SUBCOMMANDS[parent]) SUBCOMMANDS[parent] = [];
+}
 
 export function getCompletionCandidates(previousWords: string[]): string[] {
   let path = "";
