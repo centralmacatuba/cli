@@ -1,4 +1,4 @@
-import { getConfigPath, getConfigValue, isSensitiveConfigKey, readConfig, setConfigValue, updateConfig, validateConfigFile } from "../core/config.js";
+import { getConfigPath, getConfigValue, isSensitiveConfigKey, isSensitiveConfigValue, readConfig, setConfigValue, updateConfig, validateConfigFile } from "../core/config.js";
 import { writeOutput } from "../core/output.js";
 import { info } from "../core/logger.js";
 import { translateText } from "../core/i18n.js";
@@ -16,7 +16,7 @@ export async function getConfig(key: string, json = false): Promise<void> {
     process.exitCode = 1;
     return;
   }
-  const safeValue = isSensitiveConfigKey(key) ? "[REDACTED]" : value;
+  const safeValue = isSensitiveConfigKey(key) || isSensitiveConfigValue(value) ? "[REDACTED]" : value;
   writeOutput(json ? { key, value: safeValue } : safeValue, { json });
 }
 
@@ -31,7 +31,7 @@ export async function listConfig(json = false, allProfiles = false): Promise<voi
   const profileNames = allProfiles ? Object.keys(config.profiles).sort() : [config.activeProfile];
   const profiles = profileNames.map((name) => {
     const values = Object.fromEntries(Object.entries(config.profiles[name] ?? {}).sort(([a], [b]) => a.localeCompare(b))
-      .map(([key, value]) => [key, isSensitiveConfigKey(key) ? "[REDACTED]" : value]));
+      .map(([key, value]) => [key, isSensitiveConfigKey(key) || isSensitiveConfigValue(value) ? "[REDACTED]" : value]));
     return { name, active: name === config.activeProfile, values };
   });
   const report = { path: getConfigPath(), activeProfile: config.activeProfile, language: config.language ?? "pt-BR", profiles };
