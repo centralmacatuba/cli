@@ -1,7 +1,7 @@
 import { Command } from "commander";
 import { writeOutput } from "../core/output.js";
 import { getCurrentLanguage } from "../core/i18n.js";
-import { fetchMonitorDocument, fetchMonitorServices } from "../integrations/public-status.js";
+import { fetchMonitorDocument, fetchMonitorServices, isMonitorStatusDocument } from "../integrations/public-status.js";
 
 
 const MONITOR_MAX_AGE_MS = 45 * 60_000;
@@ -104,9 +104,15 @@ export function registerMonitorCommands(program: Command): void {
 
   monitor.command("status").description(text("consultar o estado geral do WebSocket Monitor", "read the WebSocket Monitor overall state"))
     .action(async () => {
-      const document = await fetchMonitorDocument<{ generatedAt: string; overallStatus: string; services: unknown[] }>("status");
+      const document = await fetchMonitorDocument<{ generatedAt: string; overallStatus: string; services: unknown[] }>("status", isMonitorStatusDocument);
       const generatedAt = Date.parse(document.generatedAt);
-      const stale = !Number.isFinite(generatedAt) || generatedAt > Date.now() || Date.now() - generatedAt > 45 * 60_000;
+      const generatedStale = !Number.isFinite(generatedAt) || generatedAt > Date.now() || Date.now() - generatedAt > 45 * 60_000;
+      const serviceStale = document.services.some((service) => {
+        const checkedAt = (service as { lastCheckedAt?: string | null }).lastCheckedAt;
+        const timestamp = checkedAt ? Date.parse(checkedAt) : Number.NaN;
+        return !Number.isFinite(timestamp) || timestamp > Date.now() || Date.now() - timestamp > 45 * 60_000;
+      });
+      const stale = generatedStale || serviceStale;
       const report = { ...document, overallStatus: stale ? "unknown" : document.overallStatus, stale, freshness: stale ? "stale-or-invalid" : "fresh" };
       const json = Boolean(monitor.optsWithGlobals().json);
       writeOutput(json ? report : `WebSocket Monitor: ${report.overallStatus}${stale ? " (dados desatualizados)" : ""}\nGerado em: ${document.generatedAt}\nServiços: ${document.services.length}\nhttps://websocket.centralmacatuba.qzz.io`, { json });
