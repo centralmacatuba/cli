@@ -241,7 +241,7 @@ async function refreshIfNeeded(
   passphrase: string,
 ): Promise<{ tokens: StoredTokens; identity: Identity }> {
   if (stored.logout_pending) throw new CliError("CM ID logout is pending. Run id logout again to finish local cleanup and retry remote revocation.", 2);
-  const current = stored;
+  let current = stored;
   let identity: Identity | undefined = stored.identity;
   if (!identity) {
     try {
