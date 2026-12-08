@@ -7,9 +7,9 @@ Este documento registra dependências de outros repositórios que condicionam a 
 - Repositório: `centralmacatuba/api-sdk`.
 - Pacote definido pelo SDK: `@centralmacatuba/api` (não `@centralmacatuba/api-sdk`).
 - A implementação do SDK está no PR #1 e a publicação no npm ainda não está disponível.
-- A CLI usa um adaptador tipado para carregar o SDK dinamicamente enquanto o pacote não está publicado.
-- A cobertura declarada e testada da CLI inclui os 14 namespaces e os 31 métodos públicos do SDK; a lista exata pode ser consultada com `centralmacatuba api endpoints`.
-- Namespaces cobertos: `health`, `avisos`, `calendario`, `dominios`, `informacoes`, `jornal`, `links`, `mapa`, `novidades`, `paginas`, `redicionador`, `servicos`, `sos` e `tempo`.
+- A CLI carrega o SDK dinamicamente enquanto o pacote não está publicado e valida em runtime que os métodos do SDK correspondem a todas as operações GET do catálogo OpenAPI gerado.
+- O catálogo da CLI é gerado de `openapi/openapi.json` do SDK; namespaces, métodos, paths, operationIds e parâmetros não são mantidos em uma lista manual separada. `pnpm api:sync` atualiza o catálogo e `pnpm api:sync:check` verifica drift.
+- A geração transforma os segmentos de rota em namespaces e converte ações conhecidas em aliases estáveis em inglês (`verificar` → `verify`, `pesquisar` → `search`, `gerar` → `generate`); aliases e handlers especiais permanecem na camada CLI.
 - A cobertura inclui recursos aninhados de `servicos.cursos`, `servicos.docs`, `servicos.jogos`, `servicos.streaming` e `servicos.streaming.live`.
 - Os comandos de pesquisa aceitam parâmetros repetíveis por `--param chave=valor`; respostas JSON podem ser exportadas com `--output`.
 - A geração de calendário aceita JSON, PDF e PNG; arquivos binários são gravados localmente.
