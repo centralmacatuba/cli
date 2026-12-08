@@ -299,7 +299,7 @@ export function registerMcraftCommands(program: Command): void {
       }));
       const report = { ready: checks.every((check) => check.ok), checks };
       const json = Boolean(signal.optsWithGlobals().json);
-      show(report, json, checks.map((check) => `${check.service}: ${check.status === null ? "sem resposta" : `HTTP ${check.status}`}`).join("\n"));
+      show(report, json, checks.map((check) => `${check.service}: ${check.status === null ? languageText("sem resposta", "no response") : `HTTP ${check.status}`}}`).join("\n"));
       if (!report.ready) process.exitCode = 1;
     });
 
