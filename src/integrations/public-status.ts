@@ -220,8 +220,9 @@ export async function fetchMonitorDocument<T>(
     if (name === "history") {
       return Boolean(value.services) && typeof value.services === "object" && !Array.isArray(value.services) &&
         Object.values(value.services as Record<string, unknown>).every((samples) =>
-          Array.isArray(samples) && samples.every((sample) => Array.isArray(sample) &&
-            typeof sample[0] === "number" && Number.isFinite(sample[0])),
+          Array.isArray(samples) && samples.every((sample) => Array.isArray(sample) && sample.length === 2 &&
+            typeof sample[0] === "number" && Number.isSafeInteger(sample[0]) && Number.isFinite(new Date(sample[0]).getTime()) &&
+            typeof sample[1] === "number" && Number.isFinite(sample[1])),
         );
     }
     return Array.isArray(value.incidents) && value.incidents.every((incident) =>
@@ -258,16 +259,24 @@ export interface MonitorService {
   staleAfterMs?: number;
 }
 
-export function isMonitorStatusDocument(value: unknown): value is { schemaVersion: number; services: MonitorService[]; generatedAt?: string; overallStatus?: string } {
+export function isMonitorStatusDocument(value: unknown): value is { schemaVersion: number; services: MonitorService[]; generatedAt: string; overallStatus: string } {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const document = value as Record<string, unknown>;
-  return document.schemaVersion === 1 && typeof document.generatedAt === "string" && typeof document.overallStatus === "string" && Array.isArray(document.services) &&
-    document.services.every((service) => Boolean(service) && typeof service === "object" && !Array.isArray(service) &&
-      typeof (service as Record<string, unknown>).id === "string" &&
-      typeof (service as Record<string, unknown>).name === "string" &&
-      ["operational", "degraded", "down", "maintenance", "unknown"].includes(String((service as Record<string, unknown>).status)) &&
-      ((service as Record<string, unknown>).lastCheckedAt === null || typeof (service as Record<string, unknown>).lastCheckedAt === "string") &&
-      ((service as Record<string, unknown>).latencyMs === null || (typeof (service as Record<string, unknown>).latencyMs === "number" && Number.isFinite((service as Record<string, unknown>).latencyMs) && (service as Record<string, unknown>).latencyMs >= 0)));
+  const ids = new Set<string>();
+  return document.schemaVersion === 1 && typeof document.generatedAt === "string" &&
+    Number.isFinite(Date.parse(document.generatedAt)) && typeof document.overallStatus === "string" &&
+    ["operational", "degraded", "down", "maintenance", "unknown"].includes(document.overallStatus) &&
+    Array.isArray(document.services) && document.services.every((service) => {
+      if (!service || typeof service !== "object" || Array.isArray(service)) return false;
+      const item = service as Record<string, unknown>;
+      if (typeof item.id !== "string" || !item.id.trim() || ids.has(item.id) ||
+          typeof item.name !== "string" || !item.name.trim() ||
+          !["operational", "degraded", "down", "maintenance", "unknown"].includes(String(item.status)) ||
+          !(item.lastCheckedAt === null || (typeof item.lastCheckedAt === "string" && Number.isFinite(Date.parse(item.lastCheckedAt)))) ||
+          !(item.latencyMs === null || (typeof item.latencyMs === "number" && Number.isFinite(item.latencyMs) && item.latencyMs >= 0))) return false;
+      ids.add(item.id);
+      return true;
+    });
 }
 
 export async function fetchMonitorServices(now = Date.now()): Promise<PublicServiceStatus[]> {
