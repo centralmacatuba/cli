@@ -271,6 +271,8 @@ export function isMonitorStatusDocument(value: unknown): value is { schemaVersio
       const item = service as Record<string, unknown>;
       if (typeof item.id !== "string" || !item.id.trim() || ids.has(item.id) ||
           typeof item.name !== "string" || !item.name.trim() ||
+          (item.staleAfterMs !== undefined && (typeof item.staleAfterMs !== "number" ||
+            !Number.isFinite(item.staleAfterMs) || item.staleAfterMs <= 0 || item.staleAfterMs > 24 * 60 * 60_000)) ||
           !["operational", "degraded", "down", "maintenance", "unknown"].includes(String(item.status)) ||
           !(item.lastCheckedAt === null || (typeof item.lastCheckedAt === "string" && Number.isFinite(Date.parse(item.lastCheckedAt)))) ||
           !(item.latencyMs === null || (typeof item.latencyMs === "number" && Number.isFinite(item.latencyMs) && item.latencyMs >= 0))) return false;
@@ -284,7 +286,7 @@ export async function fetchMonitorServices(now = Date.now()): Promise<PublicServ
   return document.services.map((service) => {
     const checked = service.lastCheckedAt ? Date.parse(service.lastCheckedAt) : Number.NaN;
     const uptime24h = service.uptime?.["24h"];
-    const staleAfterMs = service.staleAfterMs ?? 45 * 60_000;
+    const staleAfterMs = Math.min(service.staleAfterMs ?? 45 * 60_000, 24 * 60 * 60_000);
     const stale = !Number.isFinite(checked) || checked > now || now - checked > staleAfterMs;
     const state: ServiceState = stale ? "unknown" : service.status;
     return {
