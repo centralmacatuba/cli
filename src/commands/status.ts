@@ -2,7 +2,7 @@ import { Command } from "commander";
 import { writeOutput } from "../core/output.js";
 import { getCurrentLanguage } from "../core/i18n.js";
 import {
-  fetchMonitorServices, fetchUpptimeServices, overallServiceState, unknownP2PRelayServices, selectP2PRelayServices, filterServices,
+  completeP2PRelayServices, fetchMonitorServices, fetchUpptimeServices, overallServiceState, unknownP2PRelayServices, filterServices,
   type PublicServiceStatus,
 } from "../integrations/public-status.js";
 
