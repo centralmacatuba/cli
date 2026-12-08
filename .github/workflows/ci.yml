@@ -45,6 +45,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Verify generated API catalog
+        run: pnpm api:sync:check
+
       - name: Audit dependencies
         run: pnpm audit --audit-level=low
 
