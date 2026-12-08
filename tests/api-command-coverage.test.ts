@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { API_COMMANDS, API_CONTRACT_VERSION, API_OPENAPI_VERSION } from "../src/generated/api-operations.js";
+import { splitApiParameters } from "../src/commands/api.js";
 
 describe("OpenAPI-generated public API CLI catalog", () => {
   it("contains unique operations, paths, and CLI commands from the published SDK contract", () => {
@@ -29,6 +30,20 @@ describe("OpenAPI-generated public API CLI catalog", () => {
       namespace: "sos", method: "listarAlertas",
       path: "/api/sos/listar_alertas", command: "sos list-alerts",
     });
+  });
+
+  it("routes OpenAPI header parameters to SDK request options instead of query strings", () => {
+    expect(splitApiParameters("sos", "listarAlertas", {
+      limit: 20,
+      "X-CM-SOS-PERMISSION": "granted",
+    })).toEqual({
+      query: { limit: 20 },
+      headers: { "X-CM-SOS-PERMISSION": "granted" },
+    });
+  });
+
+  it("rejects API methods outside the generated operation catalog", () => {
+    expect(() => splitApiParameters("constructor", "prototype", {})).toThrow(/not present in the generated OpenAPI catalog/i);
   });
 
   it("preserves required query and consent-header metadata for command validation", () => {
