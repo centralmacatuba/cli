@@ -28,6 +28,13 @@ describe("CLI localization", () => {
     expect(sanitizeTerminalText("safe\u001b[31mred\u0007")).toBe("safe\\u001b[31mred\\u0007");
     setCurrentLanguage("en");
     expect(translateText("safe\u001b[31mred")).toBe("safe\\u001b[31mred");
+    expect(sanitizeTerminalText("first\nsecond")).toBe("first\nsecond");
+    expect(translateText("first\nsecond")).toBe("first\nsecond");
+    setCurrentLanguage("pt-BR");
+    expect(translateText("Custom CM ID issuers are disabled. Set id.allowCustomIssuer=true in the active profile only if you explicitly trust that issuer."))
+      .toContain("Emissores personalizados");
+    expect(translateText("CM ID logout is pending. Run id logout again to finish cleanup."))
+      .toContain("O logout do CM ID está pendente.");
   });
 
   it("translates interactive CM ID messages into Brazilian Portuguese", () => {
