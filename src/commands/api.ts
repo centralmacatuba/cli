@@ -149,6 +149,39 @@ export async function apiCalendarGenerate(
 }
 
 
+export interface ServicePageMetadata {
+  readonly page: number;
+  readonly perPage: number;
+  readonly totalCount: number;
+  readonly totalPages: number;
+  readonly hasNext: boolean;
+}
+
+export function parseServicePageMetadata(headers: Headers, requestedPage: number, pageSize: number): ServicePageMetadata {
+  const readInteger = (name: string, minimum: number): number => {
+    const raw = headers.get(name);
+    const value = raw === null ? Number.NaN : Number(raw);
+    if (!Number.isSafeInteger(value) || value < minimum) {
+      throw new CliError(`The services API returned invalid pagination metadata: ${name}.`, 1);
+    }
+    return value;
+  };
+  const page = readInteger("x-page", 1);
+  const perPage = readInteger("x-per-page", 1);
+  const totalCount = readInteger("x-total-count", 0);
+  const totalPages = readInteger("x-total-pages", 0);
+  const hasNextValue = headers.get("x-has-next-page")?.trim().toLowerCase();
+  if (hasNextValue !== "true" && hasNextValue !== "false") {
+    throw new CliError("The services API did not return a valid X-Has-Next-Page header.", 1);
+  }
+  const expectedPages = Math.ceil(totalCount / pageSize);
+  if (page !== requestedPage || perPage !== pageSize || totalPages !== expectedPages ||
+      (hasNextValue === "true") !== (page < totalPages)) {
+    throw new CliError("The services API pagination metadata changed or does not match the requested page; export was aborted.", 1);
+  }
+  return { page, perPage, totalCount, totalPages, hasNext: hasNextValue === "true" };
+}
+
 export function hasNextServicePage(headers: Headers, receivedCount: number, pageSize: number): boolean {
   const explicit = headers.get("x-has-next-page")?.trim().toLowerCase();
   if (explicit === "true") return true;
@@ -170,6 +203,9 @@ export async function apiServicesExport(outputPath: string, query: ApiQuery = {}
   const pageSize = 100;
   const maxPages = 100;
   const items: unknown[] = [];
+  const seenItems = new Set<string>();
+  let expectedCount: number | undefined;
+  let expectedPages: number | undefined;
   for (let page = 1; page <= maxPages; page += 1) {
     const response = await client.requestWithMetadata(endpoint, {
       ...query,
@@ -180,16 +216,40 @@ export async function apiServicesExport(outputPath: string, query: ApiQuery = {}
     if (!Array.isArray(response.data) || response.data.length > pageSize) {
       throw new CliError("The public services API returned an unexpected paginated response.", 1);
     }
+    const metadata = parseServicePageMetadata(response.headers, page, pageSize);
+    if (expectedCount === undefined) {
+      expectedCount = metadata.totalCount;
+      expectedPages = metadata.totalPages;
+      if (metadata.totalPages > maxPages) {
+        throw new CliError(`Service export exceeds the safety limit of ${maxPages} pages; no output file was written.`, 1);
+      }
+    } else if (metadata.totalCount !== expectedCount || metadata.totalPages !== expectedPages) {
+      throw new CliError("The services catalog changed while pages were being fetched; export was aborted without writing a file.", 1);
+    }
+    const expectedItems = Math.min(pageSize, Math.max(0, metadata.totalCount - (page - 1) * pageSize));
+    if (response.data.length !== expectedItems) {
+      throw new CliError("The services API returned a page with an unexpected item count; export was aborted.", 1);
+    }
+    for (const item of response.data) {
+      const record = item && typeof item === "object" ? item as Record<string, unknown> : undefined;
+      const stableId = record && (typeof record.id === "string" || typeof record.id === "number")
+        ? String(record.id)
+        : record && typeof record.slug === "string" ? record.slug
+          : JSON.stringify(item);
+      if (seenItems.has(stableId)) {
+        throw new CliError("The services API returned a duplicate item across pages; export was aborted.", 1);
+      }
+      seenItems.add(stableId);
+    }
     items.push(...response.data);
-    const hasNext = hasNextServicePage(response.headers, response.data.length, pageSize);
-    if (!hasNext) {
+    if (!metadata.hasNext) {
+      if (items.length !== expectedCount) {
+        throw new CliError("The services export count does not match the API's reported total; no output file was written.", 1);
+      }
       await writeExclusiveAtomic(outputPath, JSON.stringify(items, null, 2) + "\n");
       const report = { saved: outputPath, count: items.length, pages: page };
       writeOutput(json ? report : `Exported ${items.length} services across ${page} page(s) to ${outputPath}.`, { json });
       return;
-    }
-    if (response.data.length === 0) {
-      throw new CliError("The public services API indicated another page but returned no items; export was not written.", 1);
     }
   }
   throw new CliError(`Service export exceeded the safety limit of ${maxPages} pages; no output file was written.`, 1);
