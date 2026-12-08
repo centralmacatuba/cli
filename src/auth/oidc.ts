@@ -1,7 +1,7 @@
 import { createRemoteJWKSet, customFetch, jwtVerify } from "jose";
 import { readConfig } from "../core/config.js";
 import { CliError } from "../core/errors.js";
-import { writeOutput } from "../core/output.js";
+import { sanitizeTerminalText, writeOutput } from "../core/output.js";
 import { debug, info } from "../core/logger.js";
 import { translateText } from "../core/i18n.js";
 import { advanceAuthGeneration, deleteVault, loadTokens, readAuthGeneration, saveTokens, withVaultLock, type StoredTokens } from "./vault.js";
@@ -375,7 +375,7 @@ async function loginToCmIdLocked(json = false): Promise<void> {
   const device = await requestDeviceCode(metadata, clientId, scopes);
   const verificationUrl = device.verification_uri_complete || device.verification_uri;
   process.stderr.write(`${translateText("Authorize Central Macatuba CLI in your browser:")}\n`);
-  process.stderr.write(`  ${verificationUrl}\n`);
+  process.stderr.write(`  ${sanitizeTerminalText(verificationUrl)}\n`);
   if (!device.verification_uri_complete) process.stderr.write(`${translateText(`Enter code: ${device.user_code}`)}\n`);
   info("Waiting for approval...");
 
