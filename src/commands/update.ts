@@ -8,6 +8,10 @@ import { CliError } from "../core/errors.js";
 const PACKAGE = "@centralmacatuba/cli";
 type RegistryVersion = { version?: string };
 
+export function packageManagerUsesShell(platform = process.platform): boolean {
+  return platform === "win32";
+}
+
 export function compareVersions(left: string, right: string): number {
   const parse = (value: string) => {
     const match = value.trim().replace(/^v/, "").match(/^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/);
@@ -68,7 +72,7 @@ async function installLatest(manager: string, json: boolean): Promise<void> {
   }
   const result = spawnSync(manager, args, {
     stdio: json ? ["ignore", "ignore", "ignore"] : "inherit",
-    shell: false,
+    shell: packageManagerUsesShell(),
     env: childEnv,
   });
   if (result.error) throw result.error;
