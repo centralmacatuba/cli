@@ -56,9 +56,12 @@ export async function validateConfigFile(path = getConfigPath()): Promise<Config
     if (!isCliConfig(parsed)) {
       return { path, exists: true, valid: false, profileCount: 0, issues: ["Estrutura inválida, perfil ativo inexistente ou chave sensível encontrada."] };
     }
+    const sensitiveValues = Object.entries(parsed.profiles).flatMap(([profile, values]) =>
+      Object.entries(values).filter(([, value]) => isSensitiveConfigValue(value))
+        .map(([key]) => \`Potential secret value in profile "\${profile}" at key "\${key}".\`));
     return {
-      path, exists: true, valid: true, activeProfile: parsed.activeProfile,
-      profileCount: Object.keys(parsed.profiles).length, issues: [],
+      path, exists: true, valid: sensitiveValues.length === 0, activeProfile: parsed.activeProfile,
+      profileCount: Object.keys(parsed.profiles).length, issues: sensitiveValues,
     };
   } catch (error) {
     if (isNodeError(error) && error.code === "ENOENT") {
@@ -126,6 +129,26 @@ export async function ensureConfigFile(path = getConfigPath()): Promise<boolean>
 
 export function isSensitiveConfigKey(key: string): boolean {
   return SECRET_KEY_PATTERN.test(normalizeConfigKey(key));
+}
+
+export function isSensitiveConfigValue(value: string): boolean {
+  const candidate = value.trim();
+  if (!candidate) return false;
+  if (/^(?:bearer|basic)\s+\S+/i.test(candidate) ||
+      /-----BEGIN [A-Z ]*PRIVATE KEY-----/i.test(candidate) ||
+      /(?:gh[pousr]_|github_pat_|npm_[A-Za-z0-9_-]{10,}|xox[baprs]-|sk-[A-Za-z0-9_-]{16,})/.test(candidate) ||
+      /^[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}$/.test(candidate) ||
+      /(?:access|refresh|id)[_-]?token\s*[:=]\s*\S+/i.test(candidate)) return true;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.username || parsed.password) return true;
+    for (const key of parsed.searchParams.keys()) {
+      if (/(?:token|secret|password|passwd|api.?key|access.?key|credential|authorization|auth|signature|private.?key)/i.test(key)) return true;
+    }
+  } catch {
+    if (/[?&](?:token|access_token|refresh_token|api_key|secret|password|credential|authorization)=/i.test(candidate)) return true;
+  }
+  return false;
 }
 
 export async function readConfig(path = getConfigPath()): Promise<CliConfig> {
@@ -211,7 +234,7 @@ export function getConfigValue(config: CliConfig, key: string): string | undefin
 
 export function setConfigValue(config: CliConfig, key: string, value: string): CliConfig {
   if (!key.trim()) throw new Error("Configuration key cannot be empty.");
-  if (isSensitiveConfigKey(key)) {
+  if (isSensitiveConfigKey(key) || isSensitiveConfigValue(value)) {
     throw new Error("Secrets cannot be stored in the CLI configuration. Use a secure credential store.");
   }
   if (key === "language") {
