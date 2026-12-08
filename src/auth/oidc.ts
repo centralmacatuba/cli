@@ -1,4 +1,4 @@
-import { createRemoteJWKSet, decodeJwt, jwtVerify } from "jose";
+import { createRemoteJWKSet, jwtVerify } from "jose";
 import { readConfig } from "../core/config.js";
 import { CliError } from "../core/errors.js";
 import { writeOutput } from "../core/output.js";
@@ -114,13 +114,14 @@ async function parseJson(response: Response): Promise<Record<string, unknown>> {
   return value as Record<string, unknown>;
 }
 
-async function verifyIdToken(idToken: string, metadata: OidcMetadata, clientId: string): Promise<Identity> {
+async function verifyIdToken(idToken: string, metadata: OidcMetadata, clientId: string, clockToleranceSeconds = 0): Promise<Identity> {
   try {
     const jwks = createRemoteJWKSet(new URL(metadata.jwks_uri));
     const { payload } = await jwtVerify(idToken, jwks, {
       issuer: metadata.issuer,
       audience: clientId,
       algorithms: ["EdDSA"],
+      clockTolerance: clockToleranceSeconds,
     });
     const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
     if ((audiences.length > 1 && payload.azp !== clientId) ||
@@ -246,20 +247,11 @@ async function refreshIfNeeded(
     try {
       identity = await verifyIdToken(current.id_token, metadata, clientId);
     } catch {
-      // The encrypted vault contains an ID Token verified at login. Its signed
-      // claims remain the only safe fallback for older vaults without identity
-      // metadata when the issuer omits id_token from a refresh response.
+      // Older vaults may not persist identity separately. Re-verify the signed
+      // stored ID Token with bounded clock tolerance only to recover its subject;
+      // the access token is still refreshed and the ID Token is never used as auth.
       try {
-        const oldPayload = decodeJwt(current.id_token);
-        if (typeof oldPayload.sub !== "string" || !oldPayload.sub) throw new Error("Missing subject");
-        identity = {
-          sub: oldPayload.sub,
-          ...(typeof oldPayload.name === "string" ? { name: oldPayload.name } : {}),
-          ...(typeof oldPayload.preferred_username === "string" ? { preferred_username: oldPayload.preferred_username } : {}),
-          ...(typeof oldPayload.email === "string" ? { email: oldPayload.email } : {}),
-          ...(typeof oldPayload.email_verified === "boolean" ? { email_verified: oldPayload.email_verified } : {}),
-          ...(typeof oldPayload.locale === "string" ? { locale: oldPayload.locale } : {}),
-        };
+        identity = await verifyIdToken(current.id_token, metadata, clientId, 31_536_000);
       } catch {
         throw new CliError("The existing CM ID subject cannot be established safely. Run id login again.", 2);
       }
