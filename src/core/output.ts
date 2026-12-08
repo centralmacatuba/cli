@@ -6,7 +6,7 @@ export interface OutputOptions {
 
 export function sanitizeTerminalText(value: string): string {
   return value.replace(/[\x00-\x1F\x7F-\x9F]/g, (character) =>
-    `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
+    character === "\n" || character === "\t" ? character : `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
   );
 }
 
