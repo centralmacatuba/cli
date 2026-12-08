@@ -5,7 +5,7 @@ import packageJson from "../package.json" with { type: "json" };
 import { runDoctor } from "./commands/doctor.js";
 import { listConfig, validateConfig } from "./commands/config.js";
 import { registerIntegrationsCommand } from "./commands/integrations.js";
-import { writeOutput } from "./core/output.js";
+import { sanitizeTerminalText, writeOutput } from "./core/output.js";
 import { apiCalendarGenerate, apiEndpoints, apiRequest, apiServicesExport, API_COMMANDS } from "./commands/api.js";
 import { getConfig, setConfig, showConfigPath } from "./commands/config.js";
 import { showLanguage, changeLanguage } from "./commands/language.js";
@@ -274,7 +274,10 @@ function localizeHelp(command: Command): void {
 localizeHelp(program);
 
 program.configureOutput({
-  writeErr: (str) => process.stderr.write(program.opts().color === false ? str : pc.red(str)),
+  writeErr: (str) => {
+    const safe = sanitizeTerminalText(str);
+    return process.stderr.write(program.opts().color === false ? safe : pc.red(safe));
+  },
 });
 
 try {
