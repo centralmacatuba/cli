@@ -39,7 +39,7 @@ export function registerHostCommands(program: Command): void {
       const services = await fetchUpptimeServices("host");
       const report = { source: "centralmacatuba/status-host", overall: overallServiceState(services), services };
       const json = Boolean(host.optsWithGlobals().json);
-      writeOutput(json ? report : `HOST · ${report.overall}\n${renderServices(services)}\n\nStatus: https://status.host.centralmacatuba.qzz.io`, { json });
+      writeOutput(json ? report : `HOST · ${report.overall}\n${renderServices(services)}\n\n${text("Status", "Status")}: https://status.host.centralmacatuba.qzz.io`, { json });
       if (services.some((service) => service.state === "down")) process.exitCode = 1;
     });
 
@@ -49,7 +49,7 @@ export function registerHostCommands(program: Command): void {
       const api = await checkHostApiHealth();
       const report = { api, statusPage: "https://status.host.centralmacatuba.qzz.io", services, healthy: api.healthy && services.every((service) => service.state === "operational") };
       const json = Boolean(host.optsWithGlobals().json);
-      writeOutput(json ? report : `API HOST: ${api.status === null ? "sem resposta" : `HTTP ${api.status}`} · ${api.healthy ? "saudável" : "não saudável"}\nServiços monitorados: ${services.length}\nEstado geral: ${overallServiceState(services)}`, { json });
+      writeOutput(json ? report : `${text("API HOST", "HOST API")}: ${api.status === null ? text("sem resposta", "no response") : `HTTP ${api.status}`} · ${api.healthy ? text("saudável", "healthy") : text("não saudável", "unhealthy")}\n${text("Serviços monitorados", "Monitored services")}: ${services.length}\n${text("Estado geral", "Overall state")}: ${overallServiceState(services)}`, { json });
       if (!report.healthy) process.exitCode = 1;
     });
 
