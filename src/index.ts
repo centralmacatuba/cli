@@ -101,9 +101,9 @@ function parseParams(entries: string[] = []): Record<string, string | number | b
 
 function validateRequiredApiParameters(item: ApiOperation, query: Record<string, string | number | boolean>): void {
   const missing = item.parameters
-    .filter((parameter) => parameter.in === "query" && parameter.required)
+    .filter((parameter) => parameter.required)
     .filter((parameter) => query[parameter.name] === undefined || String(query[parameter.name]).trim() === "")
-    .map((parameter) => parameter.name);
+    .map((parameter) => `${parameter.in}:${parameter.name}`);
   if (missing.length > 0) {
     throw new Error(`Missing required API parameter(s) for ${item.command}: ${missing.join(", ")}. Use --param <key=value>.`);
   }
