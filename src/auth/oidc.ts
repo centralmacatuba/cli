@@ -56,6 +56,7 @@ interface Identity {
 }
 
 export function validateIssuerOrigin(value: string, allowCustomIssuer = false): string {
+  if (/[\\u0000-\\u001F\\u007F-\\u009F]/.test(value)) throw new CliError("The CM ID issuer URL contains terminal control characters.", 2);
   let parsed: URL;
   try { parsed = new URL(value); } catch { throw new CliError("The configured CM ID issuer URL is invalid.", 2); }
   const issuer = value.replace(/\/+$/, "");
@@ -97,6 +98,7 @@ async function discover(issuer: string): Promise<OidcMetadata> {
   const endpoints = [value.token_endpoint, value.jwks_uri, value.userinfo_endpoint,
     value.device_authorization_endpoint, value.revocation_endpoint].filter((item): item is string => Boolean(item));
   for (const endpoint of endpoints) {
+    if (/[\\u0000-\\u001F\\u007F-\\u009F]/.test(endpoint)) throw new CliError("CM ID discovery returned an endpoint containing control characters.", 1);
     const url = new URL(endpoint);
     if (url.protocol !== "https:" || url.origin !== issuer || url.username || url.password) {
       throw new CliError("CM ID discovery returned an endpoint outside the trusted HTTPS issuer origin.", 1);
@@ -192,6 +194,7 @@ async function requestDeviceCode(metadata: OidcMetadata, clientId: string, scope
   const verificationUrls = [data.verification_uri, data.verification_uri_complete]
     .filter((value): value is string => typeof value === "string");
   for (const value of verificationUrls) {
+    if (/[\\u0000-\\u001F\\u007F-\\u009F]/.test(value)) throw new CliError("CM ID returned a device verification URL containing control characters.", 1);
     const url = new URL(value);
     if (url.protocol !== "https:" || url.origin !== metadata.issuer || url.username || url.password) {
       throw new CliError("CM ID returned a device verification URL outside the trusted issuer origin.", 1);
