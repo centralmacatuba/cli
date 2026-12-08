@@ -266,7 +266,7 @@ export function isMonitorStatusDocument(value: unknown): value is { schemaVersio
   return document.schemaVersion === 1 && typeof document.generatedAt === "string" &&
     Number.isFinite(Date.parse(document.generatedAt)) && typeof document.overallStatus === "string" &&
     ["operational", "degraded", "down", "maintenance", "unknown"].includes(document.overallStatus) &&
-    Array.isArray(document.services) && document.services.every((service) => {
+    Array.isArray(document.services) && document.services.length > 0 && document.services.every((service) => {
       if (!service || typeof service !== "object" || Array.isArray(service)) return false;
       const item = service as Record<string, unknown>;
       if (typeof item.id !== "string" || !item.id.trim() || ids.has(item.id) ||
