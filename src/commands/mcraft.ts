@@ -175,8 +175,8 @@ function registerCatalogCommands(parent: Command, kind: "maps" | "mods"): void {
           issues.push(languageText("item não é um objeto JSON", "item is not a JSON object"));
           continue;
         }
-        if (typeof entry.id !== "string" || !entry.id.trim()) issues.push("item sem id");
-        else if (ids.has(entry.id)) issues.push(`id duplicado: ${entry.id}`);
+        if (typeof entry.id !== "string" || !entry.id.trim()) issues.push(languageText("item sem id", "item is missing an ID"));
+        else if (ids.has(entry.id)) issues.push(languageText(`id duplicado: ${entry.id}`, `duplicate ID: ${entry.id}`));
         else ids.add(entry.id);
         if (typeof entry.title !== "string" || !entry.title.trim()) issues.push(languageText(`${entry.id || "(sem id)"}: título ausente`, `${entry.id || "(no ID)"}: missing title`));
         if (typeof entry.description !== "string") issues.push(languageText(`${entry.id || "(sem id)"}: descrição ausente`, `${entry.id || "(no ID)"}: missing description`));
@@ -188,7 +188,7 @@ function registerCatalogCommands(parent: Command, kind: "maps" | "mods"): void {
           issues.push(languageText(`${entry.id || "(sem id)"}: ${isMaps ? "mapUrl" : "sourceUrl"} inválida`, `${entry.id || "(no ID)"}: invalid ${isMaps ? "mapUrl" : "sourceUrl"}`));
         }
         if (!Array.isArray(entry.tags)) issues.push(languageText(`${entry.id || "(sem id)"}: tags inválidas`, `${entry.id || "(no ID)"}: invalid tags`));
-        if (!isMaps && typeof entry.clientRepository !== "string") issues.push(`${entry.id || "(sem id)"}: clientRepository ausente`);
+        if (!isMaps && typeof entry.clientRepository !== "string") issues.push(languageText(`${entry.id || "(sem id)"}: clientRepository ausente`, `${entry.id || "(no ID)"}: missing clientRepository`));
       }
       const report = { catalog: kind, total: entries.length, valid: issues.length === 0, linkAvailabilityChecked: false, issues };
       const json = Boolean(group.optsWithGlobals().json);
