@@ -1,7 +1,7 @@
 import { getConfigPath, getConfigValue, isSensitiveConfigKey, isSensitiveConfigValue, readConfig, setConfigValue, updateConfig, validateConfigFile } from "../core/config.js";
 import { writeOutput } from "../core/output.js";
 import { info } from "../core/logger.js";
-import { translateText } from "../core/i18n.js";
+import { getCurrentLanguage, translateText } from "../core/i18n.js";
 
 export async function showConfigPath(json = false): Promise<void> {
   const path = getConfigPath();
@@ -23,7 +23,7 @@ export async function getConfig(key: string, json = false): Promise<void> {
 export async function setConfig(key: string, value: string, json = false): Promise<void> {
   const config = await updateConfig((latest) => setConfigValue(latest, key, value), key !== "profile");
   if (json) writeOutput({ key, value, profile: config.activeProfile }, { json: true });
-  else info(`Updated ${key} in profile ${config.activeProfile}.`);
+  else info(getCurrentLanguage() === "pt-BR" ? `Configuração ${key} atualizada no perfil ${config.activeProfile}.` : `Updated ${key} in profile ${config.activeProfile}.`);
 }
 
 export async function listConfig(json = false, allProfiles = false): Promise<void> {
@@ -35,12 +35,13 @@ export async function listConfig(json = false, allProfiles = false): Promise<voi
     return { name, active: name === config.activeProfile, values };
   });
   const report = { path: getConfigPath(), activeProfile: config.activeProfile, language: config.language ?? "pt-BR", profiles };
+  const pt = getCurrentLanguage() === "pt-BR";
   writeOutput(json ? report : [
-    `Arquivo: ${report.path}`,
-    `Perfil ativo: ${report.activeProfile}`,
-    `Idioma: ${report.language}`,
+    `${pt ? "Arquivo" : "Config file"}: ${report.path}`,
+    `${pt ? "Perfil ativo" : "Active profile"}: ${report.activeProfile}`,
+    `${pt ? "Idioma" : "Language"}: ${report.language}`,
     ...profiles.flatMap((profile) => [
-      `[${profile.name}]${profile.active ? " (ativo)" : ""}`,
+      `[${profile.name}]${profile.active ? (pt ? " (ativo)" : " (active)") : ""}`,
       ...Object.entries(profile.values).map(([key, value]) => `  ${key} = ${value}`),
     ]),
   ].join("\n"), { json });
