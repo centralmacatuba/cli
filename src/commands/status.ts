@@ -63,15 +63,15 @@ export async function collectStatus(group: StatusGroup): Promise<{ group: Status
 export function registerStatusCommands(program: Command): void {
   program.command("status")
     .description(text("visão consolidada da disponibilidade dos serviços", "aggregated service availability overview"))
-    .option("--group <group>", "grupo: all, core, host ou mcraft", "all")
-    .option("--filter <term>", "filtrar serviços por nome ou identificador")
+    .option("--group <group>", text("grupo: all, core, host ou mcraft", "group: all, core, host or mcraft"), "all")
+    .option("--filter <term>", text("filtrar serviços por nome ou identificador", "filter services by name or ID"))
     .action(async (options: { group: string; filter?: string }) => {
-      if (!["all", "core", "host", "mcraft"].includes(options.group)) throw new Error("O grupo deve ser all, core, host ou mcraft.");
+      if (!["all", "core", "host", "mcraft"].includes(options.group)) throw new Error(text("O grupo deve ser all, core, host ou mcraft.", "Group must be all, core, host or mcraft."));
       const report = await collectStatus(options.group as StatusGroup);
       const services = options.filter ? filterServices(report.services, options.filter) : report.services;
       const result = { ...report, services, overall: overallServiceState(services) };
       const json = Boolean(program.opts().json);
-      writeOutput(json ? result : `Central Macatuba · ${result.overall} · ${services.length} serviços\n${render(services)}\n\nFontes: ${Object.entries(result.sources).map(([name, value]) => `${name} (${value})`).join("; ")}`, { json });
+      writeOutput(json ? result : `Central Macatuba · ${result.overall} · ${services.length} ${text("serviços", "services")}\n${render(services)}\n\n${text("Fontes", "Sources")}: ${Object.entries(result.sources).map(([name, value]) => `${name} (${value})`).join("; ")}`, { json });
       if (services.some((service) => service.state === "down")) process.exitCode = 1;
     });
 }
