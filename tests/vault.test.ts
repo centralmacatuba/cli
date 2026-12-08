@@ -1,5 +1,5 @@
-import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdtemp, readFile, rm, stat, mkdir, writeFile, utimes } from "node:fs/promises";
+import { tmpdir, hostname } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { decryptTokens, deleteVault, encryptTokens, loadTokens, saveTokens, withVaultLock, type StoredTokens } from "../src/auth/vault.js";
@@ -59,6 +59,23 @@ describe("encrypted CM ID vault", () => {
     directories.push(directory);
     const path = join(directory, "new", "credentials", "id.vault.json");
     await expect(withVaultLock(async () => "locked", path)).resolves.toBe("locked");
+  });
+
+  it("recovers a vault lock left by a process that has exited", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "cm-vault-stale-lock-"));
+    directories.push(directory);
+    const path = join(directory, "credentials", "id.vault.json");
+    const lockPath = `${path}.lock`;
+    await mkdir(lockPath, { recursive: true });
+    await writeFile(join(lockPath, "owner.json"), JSON.stringify({
+      pid: 99_999_999,
+      host: hostname(),
+      token: "stale-owner",
+      createdAt: Date.now() - 60 * 60_000,
+    }));
+    const stale = new Date(Date.now() - 60 * 60_000);
+    await utimes(lockPath, stale, stale);
+    await expect(withVaultLock(async () => "recovered", path)).resolves.toBe("recovered");
   });
 
   it("requires a sufficiently long passphrase", () => {
