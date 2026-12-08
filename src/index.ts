@@ -61,7 +61,7 @@ identity.command("login").description(t("id.login"))
 identity.command("whoami").description(t("id.whoami"))
   .action(async () => whoAmICmId(program.opts().json));
 identity.command("logout").description(t("id.logout"))
-  .option("--local-only", "remover apenas o cofre local sem tentar revogar tokens remotos")
+  .option("--local-only", t("id.logoutLocalOnly"))
   .action(async (options: { localOnly?: boolean }) => logoutFromCmId(program.opts().json, options.localOnly === true));
 identity.command("status").description(t("id.status"))
   .action(async () => statusCmId(program.opts().json));
