@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StoredTokens } from "../src/auth/vault.js";
-import { assertVaultMatchesProfile, DEFAULT_CLIENT_ID, resolveClientId } from "../src/auth/oidc.js";
+import { assertVaultMatchesProfile, DEFAULT_CLIENT_ID, resolveClientId, validateIssuerOrigin } from "../src/auth/oidc.js";
 
 describe("CM ID client ID resolution", () => {
   it("uses the predefined Central Macatuba CLI client by default", () => {
@@ -8,6 +8,15 @@ describe("CM ID client ID resolution", () => {
     expect(resolveClientId()).toBe("centralmacatuba-cli");
     expect(resolveClientId("")).toBe("centralmacatuba-cli");
     expect(resolveClientId("   ")).toBe("centralmacatuba-cli");
+  });
+
+  it("requires explicit trust before using a custom HTTPS issuer", () => {
+    expect(validateIssuerOrigin("https://id.centralmacatuba.qzz.io")).toBe("https://id.centralmacatuba.qzz.io");
+    expect(() => validateIssuerOrigin("https://issuer.example.invalid")).toThrow(/Custom CM ID issuers are disabled/);
+    expect(validateIssuerOrigin("https://issuer.example.invalid", true)).toBe("https://issuer.example.invalid");
+    expect(() => validateIssuerOrigin("http://issuer.example.invalid", true)).toThrow(/HTTPS origin/);
+    expect(() => validateIssuerOrigin("https://issuer.example.invalid/path", true)).toThrow(/HTTPS origin/);
+    expect(() => validateIssuerOrigin("https://user:pass@issuer.example.invalid", true)).toThrow(/HTTPS origin/);
   });
 
   it("prefers a user-configured client ID and trims whitespace", () => {
