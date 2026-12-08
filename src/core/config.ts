@@ -17,7 +17,16 @@ const DEFAULT_CONFIG: CliConfig = {
   },
 };
 
-const SECRET_KEY_PATTERN = /(?:^|[._-])(token|refresh[._-]?token|access[._-]?token|id[._-]?token|jwt|secret|password|passphrase|authorization|authentication|auth|cookie|credential|api[._-]?key|access[._-]?key|private[._-]?key|signing[._-]?key)(?:$|[._-])|(?:api|access|private|signing)(?:key)/i;
+const SECRET_KEY_PATTERN = /(?:^|[^a-z0-9])(token|refreshtoken|accesstoken|idtoken|jwt|secret|password|passphrase|authorization|authentication|auth|cookie|credential|apikey|accesskey|privatekey|signingkey)(?:$|[^a-z0-9])/i;
+
+function normalizeConfigKey(key: string): string {
+  return key
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/([A-Z])([A-Z][a-z])/g, "$1 $2")
+    .replace(/[._-]+/g, " ")
+    .toLowerCase()
+    .trim();
+}
 
 export function getConfigPath(env: NodeJS.ProcessEnv = process.env): string {
   const root = env.XDG_CONFIG_HOME?.trim() || join(homedir(), ".config");
@@ -116,7 +125,7 @@ export async function ensureConfigFile(path = getConfigPath()): Promise<boolean>
 }
 
 export function isSensitiveConfigKey(key: string): boolean {
-  return SECRET_KEY_PATTERN.test(key);
+  return SECRET_KEY_PATTERN.test(normalizeConfigKey(key));
 }
 
 export async function readConfig(path = getConfigPath()): Promise<CliConfig> {
@@ -196,12 +205,13 @@ export async function updateConfig(
 export function getConfigValue(config: CliConfig, key: string): string | undefined {
   if (key === "profile") return config.activeProfile;
   if (key === "language") return config.language ?? "pt-BR";
-  return config.profiles[config.activeProfile]?.[key];
+  const profile = config.profiles[config.activeProfile];
+  return profile && Object.hasOwn(profile, key) ? profile[key] : undefined;
 }
 
 export function setConfigValue(config: CliConfig, key: string, value: string): CliConfig {
   if (!key.trim()) throw new Error("Configuration key cannot be empty.");
-  if (SECRET_KEY_PATTERN.test(key)) {
+  if (isSensitiveConfigKey(key)) {
     throw new Error("Secrets cannot be stored in the CLI configuration. Use a secure credential store.");
   }
   if (key === "language") {
@@ -211,12 +221,12 @@ export function setConfigValue(config: CliConfig, key: string, value: string): C
   }
   if (key === "profile") {
     if (!/^[a-zA-Z0-9_-]+$/.test(value)) throw new Error("Profile names may contain only letters, numbers, underscores and hyphens.");
-    if (!Object.hasOwn(config.profiles, value)) config.profiles[value] = {};
+    if (!Object.hasOwn(config.profiles, value)) Object.defineProperty(config.profiles, value, { value: {}, enumerable: true, configurable: true, writable: true });
     config.activeProfile = value;
     return config;
   }
-  if (!Object.hasOwn(config.profiles, config.activeProfile)) config.profiles[config.activeProfile] = {};
-  config.profiles[config.activeProfile]![key] = value;
+  if (!Object.hasOwn(config.profiles, config.activeProfile)) Object.defineProperty(config.profiles, config.activeProfile, { value: {}, enumerable: true, configurable: true, writable: true });
+  Object.defineProperty(config.profiles[config.activeProfile]!, key, { value, enumerable: true, configurable: true, writable: true });
   return config;
 }
 
@@ -231,7 +241,7 @@ function isCliConfig(value: unknown): value is CliConfig {
     Boolean(profile) &&
     typeof profile === "object" && !Array.isArray(profile) &&
     Object.entries(profile as Record<string, unknown>).every(([key, entry]) =>
-      typeof entry === "string" && !SECRET_KEY_PATTERN.test(key),
+      typeof entry === "string" && !isSensitiveConfigKey(key),
     ),
   ) && Object.hasOwn(profiles, candidate.activeProfile);
 }
