@@ -6,7 +6,7 @@ import { runDoctor } from "./commands/doctor.js";
 import { listConfig, validateConfig } from "./commands/config.js";
 import { registerIntegrationsCommand } from "./commands/integrations.js";
 import { writeOutput } from "./core/output.js";
-import { apiCalendarGenerate, apiEndpoints, apiRequest, API_COMMANDS } from "./commands/api.js";
+import { apiCalendarGenerate, apiEndpoints, apiRequest, apiServicesExport, API_COMMANDS } from "./commands/api.js";
 import { getConfig, setConfig, showConfigPath } from "./commands/config.js";
 import { showLanguage, changeLanguage } from "./commands/language.js";
 import { reportError } from "./core/errors.js";
@@ -173,7 +173,7 @@ services.command("export")
   .requiredOption("-o, --output <file>", t("api.output"))
   .option("--param <key=value>", t("api.param"), collectParam, [])
   .action(async (options: { output: string; param?: string[] }) => {
-    await apiRequest("servicos", "verificar", { funcao: "tudo", ...parseParams(options.param) }, true, {}, options.output);
+    await apiServicesExport(options.output, parseParams(options.param));
   });
 services.action(async () => { await apiRequest("servicos", "verificar", { funcao: "tudo" }, program.opts().json); });
 services.command("list")
