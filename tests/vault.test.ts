@@ -20,6 +20,11 @@ afterEach(async () => {
 });
 
 describe("encrypted CM ID vault", () => {
+  it("preserves a pending logout marker inside the encrypted vault", () => {
+    const pending = { ...tokens, logout_pending: true };
+    expect(decryptTokens(encryptTokens(pending, passphrase), passphrase)).toEqual(pending);
+  });
+
   it("encrypts tokens without writing their plaintext into the envelope", () => {
     const envelope = encryptTokens(tokens, passphrase);
     const serialized = JSON.stringify(envelope);
