@@ -4,7 +4,7 @@ import { CliError } from "../core/errors.js";
 import { writeOutput } from "../core/output.js";
 import { debug, info } from "../core/logger.js";
 import { translateText } from "../core/i18n.js";
-import { deleteVault, loadTokens, saveTokens, withVaultLock, type StoredTokens } from "./vault.js";
+import { advanceAuthGeneration, deleteVault, loadTokens, readAuthGeneration, saveTokens, withVaultLock, type StoredTokens } from "./vault.js";
 import { resolveVaultPassphrase } from "./passphrase.js";
 import { access } from "node:fs/promises";
 import { constants } from "node:fs";
@@ -356,13 +356,16 @@ async function revokeOAuthToken(
 
 async function loginToCmIdLocked(json = false): Promise<void> {
   const { issuer, clientId, scopes } = await getSettings();
-  try {
-    await access(getVaultPath(), constants.F_OK);
-    throw new CliError("A local CM ID session already exists. Log out with its matching profile before starting a new login, so its refresh token is not orphaned.", 2);
-  } catch (error) {
-    if (error instanceof CliError) throw error;
-    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
-  }
+  const generation = await withVaultLock(async () => {
+    try {
+      await access(getVaultPath(), constants.F_OK);
+      throw new CliError("A local CM ID session already exists. Log out with its matching profile before starting a new login, so its refresh token is not orphaned.", 2);
+    } catch (error) {
+      if (error instanceof CliError) throw error;
+      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
+    }
+    return advanceAuthGeneration();
+  });
   const passphrase = await resolveVaultPassphrase(true);
   const metadata = await discover(issuer);
   debug("Requesting OAuth Device Authorization code");
@@ -378,7 +381,19 @@ async function loginToCmIdLocked(json = false): Promise<void> {
   try {
     identity = await verifyIdToken(tokenResponse.id_token, metadata, clientId);
     const tokens: StoredTokens = { ...toStoredTokens(tokenResponse), issuer, client_id: clientId, identity };
-    await saveTokens(tokens, passphrase);
+    await withVaultLock(async () => {
+      if (await readAuthGeneration() !== generation) {
+        throw new CliError("This CM ID login attempt was canceled or superseded by another login/logout operation.", 2);
+      }
+      try {
+        await access(getVaultPath(), constants.F_OK);
+        throw new CliError("Another CM ID login completed while this authorization was pending. The new session was preserved.", 2);
+      } catch (error) {
+        if (error instanceof CliError) throw error;
+        if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
+      }
+      await saveTokens(tokens, passphrase);
+    });
   } catch (error) {
     try {
       await revokeOAuthToken(
@@ -400,7 +415,7 @@ async function loginToCmIdLocked(json = false): Promise<void> {
 }
 
 export async function loginToCmId(json = false): Promise<void> {
-  return withVaultLock(() => loginToCmIdLocked(json));
+  return loginToCmIdLocked(json);
 }
 
 async function readLocalSession(passphrase: string): Promise<StoredTokens> {
@@ -467,6 +482,7 @@ export function assertVaultMatchesProfile(stored: StoredTokens, issuer: string, 
 }
 
 async function logoutFromCmIdLocked(json = false, localOnly = false): Promise<void> {
+  await advanceAuthGeneration();
   if (localOnly) {
     await deleteVault();
     writeOutput(json ? { loggedOut: true, localOnly: true, remoteRevoked: false } : "Local CM ID session removed. Remote token revocation was not requested.", { json });
