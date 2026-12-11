@@ -43,6 +43,13 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Install matching Vitest V8 coverage provider
+        if: matrix.node-version == 22
+        run: |
+          npm install --prefix "$RUNNER_TEMP/vitest-coverage" --no-save --package-lock=false @vitest/coverage-v8@4.1.12
+          mkdir -p node_modules/@vitest
+          ln -s "$RUNNER_TEMP/vitest-coverage/node_modules/@vitest/coverage-v8" node_modules/@vitest/coverage-v8
+
       - name: Verify generated API catalog
         run: pnpm api:sync:check
 
@@ -52,8 +59,13 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
-      - name: Tests with coverage
-        run: npx --yes c8@10.1.3 --extension=.js --extension=.cjs --extension=.mjs --extension=.ts --extension=.tsx --reporter=lcov --reporter=text --all --include='src/**' --exclude='**/*.d.ts' pnpm test
+      - name: Tests with coverage (Node.js 22)
+        if: matrix.node-version == 22
+        run: pnpm test --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reporter=text --coverage.reportsDirectory=coverage --coverage.include='src/**'
+
+      - name: Tests
+        if: matrix.node-version != 22
+        run: pnpm test
 
       - name: Upload coverage to Coveralls
         if: matrix.node-version == 22
