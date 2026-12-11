@@ -45,7 +45,7 @@ describe("OpenAPI-generated public API CLI catalog", () => {
     expect(parseServicePageMetadata(secondPage, 2, 100)).toMatchObject({ totalCount: 150, totalPages: 2, hasNext: false });
     expect(() => parseServicePageMetadata(new Headers({
       "X-Page": "2", "X-Per-Page": "100", "X-Total-Count": "151",
-      "X-Total-Pages": "2", "X-Has-Next-Page": "false",
+      "X-Total-Pages": "3", "X-Has-Next-Page": "false",
     }), 2, 100)).toThrow(/pagination metadata changed/);
   });
 
