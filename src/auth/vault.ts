@@ -49,20 +49,20 @@ export async function readAuthGeneration(path = `${getVaultPath()}.generation.js
 }
 
 export async function advanceAuthGeneration(path = `${getVaultPath()}.generation.json`): Promise<number> {
-  const current = await readAuthGeneration(path);
-  if (current >= Number.MAX_SAFE_INTEGER) throw new CliError("The CM ID login generation counter is exhausted.", 2);
-  const next = current + 1;
-  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
-  const temporaryPath = `${path}.${process.pid}.${randomUUID()}.tmp`;
-  try {
-    await writeFile(temporaryPath, `${JSON.stringify({ generation: next })}\\n`, {
-      encoding: "utf8", mode: 0o600, flag: "wx",
-    });
-    await rename(temporaryPath, path);
-  } finally {
-    await unlink(temporaryPath).catch(() => undefined);
-  }
-  return next;
+  return withFileLock(async () => {
+    const current = await readAuthGeneration(path);
+    if (current >= Number.MAX_SAFE_INTEGER) throw new CliError("The CM ID login generation counter is exhausted.", 2);
+    const next = current + 1;
+    await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+    const temporaryPath = `${path}.${process.pid}.${randomUUID()}.tmp`;
+    try {
+      await writeFile(temporaryPath, JSON.stringify({ generation: next }) + "\n", { encoding: "utf8", mode: 0o600, flag: "wx" });
+      await rename(temporaryPath, path);
+    } finally {
+      await unlink(temporaryPath).catch(() => undefined);
+    }
+    return next;
+  }, path, "login generation");
 }
 
 

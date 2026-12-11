@@ -26,7 +26,13 @@ describe("CM ID token revocation", () => {
   });
 
   it("preserves the local session when the issuer has no revocation endpoint", async () => {
-    await expect(revokeOAuthToken({}, "cli-client", "refresh-token", "refresh_token"))
+    const metadataWithoutRevocation = {
+      issuer: "https://id.example.invalid",
+      token_endpoint: "https://id.example.invalid/oauth/token",
+      jwks_uri: "https://id.example.invalid/.well-known/jwks.json",
+      userinfo_endpoint: "https://id.example.invalid/oauth/userinfo",
+    } as Parameters<typeof revokeOAuthToken>[0];
+    await expect(revokeOAuthToken(metadataWithoutRevocation, "cli-client", "refresh-token", "refresh_token"))
       .rejects.toThrow(/does not publish a revocation endpoint/);
   });
 

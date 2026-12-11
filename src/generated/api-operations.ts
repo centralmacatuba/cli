@@ -317,13 +317,13 @@ export const API_COMMANDS = [
     "httpMethod": "GET",
     "command": "links verify",
     "summary": "verificar",
-    "description": "Consulta links públicos ativos ou consulta um link por ID. A função `pendentes` não é exposta pela SDK até que a autorização desse modo seja confirmada na API.",
+    "description": "Consulta links públicos. A função pendentes pode conter dados operacionais; seu acesso público deve ser revisado.",
     "parameters": [
       {
         "name": "funcao",
         "in": "query",
         "required": false,
-        "description": "Escolhe entre a lista de links ativos ou a consulta de um link por ID. Solicitações pendentes não fazem parte da interface pública da SDK.",
+        "description": "Escolhe entre a lista de links ativos, um link por ID ou as solicitações pendentes.",
         "type": "string"
       },
       {
@@ -538,13 +538,13 @@ export const API_COMMANDS = [
     "httpMethod": "GET",
     "command": "paginas search",
     "summary": "pesquisar",
-    "description": "Pesquisa páginas por título ou slug. O schema declara `q` opcional, mas a implementação observada retorna erro quando `q` está ausente ou vazio. page e limit controlam a paginação.",
+    "description": "Pesquisa páginas por título ou slug. q é obrigatório e não pode ser vazio. page e limit controlam a paginação.",
     "parameters": [
       {
         "name": "q",
         "in": "query",
         "required": false,
-        "description": "Termo de pesquisa. O schema declara o parâmetro opcional; a implementação observada exige um valor não vazio.",
+        "description": "",
         "type": "string"
       },
       {
@@ -1041,7 +1041,14 @@ export const API_COMMANDS = [
         "name": "source",
         "in": "query",
         "required": false,
-        "description": "Filtra os registros pela origem (source) armazenada no banco.",
+        "description": "Filtra os registros pela origem (source) armazenada no banco. Prefira o alias `provedor`; se ambos forem informados, precisam concordar.",
+        "type": "string"
+      },
+      {
+        "name": "provedor",
+        "in": "query",
+        "required": false,
+        "description": "Alias amigável de `source`: filtra pelo provedor meteorológico (openweathermap, weatherapi, visualcrossing, tomorrowio, meteostat ou inmet). `todos` significa sem filtro de provedor. Valor fora da lista, ou combinação conflitante com `source`, retorna HTTP 400.",
         "type": "string"
       },
       {

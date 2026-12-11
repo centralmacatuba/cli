@@ -85,7 +85,7 @@ export async function validateConfigFile(path = getConfigPath()): Promise<Config
     }
     const sensitiveValues = Object.entries(parsed.profiles).flatMap(([profile, values]) =>
       Object.entries(values).filter(([, value]) => isSensitiveConfigValue(value))
-        .map(([key]) => \`Potential secret value in profile "\${profile}" at key "\${key}".\`));
+        .map(([key]) => 'Potential secret value in profile "' + profile + '" at key "' + key + '".'));
     return {
       path, exists: true, valid: sensitiveValues.length === 0, activeProfile: parsed.activeProfile,
       profileCount: Object.keys(parsed.profiles).length, issues: sensitiveValues,
@@ -113,7 +113,7 @@ export async function ensureConfigFile(path = getConfigPath()): Promise<boolean>
 
     const temporaryPath = `${path}.${process.pid}.${randomUUID()}.tmp`;
     try {
-      await writeFile(temporaryPath, `${JSON.stringify(DEFAULT_CONFIG, null, 2)}\\n`, {
+      await writeFile(temporaryPath, JSON.stringify(DEFAULT_CONFIG, null, 2) + "\n", {
         encoding: "utf8", mode: 0o600, flag: "wx",
       });
       await link(temporaryPath, path);
@@ -127,6 +127,57 @@ export async function ensureConfigFile(path = getConfigPath()): Promise<boolean>
   }, path, "configuration");
 }
 
+async function writeConfigUnlocked(config: CliConfig, path: string, preserveProfile: boolean): Promise<CliConfig> {
+  if (!isCliConfig(config)) throw new Error("Invalid structure in configuration file.");
+  const next: CliConfig = {
+    activeProfile: config.activeProfile,
+    ...(config.language === undefined ? {} : { language: config.language }),
+    profiles: Object.fromEntries(Object.entries(config.profiles).map(([name, values]) => [name, { ...values }])),
+  };
+  if (preserveProfile) {
+    try {
+      const persisted = JSON.parse(await readFile(path, "utf8")) as unknown;
+      if (isCliConfig(persisted) && Object.hasOwn(next.profiles, persisted.activeProfile)) {
+        next.activeProfile = persisted.activeProfile;
+      }
+    } catch (error) {
+      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
+    }
+  }
+  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+  const temporaryPath = `${path}.${process.pid}.${randomUUID()}.tmp`;
+  try {
+    await writeFile(temporaryPath, JSON.stringify(next, null, 2) + "\n", { encoding: "utf8", mode: 0o600, flag: "wx" });
+    await rename(temporaryPath, path);
+    return next;
+  } finally {
+    await unlink(temporaryPath).catch(() => undefined);
+  }
+}
+
+export async function readConfig(path = getConfigPath()): Promise<CliConfig> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(await readFile(path, "utf8"));
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+      return applyProfileOverride({ ...DEFAULT_CONFIG, profiles: { default: {} } });
+    }
+    throw new Error("Invalid configuration file.", { cause: error });
+  }
+  if (!isCliConfig(parsed)) throw new Error("Invalid structure in configuration file.");
+  const config = parsed as CliConfig;
+  return applyProfileOverride({
+    activeProfile: config.activeProfile,
+    ...(config.language === undefined ? {} : { language: config.language }),
+    profiles: Object.fromEntries(Object.entries(config.profiles).map(([name, values]) => [name, { ...values }])),
+  });
+}
+
+export async function writeConfig(config: CliConfig, path = getConfigPath(), preserveProfile = true): Promise<CliConfig> {
+  return withFileLock(() => writeConfigUnlocked(config, path, preserveProfile), path, "configuration");
+}
+
 export async function updateConfig(
   mutate: (config: CliConfig) => CliConfig | Promise<CliConfig>,
   preserveProfile = true,
@@ -135,8 +186,7 @@ export async function updateConfig(
   return withFileLock(async () => {
     const latest = await readConfig(path);
     const updated = await mutate(latest);
-    await writeConfig(updated, path, preserveProfile);
-    return updated;
+    return writeConfigUnlocked(updated, path, preserveProfile);
   }, path, "configuration");
 }
 
