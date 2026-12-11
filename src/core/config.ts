@@ -85,7 +85,7 @@ export async function validateConfigFile(path = getConfigPath()): Promise<Config
     }
     const sensitiveValues = Object.entries(parsed.profiles).flatMap(([profile, values]) =>
       Object.entries(values).filter(([, value]) => isSensitiveConfigValue(value))
-        .map(([key]) => \`Potential secret value in profile "\${profile}" at key "\${key}".\`));
+        .map(([key]) => 'Potential secret value in profile "' + profile + '" at key "' + key + '".'));
     return {
       path, exists: true, valid: sensitiveValues.length === 0, activeProfile: parsed.activeProfile,
       profileCount: Object.keys(parsed.profiles).length, issues: sensitiveValues,
