@@ -128,7 +128,7 @@ export async function ensureConfigFile(path = getConfigPath()): Promise<boolean>
 }
 
 async function writeConfigUnlocked(config: CliConfig, path: string, preserveProfile: boolean): Promise<CliConfig> {
-  if (!isCliConfig(config)) throw new Error("Invalid configuration structure.");
+  if (!isCliConfig(config)) throw new Error("Invalid structure in configuration file.");
   const next: CliConfig = {
     activeProfile: config.activeProfile,
     ...(config.language === undefined ? {} : { language: config.language }),
@@ -165,7 +165,7 @@ export async function readConfig(path = getConfigPath()): Promise<CliConfig> {
     }
     throw new Error("Invalid configuration file.", { cause: error });
   }
-  if (!isCliConfig(parsed)) throw new Error("Invalid configuration structure.");
+  if (!isCliConfig(parsed)) throw new Error("Invalid structure in configuration file.");
   const config = parsed as CliConfig;
   return applyProfileOverride({
     activeProfile: config.activeProfile,
