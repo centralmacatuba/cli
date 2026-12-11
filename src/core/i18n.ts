@@ -167,7 +167,7 @@ const ptPatterns: Array<[RegExp, string]> = [
   [/^CM ID token revocation failed with HTTP (\d+)\. The encrypted session remains pending; retry id logout or use --local-only\.$/, "A revogação do token CM ID falhou com HTTP $1. A sessão criptografada permanece pendente; tente id logout novamente ou use --local-only."],
   [/^The CM ID vault has no token available for revocation\. The local session remains pending\.$/, "O cofre CM ID não possui um token disponível para revogação. A sessão local permanece pendente."],
   [/^CM ID login failed after tokens were issued, and remote revocation could not be confirmed\. The provider may keep the session active until it expires\.$/, "O login CM ID falhou após a emissão dos tokens e não foi possível confirmar a revogação remota. O provedor pode manter a sessão ativa até o vencimento."],
-  [/^This CM ID login attempt was canceled or superseded by another login/logout operation\.$/, "Esta tentativa de login CM ID foi cancelada ou substituída por outra operação de login/logout."],
+  [/^This CM ID login attempt was canceled or superseded by another login\\/logout operation\.$/, "Esta tentativa de login CM ID foi cancelada ou substituída por outra operação de login/logout."],
   [/^Another CM ID login completed while this authorization was pending\. The new session was preserved\.$/, "Outro login CM ID foi concluído enquanto esta autorização estava pendente. A nova sessão foi preservada."],
   [/^The CM ID login generation file is invalid\.$/, "O arquivo de geração de login CM ID é inválido."],
   [/^Timed out waiting for the (.+) lock\.$/, "Tempo limite aguardando o bloqueio de $1."],
