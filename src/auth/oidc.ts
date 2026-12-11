@@ -56,7 +56,7 @@ interface Identity {
 }
 
 export function validateIssuerOrigin(value: string, allowCustomIssuer = false): string {
-  if (/[\\u0000-\\u001F\\u007F-\\u009F]/.test(value)) throw new CliError("The CM ID issuer URL contains terminal control characters.", 2);
+  if (/[\u0000-\u001F\u007F-\u009F]/.test(value)) throw new CliError("The CM ID issuer URL contains terminal control characters.", 2);
   let parsed: URL;
   try { parsed = new URL(value); } catch { throw new CliError("The configured CM ID issuer URL is invalid.", 2); }
   const issuer = value.replace(/\/+$/, "");
