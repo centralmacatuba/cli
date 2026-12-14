@@ -6,8 +6,8 @@ Este documento registra dependências de outros repositórios que condicionam a 
 
 - Repositório: `centralmacatuba/api-sdk`.
 - Pacote definido pelo SDK: `@centralmacatuba/api` (não `@centralmacatuba/api-sdk`).
-- A implementação do SDK está no PR #1 e a publicação no npm ainda não está disponível.
-- A CLI carrega o SDK dinamicamente enquanto o pacote não está publicado e valida em runtime que os métodos do SDK correspondem a todas as operações GET do catálogo OpenAPI gerado.
+- O SDK `@centralmacatuba/api@0.1.0` está publicado no npm (desde 2026-12-14) e a CLI o declara como dependência normal (`^0.1.0`).
+- A CLI carrega o SDK da sua própria árvore de dependências (com fallback para o prefixo global) e valida em runtime que os métodos do SDK correspondem a todas as operações GET do catálogo OpenAPI gerado.
 - O catálogo da CLI é gerado de `openapi/openapi.json` do SDK; namespaces, métodos, paths, operationIds e parâmetros não são mantidos em uma lista manual separada. `pnpm api:sync` atualiza o catálogo e `pnpm api:sync:check` verifica drift.
 - A geração transforma os segmentos de rota em namespaces e converte ações conhecidas em aliases estáveis em inglês (`verificar` → `verify`, `pesquisar` → `search`, `gerar` → `generate`); aliases e handlers especiais permanecem na camada CLI.
 - A cobertura inclui recursos aninhados de `servicos.cursos`, `servicos.docs`, `servicos.jogos`, `servicos.streaming` e `servicos.streaming.live`.
@@ -15,13 +15,11 @@ Este documento registra dependências de outros repositórios que condicionam a 
 - A geração de calendário aceita JSON, PDF e PNG; arquivos binários são gravados localmente.
 - O comando SOS só envia o cabeçalho de consentimento de notificações quando `--notifications-granted` é informado explicitamente.
 - Não existe uma segunda implementação HTTP dos endpoints na CLI: as chamadas são delegadas aos recursos do SDK.
-- Decisão de arquitetura: quando o SDK estiver publicado, `@centralmacatuba/api` deve ser uma dependência normal de `@centralmacatuba/cli`, não uma `peerDependency`. Os comandos da API fazem parte da funcionalidade da CLI e não devem exigir instalação manual adicional.
-- Até a publicação do SDK, os comandos `centralmacatuba api` exigem que o pacote esteja instalado no mesmo ambiente global/local da CLI.
-
-Após a publicação do SDK, a dependência será adicionada a `dependencies` no manifesto da CLI. Durante a transição, ambos podem ser instalados no mesmo prefixo:
+- Decisão de arquitetura: `@centralmacatuba/api` é uma dependência normal de `@centralmacatuba/cli`, não uma `peerDependency`. Os comandos da API fazem parte da funcionalidade da CLI e não exigem instalação manual adicional.
+- Os comandos `centralmacatuba api` funcionam a partir de uma instalação simples da CLI.
 
 ```sh
-npm install --global @centralmacatuba/cli @centralmacatuba/api
+npm install --global @centralmacatuba/cli
 ```
 
 ## CM ID

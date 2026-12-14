@@ -77,6 +77,6 @@ describe("OpenAPI-generated public API CLI catalog", () => {
       .toContainEqual(expect.objectContaining({ name: "X-CM-SOS-PERMISSION", in: "header", required: false }));
     expect(API_COMMANDS.find((item) => item.operationId === "redicionador_verificar")?.parameters
       .filter((parameter) => parameter.required).map((parameter) => parameter.name).sort())
-      .toEqual(["host", "url"]);
+      .toEqual(["url"]);
   });
 });

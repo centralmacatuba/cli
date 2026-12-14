@@ -2,7 +2,7 @@ import { Command } from "commander";
 import { spawnSync } from "node:child_process";
 import packageJson from "../../package.json" with { type: "json" };
 import { sanitizeTerminalText, writeOutput } from "../core/output.js";
-import { getCurrentLanguage } from "../core/i18n.js";
+import { getCurrentLanguage, t } from "../core/i18n.js";
 import { CliError } from "../core/errors.js";
 
 const PACKAGE = "@centralmacatuba/cli";
@@ -85,8 +85,8 @@ async function installLatest(manager: string, json: boolean): Promise<void> {
   if (result.error) throw result.error;
   if (result.status !== 0) {
     const diagnostic = [result.stderr, result.stdout].map((value) => String(value ?? "").trim())
-      .filter(Boolean).join("\\n").slice(0, 4_000);
-    if (json && diagnostic) process.stderr.write(`${sanitizeTerminalText(diagnostic)}\\n`);
+      .filter(Boolean).join("\n").slice(0, 4_000);
+    if (json && diagnostic) process.stderr.write(`${sanitizeTerminalText(diagnostic)}\n`);
     const message = getCurrentLanguage() === "pt-BR"
       ? `O gerenciador ${manager} encerrou com código ${result.status}.`
       : `${manager} exited with code ${result.status}.`;
@@ -97,8 +97,8 @@ async function installLatest(manager: string, json: boolean): Promise<void> {
 }
 
 export function registerUpdateCommands(program: Command): void {
-  const update = program.command("update").description("verificar ou instalar atualizações da CLI");
-  update.command("check").description("consultar a versão publicada no npm")
+  const update = program.command("update").description(t("update.description"));
+  update.command("check").description(t("update.check"))
     .action(async () => {
       const report = await checkLatest();
       const json = Boolean(update.optsWithGlobals().json);
@@ -110,11 +110,11 @@ export function registerUpdateCommands(program: Command): void {
           : (pt ? `A CLI já está na versão mais recente (${report.current}).` : `The CLI is up to date (${report.current}).`);
       writeOutput(json ? report : message, { json });
     });
-  update.command("install").description("instalar a versão mais recente publicada")
-    .option("--manager <manager>", "npm ou pnpm", "npm")
+  update.command("install").description(t("update.install"))
+    .option("--manager <manager>", t("update.manager"), "npm")
     .action(async (options: { manager: string }) => installLatest(options.manager, Boolean(update.optsWithGlobals().json)));
 
-  program.command("self-update").description("atalho para instalar a versão mais recente da CLI")
-    .option("--manager <manager>", "npm ou pnpm", "npm")
+  program.command("self-update").description(t("selfUpdate.description"))
+    .option("--manager <manager>", t("update.manager"), "npm")
     .action(async (options: { manager: string }) => installLatest(options.manager, Boolean(program.optsWithGlobals().json)));
 }

@@ -317,13 +317,13 @@ export const API_COMMANDS = [
     "httpMethod": "GET",
     "command": "links verify",
     "summary": "verificar",
-    "description": "Consulta links públicos. A função pendentes pode conter dados operacionais; seu acesso público deve ser revisado.",
+    "description": "Consulta links públicos. Somente funcao=tudo e funcao=uma são públicos; as solicitações pendentes de moderação não são expostas pela API pública.",
     "parameters": [
       {
         "name": "funcao",
         "in": "query",
         "required": false,
-        "description": "Escolhe entre a lista de links ativos, um link por ID ou as solicitações pendentes.",
+        "description": "Escolhe entre a lista de links ou um link por ID. Solicitações pendentes não fazem parte da API pública.",
         "type": "string"
       },
       {
@@ -596,14 +596,14 @@ export const API_COMMANDS = [
         "name": "url",
         "in": "query",
         "required": true,
-        "description": "",
+        "description": "Slug do redirecionamento (identificador cadastrado), não uma URL completa.",
         "type": "string"
       },
       {
         "name": "host",
         "in": "query",
-        "required": true,
-        "description": "Host original da página que iniciou o redirecionamento.",
+        "required": false,
+        "description": "Host original da página que iniciou o redirecionamento. Só é validado quando o slug existe: nesse caso é obrigatório e deve ser um host centralmacatuba.qzz.io ou centralmacatuba.dpdns.org (400 invalid_host se ausente ou inválido), mesmo quando o redirecionamento é allowed_all. Se o slug não existir, a resposta é exists=false sem validar o host.",
         "type": "string"
       }
     ]
@@ -984,15 +984,7 @@ export const API_COMMANDS = [
     "command": "servicos streaming live verify",
     "summary": "streaming / live / verificar",
     "description": "Consulta informações do streaming ao vivo.",
-    "parameters": [
-      {
-        "name": "funcao",
-        "in": "query",
-        "required": false,
-        "description": "",
-        "type": "string"
-      }
-    ]
+    "parameters": []
   },
   {
     "operationId": "sos_listar_alertas",
@@ -1048,7 +1040,7 @@ export const API_COMMANDS = [
         "name": "provedor",
         "in": "query",
         "required": false,
-        "description": "Alias amigável de `source`: filtra pelo provedor meteorológico (openweathermap, weatherapi, visualcrossing, tomorrowio, meteostat ou inmet). `todos` significa sem filtro de provedor. Valor fora da lista, ou combinação conflitante com `source`, retorna HTTP 400.",
+        "description": "Alias amigável de `source`: filtra pelo provedor meteorológico (openweathermap, weatherapi, visualcrossing, tomorrowio, meteostat ou inmet). `todos` significa sem filtro de provedor. A caixa não é significativa (`provedor=INMET` e `source=inmet` concordam). Valor fora da lista, ou combinação conflitante com `source`, retorna HTTP 400.",
         "type": "string"
       },
       {

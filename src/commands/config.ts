@@ -49,11 +49,12 @@ export async function listConfig(json = false, allProfiles = false): Promise<voi
 
 export async function validateConfig(json = false): Promise<void> {
   const report = await validateConfigFile();
+  const pt = getCurrentLanguage() === "pt-BR";
   writeOutput(json ? report : [
-    `Configuração: ${report.valid ? "válida" : "inválida"}`,
-    `Arquivo: ${report.path}`,
-    `Existe: ${report.exists ? "sim" : "não (serão usados os padrões)" }`,
-    `Perfis: ${report.profileCount}`,
+    `${pt ? "Configuração" : "Configuration"}: ${report.valid ? (pt ? "válida" : "valid") : (pt ? "inválida" : "invalid")}`,
+    `${pt ? "Arquivo" : "File"}: ${report.path}`,
+    `${pt ? "Existe" : "Exists"}: ${report.exists ? (pt ? "sim" : "yes") : (pt ? "não (serão usados os padrões)" : "no (defaults will be used)")}`,
+    `${pt ? "Perfis" : "Profiles"}: ${report.profileCount}`,
     ...report.issues.map((issue) => `- ${issue}`),
   ].join("\n"), { json });
   if (!report.valid) process.exitCode = 1;

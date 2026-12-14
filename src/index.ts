@@ -38,7 +38,7 @@ program
   .option("--no-color", t("option.noColor"));
 
 
-program.command("version").description("mostrar a versão instalada da CLI")
+program.command("version").description(t("version.description"))
   .action(() => { writeOutput(program.opts().json ? { name: packageJson.name, version } : version, { json: Boolean(program.opts().json) }); });
 
 program.hook("preAction", (command) => {
@@ -191,7 +191,7 @@ services.command("search")
   .action(async (term: string, options: { param?: string[]; output?: string }) => { await apiRequest("servicos", "pesquisar", { q: term, ...parseParams(options.param) }, program.opts().json, {}, options.output); });
 
 program.command("doctor").description(t("doctor.description"))
-  .option("--fix", "aplicar reparos locais seguros (criar configuração ausente)")
+  .option("--fix", t("doctor.fix"))
   .action(async (options: { fix?: boolean }) => runDoctor(Boolean(program.opts().json), options.fix === true));
 
 const config = program.command("config").description(t("config.description"));

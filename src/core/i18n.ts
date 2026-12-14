@@ -72,6 +72,14 @@ const messages: Record<CliLanguage, Record<string, string>> = {
     "examples.sos": "listar alertas SOS com consentimento explícito",
     "examples.id": "entrar no CM ID",
     "examples.config": "exibir o caminho da configuração",
+    "version.description": "mostrar a versão instalada da CLI",
+    "doctor.fix": "aplicar reparos locais seguros (criar configuração ausente)",
+    "completion.description": "gerar autocompletar contextual para o shell",
+    "update.description": "verificar ou instalar atualizações da CLI",
+    "update.check": "consultar a versão publicada no npm",
+    "update.install": "instalar a versão mais recente publicada",
+    "update.manager": "npm ou pnpm",
+    "selfUpdate.description": "atalho para instalar a versão mais recente da CLI",
   },
   en: {
     "cli.description": "Command-line interface for the independent Central Macatuba project",
@@ -142,21 +150,29 @@ const messages: Record<CliLanguage, Record<string, string>> = {
     "examples.sos": "list SOS alerts with explicit consent",
     "examples.id": "sign in to CM ID",
     "examples.config": "print the configuration path",
+    "version.description": "show the installed CLI version",
+    "doctor.fix": "apply safe local repairs (create a missing configuration)",
+    "completion.description": "generate contextual shell completion",
+    "update.description": "check for or install CLI updates",
+    "update.check": "check the version published on npm",
+    "update.install": "install the latest published version",
+    "update.manager": "npm or pnpm",
+    "selfUpdate.description": "shortcut to install the latest CLI version",
   },
 };
 
 let currentLanguage: CliLanguage = "pt-BR";
 
-const ptPatterns: Array<[RegExp, string]> = [
+const ptPatterns: Array<[RegExp, string | ((...args: string[]) => string)]> = [
   [/^Error: /, "Erro: "],
-  [/^The public API SDK is not installed/, "O SDK público da API não está instalado. Instale @centralmacatuba/api junto à CLI quando a versão npm estiver disponível."],
+  [/^The public API SDK is not installed/, "O SDK público da API não está instalado. Reinstale a CLI para restaurar a dependência @centralmacatuba/api."],
   [/^The installed public API SDK does not export a valid CentralMacatubaSDK constructor\.$/, "O SDK público da API instalado não exporta um construtor CentralMacatubaSDK válido."],
   [/^Custom CM ID issuers are disabled\. Set id\.allowCustomIssuer=true in the active profile only if you explicitly trust that issuer\.$/, "Emissores personalizados do CM ID estão desabilitados. Defina id.allowCustomIssuer=true no perfil ativo somente se confiar explicitamente nesse emissor."],
   [/^The CM ID issuer must be an HTTPS origin without credentials, path, query or fragment\.$/, "O emissor do CM ID deve ser uma origem HTTPS sem credenciais, caminho, query ou fragmento."],
   [/^CM ID logout is pending\..*$/, "O logout do CM ID está pendente. Execute id logout novamente para concluir a limpeza local e tentar a revogação remota."],
   [/^Local CM ID session removed\. Remote token revocation was not requested\.$/, "A sessão local do CM ID foi removida. A revogação remota do token não foi solicitada."],
   [/^API operation is not present in the generated OpenAPI catalog: (.+)$/, "A operação da API não existe no catálogo OpenAPI gerado: $1."],
-  [/^The public API SDK is not installed\. Install .* in the current project or globally with the same package manager prefix as the CLI\.$/, "O SDK público da API não está instalado. Instale @centralmacatuba/api junto com a CLI quando a versão npm estiver disponível."],
+  [/^The public API SDK is not installed\. Install .* in the current project or globally with the same package manager prefix as the CLI\.$/, "O SDK público da API não está instalado. Reinstale a CLI para restaurar a dependência @centralmacatuba/api."],
   [/^The installed public API SDK does not export a valid CentralMacatubaSDK constructor\.$/, "O SDK público da API instalado não exporta um construtor CentralMacatubaSDK válido."],
   [/^The installed .* SDK lacks requestWithMetadata pagination support\. Update the SDK to the version matching the CLI contract\.$/, "O SDK @centralmacatuba/api instalado não oferece suporte à paginação requestWithMetadata. Atualize-o para a versão compatível com o contrato da CLI."],
   [/^The CM ID issuer does not publish a revocation endpoint\. The local session was preserved; use id logout --local-only only if you accept that remote tokens may remain active\.$/, "O emissor CM ID não publica um endpoint de revogação. A sessão local foi preservada; use id logout --local-only somente se aceitar que os tokens remotos podem continuar ativos."],
@@ -191,6 +207,9 @@ const ptPatterns: Array<[RegExp, string]> = [
   [/^Refresh token available\.$/, "Refresh token disponível."],
   [/^Refresh token unavailable\.$/, "Refresh token indisponível."],
   [/^OIDC discovery and local CM ID settings are valid\.$/, "Discovery OIDC e configuração local do CM ID válidos."],
+  [/^Token: (available|unavailable) · JWKS: (available|unavailable) · UserInfo: (available|unavailable)$/, (_m, a, b, c) => `Token: ${a === "available" ? "disponível" : "indisponível"} · JWKS: ${b === "available" ? "disponível" : "indisponível"} · UserInfo: ${c === "available" ? "disponível" : "indisponível"}`],
+  [/^OAuth Device Authorization: advertised\.$/, "OAuth Device Authorization: anunciado."],
+  [/^OAuth Device Authorization: not advertised\.$/, "OAuth Device Authorization: não anunciado."],
   [/^OIDC discovery, token, JWKS and UserInfo endpoints are available\.$/, "Discovery OIDC, token, JWKS e UserInfo: disponíveis."],
   [/^Client ID registration and enablement cannot be verified through public discovery\.$/, "O cadastro e a habilitação do Client ID não são verificáveis pelo discovery público."],
   [/^CM ID UserInfo failed with HTTP (\d+)\. Run login again if the session was revoked\.$/, "A consulta UserInfo do CM ID falhou com HTTP $1. Faça login novamente se a sessão tiver sido revogada."],
@@ -257,7 +276,7 @@ export function translateText(message: string): string {
   );
   if (currentLanguage !== "pt-BR") return sanitize(message);
   for (const [pattern, replacement] of ptPatterns) {
-    if (pattern.test(message)) return sanitize(message.replace(pattern, replacement));
+    if (pattern.test(message)) return sanitize(message.replace(pattern, replacement as string));
   }
   return sanitize(message);
 }

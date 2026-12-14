@@ -67,7 +67,7 @@ async function loadApiSdk(): Promise<unknown> {
   }
 
   throw new CliError(
-    "The public API SDK is not installed. Install @centralmacatuba/api in the current project or globally with the same package manager prefix as the CLI.",
+    "The public API SDK (@centralmacatuba/api), a CLI dependency, could not be found. Reinstall @centralmacatuba/cli to restore it.",
     2,
   );
 }

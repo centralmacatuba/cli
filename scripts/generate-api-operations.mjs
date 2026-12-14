@@ -6,7 +6,6 @@ const outputPath = fileURLToPath(new URL("../src/generated/api-operations.ts", i
 const sources = [
   process.env.CM_API_OPENAPI_URL,
   "https://raw.githubusercontent.com/centralmacatuba/api-sdk/principal/openapi/openapi.json",
-  "https://raw.githubusercontent.com/centralmacatuba/api-sdk/feat/sdk-inicial/openapi/openapi.json",
 ].filter(Boolean);
 
 async function loadSpec() {

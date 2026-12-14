@@ -1,6 +1,7 @@
 import { Command } from "commander";
 import { writeOutput } from "../core/output.js";
 import { API_COMMANDS } from "../generated/api-operations.js";
+import { t } from "../core/i18n.js";
 
 const ROOT = ["language", "id", "api", "doctor", "config", "status", "monitor", "mcraft", "host", "wiki", "forum", "integrations", "completion", "update", "self-update", "version"];
 const VALUE_OPTIONS = ["--profile", "--group", "--filter", "--limit", "--q", "--software", "--cursor", "--category", "--prefix", "--tag", "--manager", "--output", "--param", "--format", "--year", "--service"];
@@ -236,7 +237,7 @@ export function generateCompletionScript(shell: string): string {
 }
 
 export function registerCompletionCommands(program: Command): void {
-  program.command("completion").description("gerar autocompletar contextual para o shell")
+  program.command("completion").description(t("completion.description"))
     .argument("<shell>", "bash, zsh, fish ou powershell")
     .action((shell: string) => {
       writeOutput(generateCompletionScript(shell), { json: false });

@@ -621,8 +621,8 @@ export async function verifyCmIdConfiguration(json = false): Promise<void> {
     translateText(valid ? "OIDC discovery and local CM ID settings are valid." : "One or more required OIDC endpoints are unavailable."),
     `Issuer: ${issuer}`,
     `Client ID: ${clientId}`,
-    `Token: ${token.reachable ? "disponível" : "indisponível"} · JWKS: ${jwks.reachable ? "disponível" : "indisponível"} · UserInfo: ${userinfo.reachable ? "disponível" : "indisponível"}`,
-    translateText(endpoints.deviceAuthorization ? "OAuth Device Authorization: anunciado." : "OAuth Device Authorization: não anunciado."),
+    translateText(`Token: ${token.reachable ? "available" : "unavailable"} · JWKS: ${jwks.reachable ? "available" : "unavailable"} · UserInfo: ${userinfo.reachable ? "available" : "unavailable"}`),
+    translateText(endpoints.deviceAuthorization ? "OAuth Device Authorization: advertised." : "OAuth Device Authorization: not advertised."),
     translateText("Client ID registration and enablement cannot be verified through public discovery."),
   ].join("\n"), { json });
   if (!valid) process.exitCode = 1;
