@@ -1,6 +1,6 @@
 {
   "name": "@centralmacatuba/cli",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Official centralmacatuba command-line interface for the Central Macatuba ecosystem",
   "license": "MIT",
   "type": "module",

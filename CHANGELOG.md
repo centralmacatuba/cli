@@ -1,5 +1,11 @@
 # @centralmacatuba/cli
 
+## 0.1.1
+
+### Patch Changes
+
+- 30776fa: Atualiza dependências de runtime: commander 15.1.0 e @inquirer/prompts 9.0.0.
+
 ## 0.1.0
 
 ### Minor Changes
