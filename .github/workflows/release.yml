@@ -103,10 +103,10 @@ jobs:
         id: changesets
         uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
-          publish: pnpm release
-          commit: "chore: update package versions"
-          title: "chore: update package versions"
-          createGithubReleases: true
+          publish-script: pnpm release
+          commit-message: "chore: update package versions"
+          pr-title: "chore: update package versions"
+          create-github-releases: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
