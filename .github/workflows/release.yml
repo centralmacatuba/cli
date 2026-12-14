@@ -7,6 +7,7 @@ on:
   pull_request:
     branches:
       - principal
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -51,7 +52,7 @@ jobs:
         run: pnpm exec pkg-pr-new publish --previewVersion --commentWithSha --packageManager=pnpm --bin
 
   release:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/principal' && github.repository == 'centralmacatuba/cli' && vars.NPM_RELEASE_ENABLED == 'true'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/principal' && github.repository == 'centralmacatuba/cli' && vars.NPM_RELEASE_ENABLED == 'true'
     permissions:
       contents: write
       pull-requests: write
@@ -114,6 +115,7 @@ jobs:
       - name: Publish or reconcile GitHub Packages
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHANGESETS_PUBLISHED: ${{ steps.changesets.outputs.published }}
         shell: bash
         run: |
           set -euo pipefail
@@ -145,6 +147,23 @@ jobs:
             return 2
           }
 
+          # When Changesets only opened/updated the version PR, the current
+          # package.json version is not on npm yet: nothing to mirror. On a
+          # rerun after a successful publish (published=false but the version
+          # exists on npm) the reconcile below still runs.
+          if [[ "$CHANGESETS_PUBLISHED" != "true" ]]; then
+            if registry_has_version "$NPM_REGISTRY"; then
+              echo "${PACKAGE_NAME}@${PACKAGE_VERSION} already exists on npm; reconciling GitHub Packages."
+            else
+              result=$?
+              if [[ "$result" -eq 1 ]]; then
+                echo "${PACKAGE_NAME}@${PACKAGE_VERSION} is not on npm yet (version PR pending); skipping GitHub Packages mirror."
+                exit 0
+              fi
+              echo "::error::Could not verify ${PACKAGE_NAME}@${PACKAGE_VERSION} on npm."
+              exit "$result"
+            fi
+          fi
           # npm may accept a publish before its read API is fully propagated.
           npm_visible=false
           for attempt in $(seq 1 12); do
