@@ -84,10 +84,17 @@ async function getSettings(): Promise<{ issuer: string; clientId: string; scopes
 }
 
 export async function discoverOidcMetadata(issuer: string): Promise<OidcMetadata> {
-  debug(`Discovering OIDC metadata from ${issuer}`);
+  // Revalidate here so direct callers cannot bypass the issuer checks;
+  // the custom-issuer opt-in gate itself stays in getSettings().
+  const validatedIssuer = validateIssuerOrigin(issuer, true);
+  debug(`Discovering OIDC metadata from ${validatedIssuer}`);
   let response: Response;
   try {
-    response = await fetch(`${issuer}/.well-known/openid-configuration`, {
+    // False positive (SSRF): validatedIssuer is a pure HTTPS origin, a
+    // custom issuer requires the user's explicit opt-in, redirects are
+    // forbidden below and discovery endpoints are checked same-origin.
+    // nosemgrep
+    response = await fetch(`${validatedIssuer}/.well-known/openid-configuration`, {
       headers: { accept: "application/json" },
       redirect: "error",
       signal: AbortSignal.timeout(15_000),
@@ -107,7 +114,7 @@ export async function discoverOidcMetadata(issuer: string): Promise<OidcMetadata
   const metadata: unknown = await response.json().catch(() => null);
   if (!metadata || typeof metadata !== "object") throw new CliError("CM ID returned invalid discovery metadata.", 1);
   const value = metadata as OidcMetadata;
-  if (value.issuer !== issuer || !value.token_endpoint || !value.jwks_uri || !value.userinfo_endpoint) {
+  if (value.issuer !== validatedIssuer || !value.token_endpoint || !value.jwks_uri || !value.userinfo_endpoint) {
     throw new CliError("CM ID discovery metadata is incomplete or has an unexpected issuer.", 1);
   }
   const endpoints = [value.token_endpoint, value.jwks_uri, value.userinfo_endpoint,
@@ -115,7 +122,7 @@ export async function discoverOidcMetadata(issuer: string): Promise<OidcMetadata
   for (const endpoint of endpoints) {
     if (/[\\u0000-\\u001F\\u007F-\\u009F]/.test(endpoint)) throw new CliError("CM ID discovery returned an endpoint containing control characters.", 1);
     const url = new URL(endpoint);
-    if (url.protocol !== "https:" || url.origin !== issuer || url.username || url.password) {
+    if (url.protocol !== "https:" || url.origin !== validatedIssuer || url.username || url.password) {
       throw new CliError("CM ID discovery returned an endpoint outside the trusted HTTPS issuer origin.", 1);
     }
   }

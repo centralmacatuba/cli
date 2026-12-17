@@ -20,6 +20,22 @@ describe("CM ID default scopes", () => {
   });
 });
 
+describe("CM ID discovery issuer validation", () => {
+  it.each([
+    ["http://id.centralmacatuba.qzz.io", "plain HTTP"],
+    ["https://id.centralmacatuba.qzz.io/tenant", "a path"],
+    ["https://user:secret@id.centralmacatuba.qzz.io", "credentials"],
+  ])("rejects an issuer with %s (%s) before any fetch", async (badIssuer) => {
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(discoverOidcMetadata(badIssuer)).rejects.toThrow(
+      /HTTPS origin without credentials, path, query or fragment/,
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
 describe("CM ID discovery availability", () => {
   it("reports a clear unavailable message on network failure", async () => {
     vi.stubGlobal("fetch", vi.fn<typeof fetch>(async () => {
