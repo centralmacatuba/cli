@@ -11,7 +11,8 @@ import { constants } from "node:fs";
 import { getVaultPath } from "./vault.js";
 
 const DEFAULT_ISSUER = "https://id.centralmacatuba.qzz.io";
-export const DEFAULT_CLIENT_ID = "centralmacatuba-cli";
+// Registered CM ID client for the official CLI (public native client, device flow).
+export const DEFAULT_CLIENT_ID = "mBsfwLdpVGOtFgIKeRrAuTHhlGRzGgAN";
 export const DEFAULT_SCOPES = "openid profile offline_access";
 export const CM_ID_UNAVAILABLE_MESSAGE =
   "The CM ID is not available yet or is temporarily unavailable. Try again later.";

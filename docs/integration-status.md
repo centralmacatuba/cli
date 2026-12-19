@@ -27,8 +27,8 @@ npm install --global @centralmacatuba/cli
 - O provedor configura OAuth 2.0 Device Authorization e OIDC Discovery.
 - A CLI descobre os endpoints no documento `/.well-known/openid-configuration`; não codifica rotas de token ou device authorization.
 - A CLI não registra clientes OAuth dinamicamente.
-- A CLI usa `centralmacatuba-cli` como Client ID padrão. Um valor definido pelo usuário em `id.clientId` no perfil ativo substitui esse padrão.
-- O Client ID padrão precisa estar previamente registrado/habilitado na API Admin como cliente nativo com o grant Device Authorization; a CLI não cria registros OAuth automaticamente.
+- A CLI usa o Client ID gerado do cliente oficial registrado no CM ID (`mBsfwLdpVGOtFgIKeRrAuTHhlGRzGgAN`, cliente público nativo) como padrão; não há Client ID pré-definido. Um valor definido pelo usuário em `id.clientId` no perfil ativo substitui esse padrão.
+- O cliente oficial já está registrado no CM ID como cliente nativo com os grants Device Authorization e Refresh Token, escopos `openid profile offline_access` e subject pairwise; a CLI não cria registros OAuth automaticamente.
 - Para usar um cliente próprio: `centralmacatuba config set id.clientId <client-id>`. Para voltar ao padrão, remova `id.clientId` da configuração do perfil.
 - A CLI verifica assinatura EdDSA, issuer, audience, authorized party quando aplicável, expiração e correspondência do subject do UserInfo.
 - A sessão é guardada em um vault cifrado com AES-256-GCM e chave derivada por scrypt. A senha do vault não é salva.
