@@ -11,8 +11,11 @@ import { constants } from "node:fs";
 import { getVaultPath } from "./vault.js";
 
 const DEFAULT_ISSUER = "https://id.centralmacatuba.qzz.io";
-export const DEFAULT_CLIENT_ID = "centralmacatuba-cli";
-const DEFAULT_SCOPES = "openid profile email offline_access";
+// Registered CM ID client for the official CLI (public native client, device flow).
+export const DEFAULT_CLIENT_ID = "mBsfwLdpVGOtFgIKeRrAuTHhlGRzGgAN";
+export const DEFAULT_SCOPES = "openid profile offline_access";
+export const CM_ID_UNAVAILABLE_MESSAGE =
+  "The CM ID is not available yet or is temporarily unavailable. Try again later.";
 
 export function resolveClientId(configured?: string): string {
   return configured?.trim() || DEFAULT_CLIENT_ID;
@@ -81,18 +84,38 @@ async function getSettings(): Promise<{ issuer: string; clientId: string; scopes
   return { issuer, clientId, scopes };
 }
 
-async function discover(issuer: string): Promise<OidcMetadata> {
-  debug(`Discovering OIDC metadata from ${issuer}`);
-  const response = await fetch(`${issuer}/.well-known/openid-configuration`, {
-    headers: { accept: "application/json" },
-    redirect: "error",
-    signal: AbortSignal.timeout(15_000),
-  });
+export async function discoverOidcMetadata(issuer: string): Promise<OidcMetadata> {
+  // Revalidate here so direct callers cannot bypass the issuer checks;
+  // the custom-issuer opt-in gate itself stays in getSettings().
+  const validatedIssuer = validateIssuerOrigin(issuer, true);
+  debug(`Discovering OIDC metadata from ${validatedIssuer}`);
+  let response: Response;
+  try {
+    // False positive (SSRF): validatedIssuer is a pure HTTPS origin, a
+    // custom issuer requires the user's explicit opt-in, redirects are
+    // forbidden below and discovery endpoints are checked same-origin.
+    // nosemgrep
+    response = await fetch(`${validatedIssuer}/.well-known/openid-configuration`, {
+      headers: { accept: "application/json" },
+      redirect: "error",
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch {
+    // Network failure, DNS failure or timeout: the issuer is not reachable
+    // (for example, the CM ID has not been deployed yet). Report that
+    // clearly instead of surfacing a raw fetch error.
+    throw new CliError(CM_ID_UNAVAILABLE_MESSAGE, 1);
+  }
+  if (response.status === 404 || response.status >= 500) {
+    // 404: no issuer deployed at this origin yet. 5xx: includes the
+    // launch gate's 503 while the service is not open.
+    throw new CliError(CM_ID_UNAVAILABLE_MESSAGE, 1);
+  }
   if (!response.ok) throw new CliError(`CM ID discovery failed with HTTP ${response.status}.`, 1);
-  const metadata: unknown = await response.json();
+  const metadata: unknown = await response.json().catch(() => null);
   if (!metadata || typeof metadata !== "object") throw new CliError("CM ID returned invalid discovery metadata.", 1);
   const value = metadata as OidcMetadata;
-  if (value.issuer !== issuer || !value.token_endpoint || !value.jwks_uri || !value.userinfo_endpoint) {
+  if (value.issuer !== validatedIssuer || !value.token_endpoint || !value.jwks_uri || !value.userinfo_endpoint) {
     throw new CliError("CM ID discovery metadata is incomplete or has an unexpected issuer.", 1);
   }
   const endpoints = [value.token_endpoint, value.jwks_uri, value.userinfo_endpoint,
@@ -100,7 +123,7 @@ async function discover(issuer: string): Promise<OidcMetadata> {
   for (const endpoint of endpoints) {
     if (/[\\u0000-\\u001F\\u007F-\\u009F]/.test(endpoint)) throw new CliError("CM ID discovery returned an endpoint containing control characters.", 1);
     const url = new URL(endpoint);
-    if (url.protocol !== "https:" || url.origin !== issuer || url.username || url.password) {
+    if (url.protocol !== "https:" || url.origin !== validatedIssuer || url.username || url.password) {
       throw new CliError("CM ID discovery returned an endpoint outside the trusted HTTPS issuer origin.", 1);
     }
   }
@@ -183,6 +206,7 @@ async function requestDeviceCode(metadata: OidcMetadata, clientId: string, scope
     redirect: "error",
     signal: AbortSignal.timeout(15_000),
   });
+  if (response.status === 404 || response.status >= 500) throw new CliError(CM_ID_UNAVAILABLE_MESSAGE, 1);
   const data = await parseJson(response);
   if (!response.ok) throw new CliError("CM ID rejected the device authorization request. Check that this native client is enabled for the device grant.", 1);
   if (typeof data.device_code !== "string" || typeof data.user_code !== "string" ||
@@ -359,6 +383,9 @@ export async function revokeOAuthToken(
 
 async function loginToCmIdLocked(json = false): Promise<void> {
   const { issuer, clientId, scopes } = await getSettings();
+  // Confirm the issuer answers before asking for the vault passphrase, so an
+  // unavailable CM ID fails fast with a clear message.
+  const metadata = await discoverOidcMetadata(issuer);
   const generation = await withVaultLock(async () => {
     try {
       await access(getVaultPath(), constants.F_OK);
@@ -370,7 +397,6 @@ async function loginToCmIdLocked(json = false): Promise<void> {
     return advanceAuthGeneration();
   });
   const passphrase = await resolveVaultPassphrase(true);
-  const metadata = await discover(issuer);
   debug("Requesting OAuth Device Authorization code");
   const device = await requestDeviceCode(metadata, clientId, scopes);
   const verificationUrl = device.verification_uri_complete || device.verification_uri;
@@ -434,7 +460,7 @@ async function readLocalSession(passphrase: string): Promise<StoredTokens> {
 
 async function whoAmICmIdLocked(json = false): Promise<void> {
   const { issuer, clientId } = await getSettings();
-  const metadata = await discover(issuer);
+  const metadata = await discoverOidcMetadata(issuer);
   const passphrase = await resolveVaultPassphrase(false);
   const stored = await readLocalSession(passphrase);
   if (stored.issuer !== issuer || stored.client_id !== clientId) {
@@ -497,7 +523,7 @@ async function logoutFromCmIdLocked(json = false, localOnly = false): Promise<vo
   assertVaultMatchesProfile(stored, issuer, clientId);
 
   await saveTokens({ ...stored, logout_pending: true }, passphrase);
-  const metadata = await discover(issuer);
+  const metadata = await discoverOidcMetadata(issuer);
   const revocationToken = stored.refresh_token ?? stored.access_token;
   const tokenTypeHint = stored.refresh_token ? "refresh_token" : "access_token";
   if (!revocationToken) throw new CliError("The CM ID vault has no token available for revocation. The local session remains pending.", 2);
@@ -538,7 +564,7 @@ export async function statusCmId(json = false): Promise<void> {
       return;
     }
     const expired = stored.expires_at <= Date.now();
-    const identity = stored.identity ?? (expired ? undefined : await verifyIdToken(stored.id_token, await discover(issuer), clientId));
+    const identity = stored.identity ?? (expired ? undefined : await verifyIdToken(stored.id_token, await discoverOidcMetadata(issuer), clientId));
     const report = {
       configured: true,
       authenticated: !expired,
@@ -591,7 +617,7 @@ async function probeOidcEndpoint(endpoint: string): Promise<{ reachable: boolean
 
 export async function verifyCmIdConfiguration(json = false): Promise<void> {
   const { issuer, clientId, scopes } = await getSettings();
-  const metadata = await discover(issuer);
+  const metadata = await discoverOidcMetadata(issuer);
   const [token, jwks, userinfo] = await Promise.all([
     probeOidcEndpoint(metadata.token_endpoint),
     probeOidcEndpoint(metadata.jwks_uri),

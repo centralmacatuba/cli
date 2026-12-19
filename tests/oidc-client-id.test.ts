@@ -3,11 +3,11 @@ import type { StoredTokens } from "../src/auth/vault.js";
 import { assertVaultMatchesProfile, DEFAULT_CLIENT_ID, resolveClientId, validateIssuerOrigin } from "../src/auth/oidc.js";
 
 describe("CM ID client ID resolution", () => {
-  it("uses the predefined Central Macatuba CLI client by default", () => {
-    expect(DEFAULT_CLIENT_ID).toBe("centralmacatuba-cli");
-    expect(resolveClientId()).toBe("centralmacatuba-cli");
-    expect(resolveClientId("")).toBe("centralmacatuba-cli");
-    expect(resolveClientId("   ")).toBe("centralmacatuba-cli");
+  it("uses the registered Central Macatuba CLI client by default", () => {
+    expect(DEFAULT_CLIENT_ID).toBe("mBsfwLdpVGOtFgIKeRrAuTHhlGRzGgAN");
+    expect(resolveClientId()).toBe("mBsfwLdpVGOtFgIKeRrAuTHhlGRzGgAN");
+    expect(resolveClientId("")).toBe("mBsfwLdpVGOtFgIKeRrAuTHhlGRzGgAN");
+    expect(resolveClientId("   ")).toBe("mBsfwLdpVGOtFgIKeRrAuTHhlGRzGgAN");
   });
 
   it("requires explicit trust before using a custom HTTPS issuer", () => {
