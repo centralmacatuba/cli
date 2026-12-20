@@ -45,7 +45,7 @@ cm --help
 
 O catálogo de comandos de `centralmacatuba api` é gerado a partir do `openapi/openapi.json` incluído no SDK `@centralmacatuba/api`. Os namespaces, métodos, rotas, parâmetros e operationIds não são duplicados em uma lista manual na CLI. O SDK publicado (`@centralmacatuba/api@^0.1.0`) é uma dependência normal da CLI (não `peerDependency`), então basta instalar a CLI — nenhuma instalação separada do SDK é necessária.
 
-Os comandos e `api endpoints` usam o catálogo gerado do OpenAPI incluído no SDK; a CLI valida se a versão instalada do SDK implementa todas as operações do contrato. Cada método aceita parâmetros de consulta repetíveis com `--param chave=valor` e pode salvar respostas JSON com `--output <arquivo>`. O atalho `api status` verifica a disponibilidade pública e `api services export --output servicos.json` exporta o catálogo completo. O calendário também oferece `--year`, `--format json|pdf|png` e `--output`; PDFs e PNGs são salvos como arquivos locais. Para o SOS, `--notifications-granted` envia o cabeçalho de consentimento somente quando informado explicitamente. Consulte `centralmacatuba api endpoints` para ver a lista completa. Se a dependência do SDK estiver ausente (instalação quebrada), os comandos `api` orientam a reinstalar a CLI. A CLI não reimplementa os endpoints nem envia tokens CM ID à API pública.
+Os comandos e `api endpoints` usam o catálogo gerado do OpenAPI incluído no SDK; a CLI valida se a versão instalada do SDK implementa todas as operações do contrato. Cada método aceita parâmetros de consulta repetíveis com `--param chave=valor` e pode salvar respostas JSON com `--output <arquivo>`. O atalho `api status` verifica a disponibilidade pública e `api services export --output servicos.json` exporta o catálogo completo. O calendário também oferece `--year`, `--format json|pdf|png`, `--return blob|url` e `--output`; com `--return blob` (padrão para pdf/png) o arquivo é salvo localmente, e com `--return url` a resposta é o JSON `{ano, formato, url}` com a URL pública do arquivo no R2 (`--return url` com `--format json` é rejeitado, pois a API responde 400). Para o SOS, `--notifications-granted` envia o cabeçalho de consentimento somente quando informado explicitamente. Consulte `centralmacatuba api endpoints` para ver a lista completa. Se a dependência do SDK estiver ausente (instalação quebrada), os comandos `api` orientam a reinstalar a CLI. A CLI não reimplementa os endpoints nem envia tokens CM ID à API pública.
 
 ## Comandos disponíveis
 
@@ -79,6 +79,7 @@ centralmacatuba api health verify
 centralmacatuba api avisos verify
 centralmacatuba api calendario verify --param data=2026-12-04
 centralmacatuba api calendario generate --year 2026 --format pdf
+centralmacatuba api calendario generate --year 2026 --format pdf --return url
 centralmacatuba api dominios verify
 centralmacatuba api informacoes search --param p=Centro
 centralmacatuba api jornal search Macatuba

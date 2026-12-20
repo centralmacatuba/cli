@@ -122,13 +122,17 @@ for (const item of apiOperations) {
     command
       .option("--year <year>", t("api.calendarYear"), (value: string) => Number(value))
       .option("--format <format>", t("api.calendarFormat"), "json")
+      .option("--return <blob|url>", t("api.calendarReturn"))
       .option("--output <file>", t("api.calendarOutput"))
       .option("--param <key=value>", t("api.param"), collectParam, [])
-      .action(async (options: { year?: number; format: string; output?: string; param?: string[] }) => {
+      .action(async (options: { year?: number; format: string; return?: string; output?: string; param?: string[] }) => {
         if (!["json", "pdf", "png"].includes(options.format)) throw new Error(t("api.invalidFormat"));
+        if (options.return !== undefined && !["blob", "url"].includes(options.return)) throw new Error(t("api.invalidReturn"));
+        if (options.return === "url" && options.format === "json") throw new Error(t("api.returnUrlRequiresBinary"));
         const query = parseParams(options.param);
         if (options.year !== undefined) query.ano = options.year;
         query.formato = options.format;
+        if (options.return !== undefined) query.retorno = options.return;
         validateRequiredApiParameters(item, query);
         await apiCalendarGenerate(query, options.output, program.opts().json);
       });

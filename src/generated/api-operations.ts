@@ -8,6 +8,8 @@ export interface ApiOperationParameter {
   readonly description: string;
   readonly type: string;
   readonly format?: string;
+  readonly enum?: readonly (string | number | boolean)[];
+  readonly default?: string | number | boolean;
 }
 
 export interface ApiOperation {
@@ -80,7 +82,7 @@ export const API_COMMANDS = [
     "httpMethod": "GET",
     "command": "calendario generate",
     "summary": "gerar",
-    "description": "Gera o calendário anual em JSON, PDF ou PNG.",
+    "description": "Gera o calendário anual em JSON, PDF ou PNG. Para pdf/png, retorno=blob (padrão) devolve o arquivo e retorno=url devolve JSON com a URL pública padronizada do arquivo no R2.",
     "parameters": [
       {
         "name": "ano",
@@ -94,7 +96,25 @@ export const API_COMMANDS = [
         "in": "query",
         "required": false,
         "description": "",
-        "type": "string"
+        "type": "string",
+        "enum": [
+          "json",
+          "pdf",
+          "png"
+        ],
+        "default": "json"
+      },
+      {
+        "name": "retorno",
+        "in": "query",
+        "required": false,
+        "description": "Somente para formato=pdf ou png: blob devolve o arquivo; url garante o arquivo no R2 e devolve JSON com ano, formato e url. Com formato=json, retorno=url responde 400.",
+        "type": "string",
+        "enum": [
+          "blob",
+          "url"
+        ],
+        "default": "blob"
       }
     ]
   },
@@ -131,7 +151,14 @@ export const API_COMMANDS = [
         "in": "query",
         "required": false,
         "description": "",
-        "type": "string"
+        "type": "string",
+        "enum": [
+          "nome",
+          "tipo",
+          "bairro",
+          "zona"
+        ],
+        "default": "nome"
       },
       {
         "name": "page",
@@ -164,7 +191,12 @@ export const API_COMMANDS = [
         "in": "query",
         "required": false,
         "description": "",
-        "type": "string"
+        "type": "string",
+        "enum": [
+          "tudo",
+          "uma"
+        ],
+        "default": "tudo"
       },
       {
         "name": "id",
@@ -218,7 +250,15 @@ export const API_COMMANDS = [
         "in": "query",
         "required": false,
         "description": "",
-        "type": "string"
+        "type": "string",
+        "enum": [
+          "criador",
+          "titulo",
+          "subtitulo",
+          "conteudo",
+          "tudo"
+        ],
+        "default": "tudo"
       },
       {
         "name": "page",
@@ -251,7 +291,12 @@ export const API_COMMANDS = [
         "in": "query",
         "required": false,
         "description": "",
-        "type": "string"
+        "type": "string",
+        "enum": [
+          "todas",
+          "uma"
+        ],
+        "default": "todas"
       },
       {
         "name": "id",
@@ -324,7 +369,12 @@ export const API_COMMANDS = [
         "in": "query",
         "required": false,
         "description": "Escolhe entre a lista de links ou um link por ID. Solicitações pendentes não fazem parte da API pública.",
-        "type": "string"
+        "type": "string",
+        "enum": [
+          "tudo",
+          "uma"
+        ],
+        "default": "tudo"
       },
       {
         "name": "id",
@@ -357,7 +407,15 @@ export const API_COMMANDS = [
         "in": "query",
         "required": false,
         "description": "",
-        "type": "string"
+        "type": "string",
+        "enum": [
+          "nome",
+          "tipo",
+          "criador",
+          "descricao",
+          "tudo"
+        ],
+        "default": "tudo"
       },
       {
         "name": "page",
@@ -505,7 +563,12 @@ export const API_COMMANDS = [
         "in": "query",
         "required": false,
         "description": "",
-        "type": "string"
+        "type": "string",
+        "enum": [
+          "tudo",
+          "uma"
+        ],
+        "default": "tudo"
       },
       {
         "name": "id",
@@ -623,7 +686,13 @@ export const API_COMMANDS = [
         "in": "query",
         "required": false,
         "description": "",
-        "type": "string"
+        "type": "string",
+        "enum": [
+          "tudo",
+          "uma",
+          "pesquisar"
+        ],
+        "default": "tudo"
       },
       {
         "name": "id",
@@ -698,7 +767,14 @@ export const API_COMMANDS = [
         "in": "query",
         "required": false,
         "description": "",
-        "type": "string"
+        "type": "string",
+        "enum": [
+          "titulo",
+          "descricao",
+          "conteudo",
+          "todos"
+        ],
+        "default": "todos"
       },
       {
         "name": "page",
@@ -771,7 +847,16 @@ export const API_COMMANDS = [
         "in": "query",
         "required": false,
         "description": "",
-        "type": "string"
+        "type": "string",
+        "enum": [
+          "nome",
+          "descricao",
+          "conteudo",
+          "data_criacao",
+          "data_atualizacao",
+          "todos"
+        ],
+        "default": "todos"
       },
       {
         "name": "page",
@@ -830,7 +915,15 @@ export const API_COMMANDS = [
         "in": "query",
         "required": false,
         "description": "",
-        "type": "string"
+        "type": "string",
+        "enum": [
+          "tudo",
+          "titulo",
+          "slug",
+          "descricao_curta",
+          "descricao_longa"
+        ],
+        "default": "tudo"
       },
       {
         "name": "page",
@@ -896,7 +989,14 @@ export const API_COMMANDS = [
         "in": "query",
         "required": true,
         "description": "",
-        "type": "string"
+        "type": "string",
+        "enum": [
+          "radio",
+          "tv",
+          "vod",
+          "camera",
+          "podcast"
+        ]
       },
       {
         "name": "p",
@@ -910,7 +1010,19 @@ export const API_COMMANDS = [
         "in": "query",
         "required": false,
         "description": "Campo usado na pesquisa. Os valores válidos dependem do parâmetro tipo: radio e podcast aceitam nome, descricao_curta, descricao_longa e tipo; tv aceita nome, descricao_curta, descricao_longa, categoria e qualidade; vod aceita nome, descricao_curta, descricao_longa, categoria e classificacao; camera aceita nome, descricao_longa e tipo_stream. O valor tudo (padrão) pesquisa em todos os campos disponíveis para o tipo selecionado.",
-        "type": "string"
+        "type": "string",
+        "enum": [
+          "nome",
+          "descricao_curta",
+          "descricao_longa",
+          "tipo",
+          "categoria",
+          "qualidade",
+          "classificacao",
+          "tipo_stream",
+          "tudo"
+        ],
+        "default": "tudo"
       },
       {
         "name": "page",
@@ -943,14 +1055,26 @@ export const API_COMMANDS = [
         "in": "query",
         "required": true,
         "description": "",
-        "type": "string"
+        "type": "string",
+        "enum": [
+          "radio",
+          "tv",
+          "vod",
+          "camera",
+          "podcast"
+        ]
       },
       {
         "name": "funcao",
         "in": "query",
         "required": false,
         "description": "",
-        "type": "string"
+        "type": "string",
+        "enum": [
+          "tudo",
+          "uma"
+        ],
+        "default": "tudo"
       },
       {
         "name": "id",
@@ -1001,7 +1125,10 @@ export const API_COMMANDS = [
         "in": "header",
         "required": false,
         "description": "Indica a preferência de notificação SOS do cliente. Envie exatamente `granted` para que `notificacaoAceita` seja true; valores ausentes ou diferentes resultam em false.",
-        "type": "string"
+        "type": "string",
+        "enum": [
+          "granted"
+        ]
       },
       {
         "name": "page",
@@ -1041,7 +1168,16 @@ export const API_COMMANDS = [
         "in": "query",
         "required": false,
         "description": "Alias amigável de `source`: filtra pelo provedor meteorológico (openweathermap, weatherapi, visualcrossing, tomorrowio, meteostat ou inmet). `todos` significa sem filtro de provedor. A caixa não é significativa (`provedor=INMET` e `source=inmet` concordam). Valor fora da lista, ou combinação conflitante com `source`, retorna HTTP 400.",
-        "type": "string"
+        "type": "string",
+        "enum": [
+          "openweathermap",
+          "weatherapi",
+          "visualcrossing",
+          "tomorrowio",
+          "meteostat",
+          "inmet",
+          "todos"
+        ]
       },
       {
         "name": "start",
@@ -1106,7 +1242,15 @@ export const API_COMMANDS = [
         "in": "query",
         "required": false,
         "description": "Campo de pesquisa; padrão tudo.",
-        "type": "string"
+        "type": "string",
+        "enum": [
+          "tudo",
+          "nome",
+          "titulo",
+          "descricao_curta",
+          "descricao_longa"
+        ],
+        "default": "tudo"
       },
       {
         "name": "page",
