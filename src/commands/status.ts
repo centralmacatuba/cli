@@ -3,10 +3,9 @@ import { writeOutput } from "../core/output.js";
 import { getCurrentLanguage } from "../core/i18n.js";
 import {
   completeP2PRelayServices, fetchMonitorServices, fetchUpptimeServices, overallServiceState, unknownP2PRelayServices, selectP2PRelayServices, filterServices,
-  type PublicServiceStatus,
+  type PublicServiceStatus, type StatusGroup,
 } from "../integrations/public-status.js";
 
-type StatusGroup = "all" | "core" | "host" | "mcraft";
 
 function text(pt: string, en: string): string {
   return getCurrentLanguage() === "pt-BR" ? pt : en;

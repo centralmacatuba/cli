@@ -257,7 +257,7 @@ cm update check
 - `centralmacatuba/status-host` — Upptime da homepage, dashboard e dependências públicas do HOST.
 - `centralmacatuba/websocket-monitor` — status observado por sondas de protocolo, histórico e incidentes dos relays.
 
-O comando `monitor verify` verifica a disponibilidade, a estrutura e a atualização dos documentos `status`, `history` e `incidents` do WebSocket Monitor. Ele retorna código de saída diferente de zero quando algum documento está ausente, inválido ou com mais de 45 minutos. O comando `status` diferencia indisponibilidade de dados ausentes ou desatualizados. Os percentuais do WebSocket Monitor representam a proporção das verificações efetivamente executadas, não uptime contínuo. A página pública do WebSocket Monitor precisa estar publicada e acessível para fornecer seus dados.
+O comando `monitor verify` verifica a disponibilidade, a estrutura e a atualização dos documentos `status`, `history` e `incidents` do WebSocket Monitor. Ele retorna código de saída diferente de zero quando algum documento está ausente, inválido ou com mais de 45 minutos. A leitura de status usa a SDK oficial `@centralmacatuba/status` (pin exato `0.1.0`); o comando `status` diferencia indisponibilidade de dados ausentes ou desatualizados, expõe `stateSince` (desde quando o serviço está neste estado, fonte Upptime) e trata serviços `disabled` do monitor como intencionais. Os percentuais do WebSocket Monitor representam a proporção das verificações efetivamente executadas, não uptime contínuo. A página pública do WebSocket Monitor precisa estar publicada e acessível para fornecer seus dados.
 
 ### Limites de segurança das integrações
 

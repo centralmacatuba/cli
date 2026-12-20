@@ -133,7 +133,7 @@ describe("CLI update SemVer comparison", () => {
 describe("Mcraft P2P relay verification", () => {
   it("keeps missing expected relays unknown instead of silently passing", () => {
     const result = completeP2PRelayServices([
-      { id: "mcraft-p2p", name: "Mcraft P2P", state: "operational", url: "wss://example.invalid", source: "test", checkedAt: new Date().toISOString(), responseTimeMs: 10 },
+      { id: "mcraft-p2p", name: "Mcraft P2P", state: "operational", url: "wss://example.invalid", source: "test", checkedAt: new Date().toISOString(), stateSince: null, stale: false, responseTimeMs: 10 },
     ], "relay ausente");
     expect(result).toHaveLength(4);
     expect(result.find((service) => service.id === "mcraft-p2p")?.state).toBe("operational");
