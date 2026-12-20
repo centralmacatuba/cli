@@ -1,5 +1,11 @@
 # @centralmacatuba/cli
 
+## 0.1.5
+
+### Patch Changes
+
+- 0de9943: Migrar a leitura de status público para a SDK oficial `@centralmacatuba/status@0.1.0` (pin exato), removendo a implementação duplicada. Semântica nova: `stateSince` no Upptime (idade não marca mais `unknown`), estado `disabled` do WebSocket Monitor tratado como intencional e `checkedAt` só em fonte com checagem datada.
+
 ## 0.1.4
 
 ### Patch Changes
