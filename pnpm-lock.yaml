@@ -175,8 +175,8 @@ importers:
   .:
     dependencies:
       '@centralmacatuba/api':
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: 0.1.1
+        version: 0.1.1
       '@inquirer/prompts':
         specifier: ^9.0.0
         version: 9.0.0(@types/node@22.20.7)
@@ -214,8 +214,8 @@ importers:
 
 packages:
 
-  '@centralmacatuba/api@0.1.0':
-    resolution: {integrity: sha512-hbhY9oJ1R59lvAK1CeSu8fCYneLtUM7oji5gckLoThSbUXkMq/H9IfytAHMJkFKBw76PMFvAoHa8YFfTAd3ZSQ==}
+  '@centralmacatuba/api@0.1.1':
+    resolution: {integrity: sha512-Oe+RvBCr/LOCu8hPyT9L6r1LJ0Mjf/MRoStR6gZSwP7uMPPUvv0c9Ad6YD6cEqbUgX5aZiDxA3HDVy8icfwSLQ==}
     engines: {node: '>=18'}
 
   '@changesets/apply-release-plan@8.2.0':
@@ -1402,7 +1402,7 @@ packages:
 
 snapshots:
 
-  '@centralmacatuba/api@0.1.0': {}
+  '@centralmacatuba/api@0.1.1': {}
 
   '@changesets/apply-release-plan@8.2.0':
     dependencies:

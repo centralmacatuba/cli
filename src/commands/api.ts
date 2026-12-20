@@ -126,20 +126,69 @@ export async function apiRequest(
   return result;
 }
 
+export type CalendarReturn = "blob" | "url";
+
+/**
+ * Normalizes calendario/gerar parameters (api-sdk#22): retorno only applies
+ * to formato=pdf|png, defaults to blob (file download); retorno=url returns
+ * JSON {ano, formato, url} with the public R2 URL and is invalid with
+ * formato=json (the API answers 400).
+ */
+export function normalizeCalendarQuery(query: ApiQuery): ApiQuery {
+  const formato = String(query.formato ?? "json");
+  if (!["json", "pdf", "png"].includes(formato)) {
+    throw new CliError(languageText("--format deve ser json, pdf ou png.", "--format must be json, pdf or png."), 2);
+  }
+  const retorno = query.retorno === undefined ? undefined : String(query.retorno);
+  if (retorno !== undefined && retorno !== "blob" && retorno !== "url") {
+    throw new CliError(languageText("--return deve ser blob ou url.", "--return must be blob or url."), 2);
+  }
+  const normalized: ApiQuery = { ...query, formato };
+  if (formato === "json") {
+    if (retorno === "url") {
+      throw new CliError(languageText(
+        "--return url só vale para --format pdf ou png; com --format json a API responde 400.",
+        "--return url only applies to --format pdf or png; with --format json the API answers 400.",
+      ), 2);
+    }
+    delete normalized.retorno;
+    return normalized;
+  }
+  normalized.retorno = retorno ?? "blob";
+  return normalized;
+}
+
 export async function apiCalendarGenerate(
   query: ApiQuery,
   outputPath: string | undefined,
   json = false,
 ): Promise<void> {
   debug("Calling public API resource: calendario.gerar");
+  const normalized = normalizeCalendarQuery(query);
   const client = await getClient();
   const { owner, callable } = resolveApiMethod(client, "calendario", "gerar");
-  const split = splitApiParameters("calendario", "gerar", query);
+  const split = splitApiParameters("calendario", "gerar", normalized);
   const requestOptions = Object.keys(split.headers).length ? { headers: split.headers, timeoutMs: 60_000 } : { timeoutMs: 60_000 };
   const result = await callable.call(owner, split.query, requestOptions);
+  if (normalized.retorno === "url") {
+    const record = result && typeof result === "object" && !(result instanceof Blob)
+      ? result as Record<string, unknown>
+      : undefined;
+    if (!record || typeof record.url !== "string" || record.url.length === 0) {
+      throw new CliError(languageText(
+        "A API não devolveu o JSON {ano, formato, url} esperado para retorno=url; nenhum arquivo foi gravado.",
+        "The API did not return the expected {ano, formato, url} JSON for retorno=url; no file was written.",
+      ), 1);
+    }
+  } else if (normalized.formato !== "json" && !(result instanceof Blob)) {
+    throw new CliError(languageText(
+      "A API devolveu JSON quando o arquivo binário (retorno=blob) era esperado; nenhum arquivo foi gravado.",
+      "The API returned JSON when the binary file (retorno=blob) was expected; no file was written.",
+    ), 1);
+  }
   if (result instanceof Blob) {
-    const format = String(query.formato ?? "pdf");
-    const path = outputPath ?? `calendario-${query.ano ?? "atual"}.${format}`;
+    const format = String(normalized.formato ?? "pdf");
+    const path = outputPath ?? `calendario-${normalized.ano ?? "atual"}.${format}`;
     await writeExclusiveAtomic(path, Buffer.from(await result.arrayBuffer()));
     const report = { saved: path, contentType: result.type, bytes: result.size };
     writeOutput(json ? report : languageText(`Arquivo de calendário salvo em ${path} (${result.size} bytes).`, `Saved calendar file to ${path} (${result.size} bytes).`), { json });

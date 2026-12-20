@@ -6,13 +6,13 @@ Este documento registra dependências de outros repositórios que condicionam a 
 
 - Repositório: `centralmacatuba/api-sdk`.
 - Pacote definido pelo SDK: `@centralmacatuba/api` (não `@centralmacatuba/api-sdk`).
-- O SDK `@centralmacatuba/api@0.1.0` está publicado no npm (desde 2026-12-14) e a CLI o declara como dependência normal (`^0.1.0`).
+- O SDK `@centralmacatuba/api@0.1.1` está publicado no npm (2026-12-19, changeset patch da api-sdk#22); a CLI declara a versão exata `0.1.1` como dependência normal, com o `pnpm-lock.yaml` fechado nessa versão.
 - A CLI carrega o SDK da sua própria árvore de dependências (com fallback para o prefixo global) e valida em runtime que os métodos do SDK correspondem a todas as operações GET do catálogo OpenAPI gerado.
 - O catálogo da CLI é gerado de `openapi/openapi.json` do SDK; namespaces, métodos, paths, operationIds e parâmetros não são mantidos em uma lista manual separada. `pnpm api:sync` atualiza o catálogo e `pnpm api:sync:check` verifica drift.
 - A geração transforma os segmentos de rota em namespaces e converte ações conhecidas em aliases estáveis em inglês (`verificar` → `verify`, `pesquisar` → `search`, `gerar` → `generate`); aliases e handlers especiais permanecem na camada CLI.
 - A cobertura inclui recursos aninhados de `servicos.cursos`, `servicos.docs`, `servicos.jogos`, `servicos.streaming` e `servicos.streaming.live`.
 - Os comandos de pesquisa aceitam parâmetros repetíveis por `--param chave=valor`; respostas JSON podem ser exportadas com `--output`.
-- A geração de calendário aceita JSON, PDF e PNG; arquivos binários são gravados localmente.
+- A geração de calendário aceita JSON, PDF e PNG; arquivos binários são gravados localmente. Para pdf/png, `--return blob` (padrão) baixa o arquivo e `--return url` devolve o JSON `{ano, formato, url}` com a URL pública padronizada no R2; `--return url` com `--format json` é rejeitado localmente (a API responde 400). O parâmetro `retorno` veio do contrato da api-sdk#22, mergeada e publicada no SDK `0.1.1`; o catálogo está sincronizado com a `principal` do api-sdk (`pnpm api:sync:check`) e a dependência está fixada na versão exata `0.1.1`.
 - O comando SOS só envia o cabeçalho de consentimento de notificações quando `--notifications-granted` é informado explicitamente.
 - Não existe uma segunda implementação HTTP dos endpoints na CLI: as chamadas são delegadas aos recursos do SDK.
 - Decisão de arquitetura: `@centralmacatuba/api` é uma dependência normal de `@centralmacatuba/cli`, não uma `peerDependency`. Os comandos da API fazem parte da funcionalidade da CLI e não exigem instalação manual adicional.

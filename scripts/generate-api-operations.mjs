@@ -77,6 +77,10 @@ function mapOperation(path, operation, httpMethod) {
         ? parameter.schema.type.join("|")
         : parameter.schema?.type ?? "string",
       ...(parameter.schema?.format ? { format: parameter.schema.format } : {}),
+      ...(Array.isArray(parameter.schema?.enum) ? { enum: parameter.schema.enum } : {}),
+      ...(Array.isArray(parameter.schema?.enum) && parameter.schema?.default !== undefined
+        ? { default: parameter.schema.default }
+        : {}),
     }));
 
   return {
@@ -118,6 +122,8 @@ export interface ApiOperationParameter {
   readonly description: string;
   readonly type: string;
   readonly format?: string;
+  readonly enum?: readonly (string | number | boolean)[];
+  readonly default?: string | number | boolean;
 }
 
 export interface ApiOperation {

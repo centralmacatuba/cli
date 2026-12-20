@@ -33,7 +33,7 @@
     "api:sync:check": "node scripts/generate-api-operations.mjs --check"
   },
   "dependencies": {
-    "@centralmacatuba/api": "^0.1.0",
+    "@centralmacatuba/api": "0.1.1",
     "@inquirer/prompts": "^9.0.0",
     "commander": "^15.1.0",
     "jose": "^6.2.19",
