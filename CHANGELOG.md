@@ -1,5 +1,11 @@
 # @centralmacatuba/cli
 
+## 0.1.4
+
+### Patch Changes
+
+- a70bc12: Validar ID Tokens do CM ID com ES256 (antes EdDSA), conferindo `id_token_signing_alg_values_supported` do discovery e rejeitando outros algoritmos.
+
 ## 0.1.3
 
 ### Patch Changes
