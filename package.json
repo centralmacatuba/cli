@@ -1,6 +1,6 @@
 {
   "name": "@centralmacatuba/cli",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "author": "Desenvolvedor EE <desenvolvedor.ee@desenvolvedoree.qzz.io> (https://desenvolvedoree.qzz.io)",
   "description": "Official centralmacatuba command-line interface for the Central Macatuba ecosystem",
   "license": "MIT",
