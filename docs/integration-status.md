@@ -30,7 +30,7 @@ npm install --global @centralmacatuba/cli
 - A CLI usa o Client ID gerado do cliente oficial registrado no CM ID (`mBsfwLdpVGOtFgIKeRrAuTHhlGRzGgAN`, cliente público nativo) como padrão; não há Client ID pré-definido. Um valor definido pelo usuário em `id.clientId` no perfil ativo substitui esse padrão.
 - O cliente oficial já está registrado no CM ID como cliente nativo com os grants Device Authorization e Refresh Token, escopos `openid profile offline_access` e subject pairwise; a CLI não cria registros OAuth automaticamente.
 - Para usar um cliente próprio: `centralmacatuba config set id.clientId <client-id>`. Para voltar ao padrão, remova `id.clientId` da configuração do perfil.
-- A CLI verifica assinatura EdDSA, issuer, audience, authorized party quando aplicável, expiração e correspondência do subject do UserInfo.
+- A CLI verifica assinatura ES256, issuer, audience, authorized party quando aplicável, expiração e correspondência do subject do UserInfo.
 - A sessão é guardada em um vault cifrado com AES-256-GCM e chave derivada por scrypt. A senha do vault não é salva.
 - O CM ID precisa estar implantado e homologado no ambiente configurado antes de ativar o fluxo de login.
 

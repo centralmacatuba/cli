@@ -161,7 +161,7 @@ centralmacatuba config set id.clientId <client-id>
 centralmacatuba config set id.issuer https://id.centralmacatuba.qzz.io
 ```
 
-Após autorizar o dispositivo no navegador, a CLI valida a assinatura EdDSA do ID Token, o issuer, a audience e a expiração. Access/refresh tokens são armazenados em um cofre local cifrado com AES-256-GCM e chave derivada por scrypt. A chave é protegida por uma senha local de pelo menos 12 caracteres, solicitada sem eco no terminal. Para execução não interativa, use `CM_ID_PASSPHRASE` por meio de um secret manager; evite mantê-la em arquivos ou histórico do shell.
+Após autorizar o dispositivo no navegador, a CLI valida a assinatura ES256 do ID Token, o issuer, a audience e a expiração. Access/refresh tokens são armazenados em um cofre local cifrado com AES-256-GCM e chave derivada por scrypt. A chave é protegida por uma senha local de pelo menos 12 caracteres, solicitada sem eco no terminal. Para execução não interativa, use `CM_ID_PASSPHRASE` por meio de um secret manager; evite mantê-la em arquivos ou histórico do shell.
 
 O comando `id logout` remove o cofre local e solicita revogação remota quando o issuer anuncia um endpoint de revogação. A CLI não exibe tokens em comandos, saídas ou logs.
 
