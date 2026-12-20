@@ -22,13 +22,34 @@ export function resolveClientId(configured?: string): string {
 }
 const DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
 
-interface OidcMetadata {
+export interface OidcMetadata {
   issuer: string;
   device_authorization_endpoint?: string;
   token_endpoint: string;
   jwks_uri: string;
   userinfo_endpoint: string;
   revocation_endpoint?: string;
+  id_token_signing_alg_values_supported?: unknown;
+}
+
+// CM ID signs ID Tokens with ES256 (EC P-256) since 2026-12-20; the
+// previous EdDSA/OKP keys are not accepted by every relying party
+// (Cloudflare Access cannot verify them), so EdDSA tokens are rejected.
+export const ID_TOKEN_SIGNING_ALGORITHM = "ES256";
+
+export function resolveIdTokenAlgorithms(metadata: OidcMetadata): string[] {
+  const advertised = metadata.id_token_signing_alg_values_supported;
+  if (advertised === undefined) return [ID_TOKEN_SIGNING_ALGORITHM];
+  if (!Array.isArray(advertised) || advertised.some((value) => typeof value !== "string")) {
+    throw new CliError("CM ID discovery returned invalid ID Token signing algorithms.", 1);
+  }
+  if (!advertised.includes(ID_TOKEN_SIGNING_ALGORITHM)) {
+    throw new CliError(
+      `CM ID does not advertise ${ID_TOKEN_SIGNING_ALGORITHM} ID Token signing; refusing to accept another algorithm.`,
+      1,
+    );
+  }
+  return [ID_TOKEN_SIGNING_ALGORITHM];
 }
 
 interface DeviceAuthorizationResponse {
@@ -130,6 +151,7 @@ export async function discoverOidcMetadata(issuer: string): Promise<OidcMetadata
   if (!value.device_authorization_endpoint) {
     throw new CliError("The configured CM ID issuer does not advertise OAuth Device Authorization.", 1);
   }
+  resolveIdTokenAlgorithms(value);
   return value;
 }
 
@@ -162,13 +184,14 @@ function getRemoteJwks(metadata: OidcMetadata): ReturnType<typeof createRemoteJW
   return jwks;
 }
 
-async function verifyIdToken(idToken: string, metadata: OidcMetadata, clientId: string, clockToleranceSeconds = 0): Promise<Identity> {
+export async function verifyIdToken(idToken: string, metadata: OidcMetadata, clientId: string, clockToleranceSeconds = 0): Promise<Identity> {
+  const algorithms = resolveIdTokenAlgorithms(metadata);
   try {
     const jwks = getRemoteJwks(metadata);
     const { payload } = await jwtVerify(idToken, jwks, {
       issuer: metadata.issuer,
       audience: clientId,
-      algorithms: ["EdDSA"],
+      algorithms,
       clockTolerance: clockToleranceSeconds,
     });
     const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
