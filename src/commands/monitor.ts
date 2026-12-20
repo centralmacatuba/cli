@@ -29,7 +29,7 @@ export function inspectMonitorDocuments(
     if (now - timestamp > MONITOR_MAX_AGE_MS) return fail("documento desatualizado (mais de 45 minutos)", generatedAt);
     if (name === "status") {
       if (document.schemaVersion !== 1 || !Array.isArray(document.services)) return fail("schemaVersion ou services incompatível", generatedAt);
-      if (typeof document.overallStatus !== "string" || !["operational", "degraded", "down", "maintenance", "unknown"].includes(document.overallStatus)) {
+      if (typeof document.overallStatus !== "string" || !["operational", "degraded", "down", "maintenance", "unknown", "disabled"].includes(document.overallStatus)) {
         return fail("overallStatus ausente ou inválido", generatedAt);
       }
       const ids = new Set<string>();
@@ -42,7 +42,7 @@ export function inspectMonitorDocuments(
         const checkedTimestamp = typeof checkedAt === "string" ? Date.parse(checkedAt) : Number.NaN;
         const latency = item.latencyMs;
         return typeof item.name !== "string" || !item.name.trim()
-          || !["operational", "degraded", "down", "maintenance", "unknown"].includes(String(item.status))
+          || !["operational", "degraded", "down", "maintenance", "unknown", "disabled"].includes(String(item.status))
           || !(checkedAt === null || (typeof checkedAt === "string" && Number.isFinite(checkedTimestamp) && Number.isFinite(new Date(checkedTimestamp).getTime())))
           || !(latency === null || (typeof latency === "number" && Number.isFinite(latency) && latency >= 0));
       });
@@ -114,7 +114,7 @@ export function registerMonitorCommands(program: Command): void {
         const staleAfter = Number.isFinite(item.staleAfterMs) && (item.staleAfterMs ?? 0) > 0
           ? Math.min(item.staleAfterMs!, 24 * 60 * 60_000)
           : 45 * 60_000;
-        return item.status === "unknown" || !Number.isFinite(timestamp) || timestamp > Date.now() || Date.now() - timestamp > staleAfter;
+        return item.status === "disabled" ? false : item.status === "unknown" || !Number.isFinite(timestamp) || timestamp > Date.now() || Date.now() - timestamp > staleAfter;
       });
       const stale = generatedStale || serviceStale;
       const report = { ...document, overallStatus: stale ? "unknown" : document.overallStatus, stale, freshness: stale ? "stale-or-invalid" : "fresh" };

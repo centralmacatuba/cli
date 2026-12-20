@@ -26,7 +26,7 @@ async function checkHostApiHealth(): Promise<{ healthy: boolean; status: number 
 function renderServices(services: PublicServiceStatus[]): string {
   return services.map((service) => {
     const latency = service.responseTimeMs === null ? "—" : `${service.responseTimeMs} ms`;
-    const updated = service.checkedAt ? new Date(service.checkedAt).toLocaleString() : "—";
+    const updated = service.stateSince ? new Date(service.stateSince).toLocaleString() : "—";
     return `- [${service.state}] ${service.name} · ${latency} · ${updated}`;
   }).join("\n") || text("Nenhum serviço encontrado.", "No services found.");
 }
