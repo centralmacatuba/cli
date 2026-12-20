@@ -43,7 +43,7 @@ cm --help
 
 ### SDK da API
 
-O catálogo de comandos de `centralmacatuba api` é gerado a partir do `openapi/openapi.json` incluído no SDK `@centralmacatuba/api`. Os namespaces, métodos, rotas, parâmetros e operationIds não são duplicados em uma lista manual na CLI. O SDK publicado (`@centralmacatuba/api@^0.1.0`) é uma dependência normal da CLI (não `peerDependency`), então basta instalar a CLI — nenhuma instalação separada do SDK é necessária.
+O catálogo de comandos de `centralmacatuba api` é gerado a partir do `openapi/openapi.json` incluído no SDK `@centralmacatuba/api`. Os namespaces, métodos, rotas, parâmetros e operationIds não são duplicados em uma lista manual na CLI. O SDK (`@centralmacatuba/api@0.1.1`, versão exata) é uma dependência normal da CLI (não `peerDependency`), então basta instalar a CLI — nenhuma instalação separada do SDK é necessária.
 
 Os comandos e `api endpoints` usam o catálogo gerado do OpenAPI incluído no SDK; a CLI valida se a versão instalada do SDK implementa todas as operações do contrato. Cada método aceita parâmetros de consulta repetíveis com `--param chave=valor` e pode salvar respostas JSON com `--output <arquivo>`. O atalho `api status` verifica a disponibilidade pública e `api services export --output servicos.json` exporta o catálogo completo. O calendário também oferece `--year`, `--format json|pdf|png`, `--return blob|url` e `--output`; com `--return blob` (padrão para pdf/png) o arquivo é salvo localmente, e com `--return url` a resposta é o JSON `{ano, formato, url}` com a URL pública do arquivo no R2 (`--return url` com `--format json` é rejeitado, pois a API responde 400). Para o SOS, `--notifications-granted` envia o cabeçalho de consentimento somente quando informado explicitamente. Consulte `centralmacatuba api endpoints` para ver a lista completa. Se a dependência do SDK estiver ausente (instalação quebrada), os comandos `api` orientam a reinstalar a CLI. A CLI não reimplementa os endpoints nem envia tokens CM ID à API pública.
 
@@ -191,7 +191,7 @@ Consulte [docs/integration-status.md](docs/integration-status.md) para os pré-r
 
 ## Estado
 
-Em desenvolvimento ativo. A primeira versão estável (`0.1.0`) ainda não está publicada no npm; o SDK `@centralmacatuba/api@0.1.0` já está publicado e é dependência da CLI. O login CM ID deve ser ativado apenas após a homologação do respectivo projeto.
+Em desenvolvimento ativo. A primeira versão estável (`0.1.0`) ainda não está publicada no npm; o SDK `@centralmacatuba/api` é dependência da CLI na versão exata `0.1.1`. O login CM ID deve ser ativado apenas após a homologação do respectivo projeto.
 
 ## Licença
 
